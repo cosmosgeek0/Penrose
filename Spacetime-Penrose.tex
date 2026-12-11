@@ -69,7 +69,7 @@ A fixed-filling approach to the\\[2pt] spacetime Penrose inequality\par}
 \vspace{3mm}
 \noindent{\large\color{dim}Invariant mass, minimum enclosing area and original-data rigidity\par}
 \vspace{5mm}
-\noindent{\color{teal}Proof candidate\quad$\cdot$\quad Revision 5\quad$\cdot$\quad 12 December 2026}\\[5pt]
+\noindent{\color{teal}Proof candidate\quad$\cdot$\quad Revision 6\quad$\cdot$\quad 12 December 2026}\\[5pt]
 {\small\color{dim}\texttt{admin@cosmosgeek.org}\qquad\texttt{b321014@iiit-bh.ac.in}}
 \vspace{0mm}
 
@@ -343,7 +343,24 @@ that
 \begin{equation}\label{eq:convex}
  D_\xi(\xi^\sharp/S_\xi)=A/S_\xi .
 \end{equation}
-The identity extends smoothly through the zero covector.
+The quotient in the first formula has a continuous limit at zero.
+One can differentiate through that point without dividing by the
+radius. Set $Y_0=e^{-1/n}$ and $\widehat Y=\max(Y,Y_0)$ for trials.
+Define
+\[
+ \mathcal R_Y(t)=(\widehat Y^4 e^{-4t}-1)(\eta/l(t))^2,\qquad
+ D_r=2\epsilon^2+(2+p)r_0^2 .
+\]
+At the solution of \eqref{eq:time} with $\widehat Y$ one has
+$\mathcal R_Y(t)=r_0^2$ and $\mathcal R_Y'(t)=-2D_r<0$.
+Consequently $t_{r_0}=-r_0/D_r$ and
+$\epsilon_{r_0}=p\epsilon r_0/D_r$, even at zero. In particular
+\[
+   \partial_{r_0}(r_0/S_\xi)=\frac{2\epsilon^2}{D_r S_\xi}.
+\]
+Freezing the trial below $Y_0$ preserves $l,p$ and the switch
+for positive $Y\le Y_0$, since $t\le\log Y$ there. These coefficients
+extend smoothly through the threshold by flatness of the plateau.
 
 Let $K>1$ and choose a smooth radial truncation $P_K$ equal to the
 identity up to $K$ with norm bounded by $2K$. Let $\theta$ be a smooth
@@ -356,15 +373,47 @@ between zero and one. With constant $\lambda_0>0$, define
  W(Y,\xi)&=\omega(Y,|\xi|)\frac{\xi^\sharp}{|\xi|},&
  \Psi(Y,r_0)&=\int_0^{r_0}\omega(Y,a)\dd a.
 \end{align*}
-Take $W(Y,0)=0$. For fixed $n,K$, $D_\xi W$ has eigenvalues
-$\omega'$ and $\omega/r_0$ uniformly bounded above and below by
-positive constants. Beyond $2K$ the flux equals
-$\lambda_0\xi^\sharp+c(Y)\xi^\sharp/|\xi|$.
-Its derivative in $Y$ is uniformly bounded. Indeed the derivative of
-the integrand in $Y$ is supported in $a\le2K$ and the warp is constant
-for $Y\le e^{-1/n}$. Extend the coefficients that depend on $t$
-constantly in $Y$ below that threshold. In this extension the quantities
-depending also on the slope retain their slope dependence.
+Take $\lambda_0=1$ and $W(Y,0)=0$. Write $d_Y=\partial_{r_0}\omega$.
+On $0\le r_0\le2K$ let $U=\eta n^8$ and $P_*=\sup p$. The bounds
+$\eta\le\epsilon\le U$ give
+\[
+ m_0=\min\left\{1,
+ \frac{2\eta^2}{[2U^2+(2+P_*)(2K)^2]\sqrt{U^2+(2K)^2}}\right\}
+ \le d_Y\le\max\{1,\eta^{-1}\}=L_0' .
+\]
+These bounds also hold beyond $2K$, where $d_Y=1$.
+Put $a_Y(r)=\int_0^1 d_Y(sr)\dd s$. Then
+$W(Y,\xi)=a_Y(|\xi|)\xi^\sharp$, including at zero.
+Its radial and transverse derivatives have eigenvalues
+$d_Y(r)$ and $a_Y(r)$, respectively.
+
+For a direct estimate on finite differences take vectors $u,v$ of
+lengths $r,s$ and put $D_0=rs-\angles{u,v}\ge0$. Suppress the argument
+$Y$. Decomposition into the two radii and the angular difference gives
+\begin{align*}
+ \angles{W(u)-W(v),u-v}
+  &= (\omega(r)-\omega(s))(r-s)+(a_Y(r)+a_Y(s))D_0,\\
+ |W(u)-W(v)|^2
+  &= (\omega(r)-\omega(s))^2+2a_Y(r)a_Y(s)D_0 .
+\end{align*}
+Since $|u-v|^2=(r-s)^2+2D_0$, the first line is bounded below by
+$m_0|u-v|^2$ and the second above by $(L_0')^2|u-v|^2$.
+These constants apply unchanged to the joint map
+$(h,\xi)\mapsto(h,W(Y,\xi))$ on the Hilbert direct sum.
+
+The scalar derivative of the flux is also bounded, even though
+the trial slopes need not be bounded. Above $Y_0$, the derivative at
+fixed radius of $r/S$ is $2p\epsilon^2 r/(Y D_r S)$, bounded by
+$P_*/Y_0$. Below $Y_0$ it vanishes. Integration by parts in the
+definition of $\omega$ gives
+\[
+ \partial_Y\omega(Y,r)
+ =\theta(r)\,\partial_Y(r/S)
+   -\int_0^r\theta'(a)\,\partial_Y(a/S(Y,a))\dd a .
+\]
+Thus $|W_Y|\le (1+\norm{\theta'}_1)P_*/Y_0$ at every slope.
+The scalar derivative tends to zero at the origin. Beyond $2K$,
+$W=\xi^\sharp+c(Y)\xi^\sharp/|\xi|$ for a bounded smooth $c$.
 
 \subsection{The energy completion and its tests}\label{sec:completion}
 
@@ -548,6 +597,30 @@ the ellipticity constant $\lambda_*>0$ are polynomial in $n$. For
 example $n^{-8}\le H\le C_Kn^6$ and
 $\lambda\ge c_K n^{-24}/(1+Cn\log n)$. The drift is supported on a
 fixed compact set where $c_0\ge c n^{-8}$.
+
+\paragraph{A representation using two $L^2$ observations.}
+With $a_*=s^{2/5}$ define $Gz=D_P z$ and $Ez=a_*z$ on
+$\mathcal S$. The map $E$ is bounded by H\"older since $a_*^3$
+is integrable, and $G$ is isometric. Denote multiplication by a
+field $b$ by $M_b$, acting between the appropriate real or vector
+$L^2$ spaces. The Riesz operators for the principal part and the
+drift, and the load for $Y-1$, are respectively
+\begin{align*}
+ {\cal B}&=G^* M_B G+E^* M_{c_0/a_*^2}E,\qquad
+ {\cal K}=G^* M_{b_0/a_*} E,\\
+ {\cal F}&=E^*((f_n-c_0)/a_*)-G^* b_0 .
+\end{align*}
+Indeed pairing with any energy test restores its gradient and value
+in the two terms of \eqref{eq:linear}. In particular the sign on
+$G^* b_0$ is negative. There is no singular division on the compact
+supports of the lower-order coefficients. In the tail
+$|f_n|/a_*\le\kappa_0 n^{-4}s^{3/5}\in L^2$.
+Together with a sufficiently large constant times the indicator of
+a fixed compact core, this last majorant controls $|b_0|$,
+$\sqrt{c_0}$, $c_0/a_*$ and $|f_n-c_0|/a_*$ in $L^2$.
+The core and the majorant are common to every trial at fixed $n,K$.
+This construction separates the weight used for duality from the
+one used to topologize the scalar trial.
 
 For $z\in\dot H^1$ put $X_0=\norm{dz}_2$ and
 $e_0=\norm{Lz}_{\dot H^{-1}}$. Use the Lipschitz truncation
