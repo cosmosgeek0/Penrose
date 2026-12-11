@@ -14,15 +14,11 @@ A compact deformation leaves the horizon area and ADM charges fixed. At a critic
 
 ## What Lean checks
 
-The main file now includes all the earlier Sobolev estimates. Its 236 public theorem and lemma declarations include the conditional existence theorem [`Penrose.Sobolev.coupledOnCompletion`](PenroseEstimates.lean#L9263). It constructs the scalar and height spaces from an assumed bound on a core of test functions, proves the clipping and multiplier rules, and gives the two weak equations in integral form. The height equation uses a map recording both the value and gradient of a function.
+The current Lean source extends the 236 declarations described in the revision 4 manuscript. The integrated development contains 269 theorem and lemma declarations. [`Penrose.Sobolev.geometricSobolev`](PenroseEstimates.lean#L10819) derives the core Sobolev bound from the chart and end data. [`Penrose.Sobolev.coupledOnEuclideanEnd`](PenroseEstimates.lean#L10934) uses the bound and a constructed positive weight to obtain the two coupled weak equations under explicit coefficient, continuity, measurability and exterior estimates. The argument includes an [exterior Hardy estimate](PenroseEstimates.lean#L9537), a [sixth-power estimate on the end](PenroseEstimates.lean#L10134) and the [positive weight construction](PenroseEstimates.lean#L10367).
 
-The missing step is to supply all the required data and estimates for the particular filled metric. The remaining geometric questions include boundary barriers, comparison of enclosing areas, preservation of the sharp mass coefficient and the equality case. The source compiled with warnings treated as errors and passed kernel replay with the versions below. These checks apply to the formal statements under their listed hypotheses.
+The supplied chart and end assumptions must still be established for the intended geometry. Further obligations include regularity, boundary barriers, comparison of enclosing areas, preservation of the sharp mass coefficient and the equality case. Compilation with warnings treated as errors and kernel replay succeeded for the source and the compatibility modules. Those checks cover the formal statements under their listed assumptions.
 
-[Revision 3 and its separate Sobolev development](https://github.com/cosmosgeek0/Penrose/tree/5e8f4bae4d7a267865a2bf160574078cb3470b61) remain available. [PenroseSobolev.lean](PenroseSobolev.lean) now imports the integrated development for compatibility.
-
-### Additional estimates after Revision 4
-
-[PenroseLocal.lean](PenroseLocal.lean) contains 22 further theorems. In particular, [the exterior Hardy estimate](PenroseLocal.lean#L557) controls the integral of $u^2/|x|^2$ outside a ball by 36 times the exterior gradient energy under the stated integrability conditions. [The end estimate](PenroseLocal.lean#L605) controls a sixth-power integral beyond a larger radius. [The positive weight construction](PenroseLocal.lean#L1074) supplies a continuous positive weight with integrable $3/2$ power. These estimates compiled and passed kernel replay. They address some of the analytic inputs and leave the full geometric application open.
+[Revision 4 with its additional local estimates](https://github.com/cosmosgeek0/Penrose/tree/b092edca7a949c0ae29c73a924ffb641b6809aa7) and [Revision 3](https://github.com/cosmosgeek0/Penrose/tree/5e8f4bae4d7a267865a2bf160574078cb3470b61) remain available. [PenroseSobolev.lean](PenroseSobolev.lean) and [PenroseLocal.lean](PenroseLocal.lean) preserve the earlier import paths.
 
 ## Mass comparison at a finite radius
 
@@ -35,10 +31,10 @@ The missing step is to supply all the required data and estimates for the partic
 Let $M$ have one end and smooth compact boundary $S$. On the unsmoothed metric double, take a finite-perimeter separator which is constant on each end outside a compact set, with opposite values there. Let $a,b$ be its two characteristic functions pulled back to $M$. Its perimeter is
 
 $$
-|Da|(M^\circ)+|Db|(M^\circ)+\int_S |Ta-Tb|\,dA,
+|Da|(M^\circ)+|Db|(M^\circ)+\int_S |Ta-Tb| dA,
 $$
 
-where $T$ denotes the one-sided trace. In the original exterior define $u=1-|a-b|$ and take the value one inside the filled obstacle. This set vanishes near infinity. The BV contraction inequality gives $|Du|(M^\circ)\leq |Da|(M^\circ)+|Db|(M^\circ)$. The area charged at the obstacle is exactly $\int_S |1-Tu|\,dA=\int_S |Ta-Tb|\,dA$. Thus folding cannot increase the full perimeter, including contact. Conversely, any compactly supported exterior indicator $u$ gives a separator by taking $a=u$ and $b=1$ everywhere on the other copy, with identical full perimeter. The two infima therefore agree in these finite-perimeter classes.
+where $T$ denotes the one-sided trace. In the original exterior define $u=1-|a-b|$ and take the value one inside the filled obstacle. This set vanishes near infinity. The BV contraction inequality gives $|Du|(M^\circ)\leq |Da|(M^\circ)+|Db|(M^\circ)$. The area charged at the obstacle is exactly $\int_S |1-Tu| dA=\int_S |Ta-Tb| dA$. Thus folding cannot increase the full perimeter, including contact. Conversely, any compactly supported exterior indicator $u$ gives a separator by taking $a=u$ and $b=1$ everywhere on the other copy, with identical full perimeter. The two infima therefore agree in these finite-perimeter classes.
 
 The trace calculation uses the [BV gluing formula](https://cvgmt.sns.it/media/doc/paper/6536/TV_phi_mu.pdf#page=7) in boundary charts. The identity alone makes no assertion about preserving the energy condition during smoothing.
 
@@ -47,10 +43,10 @@ The trace calculation uses the [BV gluing formula](https://cvgmt.sns.it/media/do
 For smooth compactly supported $\chi$ put $k_t=k+t\chi g$ and keep the three-dimensional metric fixed. In the conventions of the working paper,
 
 $$
-\mu_t=\mu+2t\chi\,\mathrm{tr}_g k+3t^2\chi^2,\qquad J_t=J-2t\,d\chi.
+\mu_t=\mu+2t\chi \mathrm{tr}_g k+3t^2\chi^2,\qquad J_t=J-2t d\chi.
 $$
 
-Indeed the trace increases by $3t\chi$, the squared norm increases by $2t\chi\,\mathrm{tr}_g k+3t^2\chi^2$, and the momentum tensor changes by $-2t\chi g$. The ADM charges and the areas of every fixed cut stay unchanged. On a fixed two-surface the tangential trace changes by $2t\chi$. A uniform strict dominant-energy margin on the support survives small $|t|$. These statements concern a fixed obstacle. Choosing a new outermost boundary requires a separate argument.
+Indeed the trace increases by $3t\chi$, the squared norm increases by $2t\chi \mathrm{tr}_g k+3t^2\chi^2$, and the momentum tensor changes by $-2t\chi g$. The ADM charges and the areas of every fixed cut stay unchanged. On a fixed two-surface the tangential trace changes by $2t\chi$. A uniform strict dominant-energy margin on the support survives small $|t|$. These statements concern a fixed obstacle. Choosing a new outermost boundary requires a separate argument.
 
 ## Earlier supporting estimates
 
