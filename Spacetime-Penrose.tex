@@ -69,7 +69,7 @@ A fixed-filling approach to the\\[2pt] spacetime Penrose inequality\par}
 \vspace{3mm}
 \noindent{\large\color{dim}Invariant mass, minimum enclosing area and original-data rigidity\par}
 \vspace{5mm}
-\noindent{\color{teal}Proof candidate\quad$\cdot$\quad Revision 8\quad$\cdot$\quad 12 December 2026}\\[5pt]
+\noindent{\color{teal}Proof candidate\quad$\cdot$\quad Revision 9\quad$\cdot$\quad 12 December 2026}\\[5pt]
 {\small\color{dim}\texttt{admin@cosmosgeek.org}\qquad\texttt{b321014@iiit-bh.ac.in}}
 \vspace{0mm}
 
@@ -1149,43 +1149,83 @@ $B_Y(Y,dh)=W_Y(Y,dh)$ there. Formula \eqref{eq:convex} then gives
 $\norm h_\infty\le\norm{\tr k}_\infty$.
 
 \paragraph{Two-point comparison.}
-Choose $d_0>0$ small relative to the injectivity radius and curvature
-bounds of the fixed filling. Put $\psi(r)=M_0(r-r^{3/2})$ on
-$[0,d_0]$. Choose $M_0$ sufficiently large that
-$\psi(d_0)>2\norm{\tr k}_\infty$, then $K>M_0$.
-If $h(x)-h(y)-\psi(\dist(x,y))$ has a positive supremum for
-$\dist(x,y)\le d_0$, it is attained at $0<r=\dist(x,y)<d_0$ by end
-decay. The endpoint gradients are parallel after transport and have
-common magnitude $a=\psi'(r)\in[M_0/2,M_0]$. Both equations there
-are uncapped. Put
+Fix $C\ge1$ bounding $\norm h_\infty$, the absolute transverse
+traces and axial entries of $k$, and the Lipschitz constant of its
+transverse trace under parallel transport along short geodesics.
+Enlarge $C$ to bound twice the absolute sectional curvature.
+The preceding height estimate makes this choice independent of the
+parameters. Let $R$ be smaller than a uniform normal radius of the
+fixed filling and require $16C\sqrt R\le1$. Choose
+\[
+ M_0=\max(16C,4C/R),\quad K>M_0,\quad
+ \psi(r)=M_0r(1-\sqrt r).
+\]
+Thus $\psi(R)\ge2C$. If $h(x)-h(y)-\psi(\dist(x,y))$ is positive
+somewhere on the strip $\dist(x,y)\le R$, it has a positive maximum.
+Indeed, a violation of size $b>0$ puts one endpoint in the compact
+set $\{|h|\ge b/2\}$ and the other in its compact $R$-neighborhood.
+The diagonal and the outer boundary are excluded. At a maximizing
+pair put $r=\dist(x,y)$, $t_*=\sqrt r$ and
+$a=\psi'(r)=M_0(1-3t_*/2)\in[M_0/2,M_0]$.
+
+Use axial unit vectors directed from $y$ to $x$ at both points and
+two transverse parallel unit vectors. Moving each endpoint separately
+in all three directions gives axial derivatives $a$ and vanishing
+transverse derivatives at both points. This justifies using the
+uncapped equations there. Put
 \[
  e_i=(\eta/l_i)^2,\quad Q=\max(e_x,e_y),\quad
+ S_i=\sqrt{a^2+e_i},\quad
  \lambda_i=\frac{2e_i}{(2+p_i)a^2+2e_i},\quad
  \Lambda=\lambda_x+\lambda_y .
 \]
-Vary the endpoints together along each parallel transverse direction.
-The second variation of distance is bounded above by $Cr$, by the
-index form of the parallel comparison fields. Varying each endpoint
-independently along the joining geodesic contributes $\lambda_i\psi''$.
-Consequently
+
+Move both endpoints simultaneously along the transverse geodesics
+with the same parallel initial vector. The first variation of
+distance vanishes. Its second variation is bounded above by the
+index form of the parallel field along the joining segment, since
+the Jacobi field minimizes the index form there. For each such field
+$V$ the derivative term is zero and the curvature integral is at
+most $Cr/2$. The two directions therefore cost at most $Car$ in
+the height comparison. Separate axial geodesic moves have distance
+$r+s$ and $r-s$ locally. Each gives $\psi''(r)$ as upper bound on
+the corresponding signed height second derivative. With
+$\mathcal D=A_x:\Hess h_x-A_y:\Hess h_y$ these tests yield
 \[
- A_x:\Hess h_x-A_y:\Hess h_y
- \le-\frac{3M_0\Lambda}{4\sqrt r}+Car .
+ \mathcal D\le Ca t_*^2-\frac{3M_0\Lambda}{4t_*}.
 \]
-The equations give a lower bound for this difference of
-$cM_0ar-C(ar+a\Lambda+Q/a)$. Indeed the two transverse traces of $k$
-differ by $O(r)$, the axial traces cost $O(\Lambda)$, and
-$|S_x-S_y|\le Q/(2a)$. First shrink $d_0$, then increase $M_0$ to absorb
-the terms in $a\Lambda$ and $ar$. This yields
+
+Denote the transverse trace of $k$ by $T_i$ and its axial entry by
+$j_i$. Equation \eqref{eq:height} gives precisely
+\begin{align*}
+ \mathcal D={}&S_x[(h_x-h_y)-(T_x-T_y)]
+ +(S_x-S_y)(h_y-T_y)\\
+ &-S_x\lambda_x j_x+S_y\lambda_y j_y .
+\end{align*}
+We have $|T_x-T_y|\le Cr$, $a\le S_i\le 2a$ and
+$|S_x-S_y|\le Q/(2a)$. Since $h_x-h_y>\psi(r)\ge M_0r/2$,
 \[
- M_0ar+M_0\Lambda/\sqrt r\le CQ/a,\qquad
- \Lambda\ge \frac{cQ}{(1+n\log n)a^2}.
+ \mathcal D\ge a(M_0/2-C)t_*^2-CQ/a-2aC\Lambda .
 \]
-The left side is at least $cM_0a^{1/3}\Lambda^{2/3}$. Hence
-$M_0\le C((1+n\log n)^2Q)^{1/3}$, impossible as $Q\le n^{-8}$.
-Taking directional limits proves $|dh|\le M_0<K$ everywhere.
-The constants determining $K$ depend only on the fixed geometry and
-$k$. This proves the proposed uncapping step for all sufficiently large $n$.
+Using $16C\le M_0$ and $16Ct_*\le1$ in the two bounds gives
+\[
+ \frac{M_0a t_*^2}{4}+\frac{M_0\Lambda}{2t_*}\le \frac{CQ}{a}.
+\]
+Choose $P^+=B n\log n\ge\sup p$ with $B$ independent of $n$.
+As $e_i\le1\le a^2$, the larger of $e_x,e_y$ gives
+$2Q\le\Lambda(4+P^+)a^2$. The two positive terms separately imply
+\[
+ M_0a^2 t_*^2\le4CQ,\quad M_0\le C(4+P^+)a t_* .
+\]
+Squaring the second and using the first forces
+\begin{equation}\label{eq:scale-conflict}
+       M_0^3\le 4C^3(4+P^+)^2 Q\le4C^3(4+B n\log n)^2 n^{-8}.
+\end{equation}
+The right side tends to zero. Thus the comparison holds throughout
+the strip for all sufficiently large $n$. Along a unit speed geodesic
+through any point it gives both directional bounds by taking limits.
+Consequently $|dh|\le M_0<K$ everywhere. In particular the slope cap
+was fixed before $n$ was sent to infinity.
 
 \section{Conformal floor and boundary separation}\label{sec:floor}
 

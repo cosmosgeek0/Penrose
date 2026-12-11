@@ -2,6 +2,7 @@
 
 
 
+
 import Mathlib.Topology.Connected.Clopen
 import Mathlib.Topology.Compactness.Compact
 import Mathlib.Analysis.FunctionalSpaces.SobolevInequality
@@ -193,6 +194,13 @@ original-data rigidity*.
   Riesz residual identity and an explicit superlevel iteration.
   Uniformity across changing fillings or compression parameters is
   not asserted by these declarations.
+
+* `Penrose.TwoPoint.uniformUncapping` gives a slope constant fixed
+  before the cap and the approximation parameter. The proof attains
+  a maximizing pair and derives the endpoint derivative and second
+  derivative inequalities. It takes the smooth path data, the distance
+  variation bounds, height decay and the subcritical trace equation
+  in `PairFrame` as inputs. It does not infer these from weak regularity.
 
 Application to the prize requires the comparison exterior, the derivation
 of the stationary data at equality, the geometric realization of these
@@ -14019,3 +14027,585 @@ theorem uniformScalar [BorelSpace M] [CompleteSpace V]
 end FilledFields
 end
 end Penrose.Sobolev
+
+namespace Penrose.TwoPoint
+
+/-- The two nonnegative terms in the scale inequality separately control the
+direct and reciprocal scales. Together they give a scale-independent bound. -/
+theorem scaleConflict (M a t C Q P L : ℝ) (hm : 0 < M) (ha : 0 < a) (ht : 0 < t)
+    (hc : 0 < C) (hq : 0 < Q) (hp : 0 ≤ P)
+    (hl : 2 * Q ≤ L * ((4 + P) * a ^ 2))
+    (hb : M * a * t ^ 2 / 4 + M * L / (2 * t) ≤ C * Q / a) :
+    M ^ 3 ≤ 4 * C ^ 3 * (4 + P) ^ 2 * Q := by
+  have hP : 0 < 4 + P := by linarith
+  have hL : 0 < L := pos_of_mul_pos_left (lt_of_lt_of_le (by positivity) hl)
+    (mul_nonneg hP.le (sq_nonneg _))
+  have hdir : M * a ^ 2 * t ^ 2 ≤ 4 * C * Q := by
+    have h := (le_div_iff₀ ha).mp
+      ((le_add_of_nonneg_right (show 0 ≤ M * L / (2 * t) by positivity)).trans hb)
+    linarith only [h]
+  have hrec : M * L * a ≤ 2 * t * C * Q := by
+    have h := (le_div_iff₀ ha).mp
+      ((le_add_of_nonneg_left (show 0 ≤ M * a * t ^ 2 / 4 by positivity)).trans hb)
+    field_simp at h
+    linarith only [h]
+  have hM : M ≤ C * (4 + P) * a * t := by
+    apply le_of_mul_le_mul_right (a := 2 * Q) _ (by positivity)
+    linarith only [mul_le_mul_of_nonneg_left hl hm.le,
+      mul_le_mul_of_nonneg_right hrec (mul_nonneg hP.le ha.le)]
+  have hsquare := (sq_le_sq₀ hm.le (by positivity)).mpr hM
+  calc
+    M ^ 3 = M * M ^ 2 := by ring
+    _ ≤ M * (C * (4 + P) * a * t) ^ 2 := mul_le_mul_of_nonneg_left hsquare hm.le
+    _ = (C * (4 + P)) ^ 2 * (M * a ^ 2 * t ^ 2) := by ring
+    _ ≤ (C * (4 + P)) ^ 2 * (4 * C * Q) :=
+      mul_le_mul_of_nonneg_left hdir (sq_nonneg _)
+    _ = 4 * C ^ 3 * (4 + P) ^ 2 * Q := by ring
+
+end Penrose.TwoPoint
+
+namespace Penrose.TwoPoint
+
+noncomputable def barrier (M r : ℝ) : ℝ := M * r * (1 - Real.sqrt r)
+
+noncomputable def rate (M r : ℝ) : ℝ := M * (1 - 3 * Real.sqrt r / 2)
+
+theorem barrier_cont (M : ℝ) : Continuous (barrier M) :=
+  (continuous_const.mul continuous_id).mul (continuous_const.sub Real.continuous_sqrt)
+
+theorem barrier_deriv (M r : ℝ) (hr : 0 < r) : HasDerivAt (barrier M) (rate M r) r := by
+  have hs := Real.hasDerivAt_sqrt hr.ne'
+  apply ((((hasDerivAt_id r).const_mul M).mul ((hasDerivAt_const r (1 : ℝ)).sub hs))).congr_deriv
+  dsimp [rate]
+  have hroot := Real.sq_sqrt hr.le
+  field_simp [ne_of_gt (Real.sqrt_pos.mpr hr)]
+  nlinarith [congrArg (fun x : ℝ => M * x) hroot]
+
+theorem rate_deriv (M r : ℝ) (hr : 0 < r) :
+    HasDerivAt (rate M) (-3 * M / (4 * Real.sqrt r)) r := by
+  have hs := Real.hasDerivAt_sqrt hr.ne'
+  apply ((((hasDerivAt_const r (1 : ℝ)).sub ((hs.const_mul 3).div_const 2)).const_mul M)).congr_deriv
+  field_simp [ne_of_gt (Real.sqrt_pos.mpr hr)]
+  ring
+
+theorem barrier_smooth (M r : ℝ) (hr : 0 < r) : ContDiffAt ℝ 2 (barrier M) r := by
+  exact (contDiffAt_const.mul contDiffAt_id).mul (contDiffAt_const.sub (Real.contDiffAt_sqrt hr.ne'))
+
+end Penrose.TwoPoint
+
+open Set Metric
+
+namespace Penrose.TwoPoint
+
+/-- A positive violation of a distance comparison is maximized at an interior,
+distinct pair when positive absolute superlevel sets of the function are compact. -/
+theorem maxPair {X : Type*} [MetricSpace X] [ProperSpace X]
+    (h : X → ℝ) (ψ : ℝ → ℝ) (R : ℝ) (hc : Continuous h) (hp : Continuous ψ)
+    (he : ∀ ε : ℝ, 0 < ε → IsCompact {x | ε ≤ |h x|}) (h0 : ψ 0 = 0)
+    (hn : ∀ r, 0 ≤ r → r ≤ R → 0 ≤ ψ r) (hR : ∀ x y, h x - h y ≤ ψ R)
+    (hv : ∃ x y, dist x y ≤ R ∧ ψ (dist x y) < h x - h y) :
+    ∃ x y, 0 < dist x y ∧ dist x y < R ∧ ψ (dist x y) < h x - h y ∧
+      ∀ v w, dist v w ≤ R → h v - h w - ψ (dist v w) ≤ h x - h y - ψ (dist x y) := by
+  obtain ⟨a, b, hab, hvab⟩ := hv
+  let F (p : X × X) := h p.1 - h p.2 - ψ (dist p.1 p.2)
+  let q := F (a, b)
+  have hq : 0 < q := sub_pos.mpr hvab
+  obtain ⟨A, hA⟩ := (Metric.isBounded_iff_subset_closedBall a).mp
+    (he (q / 2) (by positivity)).isBounded
+  let B := closedBall a (A + R)
+  let S := (B ×ˢ B) ∩ {p : X × X | dist p.1 p.2 ≤ R}
+  have hS : IsCompact S :=
+    ((isCompact_closedBall a (A + R)).prod (isCompact_closedBall a (A + R))).inter_right
+      (isClosed_le continuous_dist continuous_const)
+  have hcapture (v w : X) (hd : dist v w ≤ R) (hhigh : q ≤ F (v, w)) :
+      (v, w) ∈ S := by
+    have hR0 : 0 ≤ R := dist_nonneg.trans hd
+    have hψ := hn _ dist_nonneg hd
+    change q ≤ h v - h w - ψ (dist v w) at hhigh
+    have hsplit : q / 2 ≤ |h v| ∨ q / 2 ≤ |h w| := by
+      by_contra! hl
+      linarith [le_abs_self (h v), neg_le_abs (h w)]
+    refine ⟨?_, hd⟩
+    change dist v a ≤ A + R ∧ dist w a ≤ A + R
+    rcases hsplit with hx | hy
+    · have hx' : dist v a ≤ A := hA hx
+      have hd' : dist w v ≤ R := (dist_comm w v) ▸ hd
+      constructor <;> linarith [dist_triangle w v a]
+    · have hy' : dist w a ≤ A := hA hy
+      constructor <;> linarith [dist_triangle v w a]
+  have habS := hcapture a b hab le_rfl
+  have hF : Continuous F :=
+    ((hc.comp continuous_fst).sub (hc.comp continuous_snd)).sub (hp.comp continuous_dist)
+  obtain ⟨⟨x, y⟩, hxyS, hmax⟩ := hS.exists_isMaxOn ⟨_, habS⟩ hF.continuousOn
+  have hxy : q ≤ F (x, y) := hmax habS
+  have hpos : ψ (dist x y) < h x - h y := sub_pos.mp (hq.trans_le hxy)
+  have hsep : x ≠ y := by
+    rintro rfl
+    simp [h0] at hpos
+  have hstrict : dist x y < R := by
+    refine lt_of_le_of_ne hxyS.2 ?_
+    intro hd
+    rw [hd] at hpos
+    exact hpos.not_ge (hR x y)
+  refine ⟨x, y, dist_pos.mpr hsep, hstrict, hpos, ?_⟩
+  intro v w hd
+  by_cases hhigh : q ≤ F (v, w)
+  · exact hmax (hcapture v w hd hhigh)
+  · exact (le_of_not_ge hhigh).trans hxy
+
+end Penrose.TwoPoint
+
+open Filter Set
+open scoped Topology
+
+namespace Penrose.TwoPoint
+
+/-- A one-variable local maximum has vanishing first derivative and nonpositive second derivative. -/
+theorem second_nonpos (f : ℝ → ℝ) (h : IsLocalMax f 0) (hd : ContDiffAt ℝ 2 f 0) :
+    deriv f 0 = 0 ∧ deriv (deriv f) 0 ≤ 0 := by
+  have hzero := h.deriv_eq_zero
+  refine ⟨hzero, le_of_not_gt fun hpos => ?_⟩
+  have hder : ContDiffAt ℝ 1 (deriv f) 0 := hd.derivWithin (by norm_num)
+  have hlim := (hasDerivAt_iff_tendsto_slope_left_right.mp
+    (hder.differentiableAt (by norm_num)).hasDerivAt).2
+  have hmax : ∀ᶠ x in 𝓝 (0 : ℝ), f x ≤ f 0 := h
+  have hevent : ∀ᶠ x in 𝓝[>] (0 : ℝ), 0 < deriv f x ∧
+      ContDiffAt ℝ 2 f x ∧ f x ≤ f 0 := by
+    filter_upwards [hlim (Ioi_mem_nhds hpos), self_mem_nhdsWithin,
+      (hd.eventually (by norm_num)).filter_mono nhdsWithin_le_nhds,
+      hmax.filter_mono nhdsWithin_le_nhds] with x hs hx hd' hm
+    change 0 < x at hx
+    change 0 < slope (deriv f) 0 x at hs
+    rw [slope_def_field, hzero, sub_zero, sub_zero] at hs
+    exact ⟨(div_pos_iff_of_pos_right hx).mp hs, hd', hm⟩
+  obtain ⟨R, hR, hreg⟩ := mem_nhdsGT_iff_exists_Ioo_subset.mp hevent
+  change 0 < R at hR
+  let s := R / 2
+  have hs : 0 < s := half_pos hR
+  have hsR : s < R := half_lt_self hR
+  have hC : ContinuousOn f (Icc 0 s) := by
+    intro x hx
+    rcases hx.1.eq_or_lt with h0 | h0
+    · subst x
+      exact hd.continuousAt.continuousWithinAt
+    · exact (hreg ⟨h0, hx.2.trans_lt hsR⟩).2.1.continuousAt.continuousWithinAt
+  have hD : DifferentiableOn ℝ f (Ioo 0 s) := by
+    intro x hx
+    exact ((hreg ⟨hx.1, hx.2.trans hsR⟩).2.1.differentiableAt (by norm_num)).differentiableWithinAt
+  obtain ⟨x, hx, heq⟩ := exists_deriv_eq_slope f hs hC hD
+  have hp := (hreg ⟨hx.1, hx.2.trans hsR⟩).1
+  rw [heq, sub_zero] at hp
+  exact (not_lt_of_ge (hreg ⟨hs, hsR⟩).2.2) (sub_pos.mp ((div_pos_iff_of_pos_right hs).mp hp))
+
+/-- Compare the derivatives at a local maximum of the difference of the two functions. -/
+theorem jet_compare (f g : ℝ → ℝ) (h : IsLocalMax (fun t => f t - g t) 0)
+    (hf : ContDiffAt ℝ 2 f 0) (hg : ContDiffAt ℝ 2 g 0) :
+    deriv f 0 = deriv g 0 ∧ deriv (deriv f) 0 ≤ deriv (deriv g) 0 := by
+  have ⟨h₁, h₂⟩ := second_nonpos (fun t => f t - g t) h (hf.sub hg)
+  rw [deriv_fun_sub (hf.differentiableAt (by norm_num)) (hg.differentiableAt (by norm_num))] at h₁
+  have hnear : deriv (fun t => f t - g t) =ᶠ[𝓝 0] fun t => deriv f t - deriv g t := by
+    filter_upwards [hf.eventually (by norm_num), hg.eventually (by norm_num)] with x hfx hgx
+    exact deriv_fun_sub (hfx.differentiableAt (by norm_num)) (hgx.differentiableAt (by norm_num))
+  have hdf : ContDiffAt ℝ 1 (deriv f) 0 := hf.derivWithin (by norm_num)
+  have hdg : ContDiffAt ℝ 1 (deriv g) 0 := hg.derivWithin (by norm_num)
+  rw [hnear.deriv_eq, deriv_fun_sub (hdf.differentiableAt (by norm_num))
+    (hdg.differentiableAt (by norm_num))] at h₂
+  exact ⟨sub_eq_zero.mp h₁, sub_nonpos.mp h₂⟩
+
+end Penrose.TwoPoint
+
+namespace Penrose.TwoPoint
+
+theorem endpointLower (M a t C Q sx sy lx ly hx hy Tx Ty jx jy : ℝ)
+    (hm : 4 * C ≤ M) (ha : 0 < a) (hc : 0 < C) (hQ : 0 ≤ Q)
+    (hsx : a ≤ sx) (hxx : sx ≤ 2 * a) (hsy : a ≤ sy) (hyy : sy ≤ 2 * a)
+    (hd : |sx - sy| ≤ Q / (2 * a)) (hlx : 0 ≤ lx) (hly : 0 ≤ ly)
+    (hh : M * t ^ 2 / 2 ≤ hx - hy) (hT : |Tx - Ty| ≤ C * t ^ 2)
+    (hTy : |Ty| ≤ C) (hhy : |hy| ≤ C) (hjx : |jx| ≤ C) (hjy : |jy| ≤ C) :
+    a * (M / 2 - C) * t ^ 2 - C * Q / a - 2 * a * C * (lx + ly) ≤
+      sx * (hx - Tx - lx * jx) - sy * (hy - Ty - ly * jy) := by
+  have hsx₀ := ha.le.trans hsx
+  have hsy₀ := ha.le.trans hsy
+  have hM : 0 ≤ M / 2 - C := by linarith
+  have hdiff : (M / 2 - C) * t ^ 2 ≤ (hx - hy) - (Tx - Ty) := by
+    linarith only [hh, (abs_le.mp hT).2]
+  have hmain := mul_le_mul hsx hdiff (mul_nonneg hM (sq_nonneg t)) hsx₀
+  have hyT : |hy - Ty| ≤ 2 * C := by linarith only [abs_sub hy Ty, hhy, hTy]
+  have hmix : |(sx - sy) * (hy - Ty)| ≤ C * Q / a := by
+    rw [abs_mul]
+    calc
+      _ ≤ Q / (2 * a) * (2 * C) := mul_le_mul hd hyT (abs_nonneg _) (by positivity)
+      _ = C * Q / a := by field_simp
+  have hcostx := mul_le_mul_of_nonneg_right
+    (mul_le_mul_of_nonneg_left ((abs_le.mp hjx).2) hsx₀) hlx
+  have hcosty := mul_le_mul_of_nonneg_right
+    (mul_le_mul_of_nonneg_left (neg_le_neg (abs_le.mp hjy).1) hsy₀) hly
+  have hcapx := mul_le_mul_of_nonneg_right hxx (mul_nonneg hc.le hlx)
+  have hcapy := mul_le_mul_of_nonneg_right hyy (mul_nonneg hc.le hly)
+  calc
+    _ ≤ sx * ((hx - hy) - (Tx - Ty)) + (sx - sy) * (hy - Ty)
+          - sx * lx * jx + sy * ly * jy := by
+            linarith only [hmain, neg_le_of_abs_le hmix, hcostx, hcosty, hcapx, hcapy]
+    _ = _ := by ring
+
+end Penrose.TwoPoint
+namespace Penrose.TwoPoint
+open MeasureTheory Filter Function Set
+open scoped Topology ContDiff
+noncomputable section
+
+def second (f : ℝ → ℝ) := deriv (deriv f) 0
+
+theorem barrier_comp (M : ℝ) (r : ℝ → ℝ) (h : ContDiffAt ℝ 2 r 0) (hp : 0 < r 0) :
+    deriv (barrier M ∘ r) 0 = rate M (r 0) * deriv r 0 ∧
+    second (barrier M ∘ r) =
+      (-3*M/(4*Real.sqrt (r 0))) * (deriv r 0)^2 + rate M (r 0) * second r := by
+  have hr := (h.differentiableAt (by norm_num)).hasDerivAt
+  have h₂ := ((h.derivWithin (m := 1) (by norm_num)).differentiableAt (by norm_num)).hasDerivAt
+  have he : deriv (barrier M ∘ r) =ᶠ[𝓝 (0:ℝ)] (rate M ∘ r) * deriv r := by
+    filter_upwards [h.eventually (by norm_num),h.continuousAt.eventually (lt_mem_nhds hp)]
+      with t ht he
+    exact ((barrier_deriv M _ he).comp t
+      (ht.differentiableAt (by norm_num)).hasDerivAt).deriv
+  refine ⟨((barrier_deriv M _ hp).comp 0 hr).deriv, ?_⟩
+  unfold second
+  rw [he.deriv_eq, (((rate_deriv M _ hp).comp 0 hr).mul h₂).deriv, comp_apply, sq, mul_assoc]
+
+theorem second_sub (u v : ℝ → ℝ) (hu : ContDiffAt ℝ 2 u 0) (hv : ContDiffAt ℝ 2 v 0) :
+    second (fun s => u s - v s) = second u - second v := by
+  have he : deriv (fun s => u s - v s) =ᶠ[𝓝 (0:ℝ)] deriv u - deriv v := by
+    filter_upwards [hu.eventually (by norm_num),hv.eventually (by norm_num)] with t ha hb
+    exact ((ha.differentiableAt (by norm_num)).hasDerivAt.sub
+      (hb.differentiableAt (by norm_num)).hasDerivAt).deriv
+  unfold second
+  rw [he.deriv_eq]
+  exact (((hu.derivWithin (m := 1) (by norm_num)).differentiableAt
+    (by norm_num)).hasDerivAt.sub ((hv.derivWithin (m := 1) (by norm_num)).differentiableAt
+      (by norm_num)).hasDerivAt).deriv
+
+def width (a e : ℝ) := Real.sqrt (e + a^2)
+def axial (a e p : ℝ) := 2*e / (2*e+(2+p)*a^2)
+
+theorem width_range {a e : ℝ} (ha : 1 ≤ a) (he : 0 < e) (h : e ≤ 1) :
+    a ≤ width a e ∧ width a e ≤ 2*a := by
+  unfold width
+  exact ⟨Real.le_sqrt_of_sq_le (le_add_of_nonneg_left he.le),
+    (Real.sqrt_le_iff.mpr ⟨by linarith, by nlinarith⟩)⟩
+
+theorem width_error {a e f Q : ℝ} (ha : 1 ≤ a) (he : 0 < e) (hf : 0 < f)
+    (hx : e ≤ Q) (hy : f ≤ Q) (hq : Q ≤ 1) :
+    |width a e - width a f| ≤ Q/(2*a) := by
+  have hs := (width_range ha he (hx.trans hq)).1
+  have ht := (width_range ha hf (hy.trans hq)).1
+  have hw (z : ℝ) (hz : 0 < z) : width a z ^ 2 = z + a^2 := Real.sq_sqrt (by positivity)
+  rw [le_div_iff₀ (by linarith : 0 < 2*a)]
+  refine (mul_le_mul_of_nonneg_left (show 2*a ≤ width a e + width a f by linarith)
+    (abs_nonneg _)).trans ?_
+  rw [← abs_of_nonneg (show 0 ≤ width a e + width a f by linarith), ← abs_mul,
+    mul_comm (width a e - width a f), ← sq_sub_sq, hw e he, hw f hf, abs_le]
+  constructor <;> linarith
+
+theorem axial_range {a e p P : ℝ} (ha : 1 ≤ a) (he : 0 < e) (he' : e ≤ 1)
+    (hp : 0 ≤ p) (hp' : p ≤ P) :
+    0 ≤ axial a e p ∧ 2 * e ≤ axial a e p * ((4+P)*a^2) := by
+  have hd : 0 < 2*e+(2+p)*a^2 := by positivity
+  have hl : 0 ≤ axial a e p := by unfold axial; positivity
+  refine ⟨hl, ?_⟩
+  calc
+    _ = axial a e p * (2*e+(2+p)*a^2) := (div_mul_cancel₀ _ hd.ne').symm
+    _ ≤ _ := mul_le_mul_of_nonneg_left (by nlinarith [mul_le_mul_of_nonneg_right hp' (sq_nonneg a)]) hl
+
+variable {X : Type} [MetricSpace X] {h : X → ℝ} {x y : X}
+
+/-- A curve through an endpoint, observed only through the height. -/
+structure Arc (h : X → ℝ) (x : X) where
+  path : ℝ → X
+  start : path 0 = x
+  smooth : ContDiffAt ℝ 2 (h ∘ path) 0
+
+namespace Arc
+def first (f : Arc h x) := deriv (h ∘ f.path) 0
+def accel (f : Arc h x) := second (h ∘ f.path)
+def D (f : Arc h x) (g : Arc h y) (s : ℝ) := dist (f.path s) (g.path s)
+def still (h : X → ℝ) (x : X) : Arc h x where
+  path := fun _ => x
+  start := rfl
+  smooth := contDiffAt_const
+omit [MetricSpace X] in
+@[simp] theorem first_still (h : X → ℝ) (x : X) : (still h x).first = 0 := by
+  simp [first, still, Function.comp_def]
+omit [MetricSpace X] in
+@[simp] theorem accel_still (h : X → ℝ) (x : X) : (still h x).accel = 0 := by
+  simp [accel, second, still, Function.comp_def]
+
+structure Speed (f : Arc h x) (g : Arc h y) (v : ℝ) : Prop where
+  smooth : ContDiffAt ℝ 2 (D f g) 0
+  first : deriv (D f g) 0 = v
+
+theorem jet (f : Arc h x) (g : Arc h y) {v M R : ℝ} (hc : Speed f g v)
+    (hr : 0 < dist x y) (hd : dist x y < R)
+    (hmax : ∀ v w, dist v w ≤ R →
+      h v - h w - barrier M (dist v w) ≤ h x - h y - barrier M (dist x y)) :
+    f.first - g.first = rate M (dist x y) * v ∧
+    f.accel - g.accel ≤ (-3*M/(4*Real.sqrt (dist x y))) * v^2 +
+      rate M (dist x y) * second (D f g) := by
+  have he : D f g 0 = dist x y := by rw [D,f.start,g.start]
+  let F := fun t => (h ∘ f.path) t - (h ∘ g.path) t
+  have hm : IsLocalMax (fun t => F t - (barrier M ∘ D f g) t) 0 := by
+    have hu : D f g 0 < R := he.trans_lt hd
+    change ∀ᶠ t in 𝓝 (0 : ℝ), F t - (barrier M ∘ D f g) t ≤ F 0 - (barrier M ∘ D f g) 0
+    filter_upwards [hc.smooth.continuousAt.eventually (gt_mem_nhds hu)] with t ht
+    simp only [F, comp_apply, he, f.start, g.start]
+    exact hmax _ _ ht.le
+  have hp := hr.trans_eq he.symm
+  obtain ⟨ha,hb⟩ := jet_compare _ _ hm (f.smooth.sub g.smooth)
+    ((barrier_smooth M _ hp).comp 0 hc.smooth)
+  obtain ⟨h₁,h₂⟩ := barrier_comp M _ hc.smooth hp
+  rw [hc.first, he] at h₁ h₂
+  have hF : deriv F 0 = f.first - g.first :=
+    ((f.smooth.differentiableAt (by norm_num)).hasDerivAt.sub
+      (g.smooth.differentiableAt (by norm_num)).hasDerivAt).deriv
+  have hG : second F = f.accel - g.accel := second_sub _ _ f.smooth g.smooth
+  exact ⟨hF.symm.trans (ha.trans h₁), hG.symm.le.trans (hb.trans_eq h₂)⟩
+end Arc
+
+/-- A geodesic frame for evaluating the capped equation. The first
+direction is axial and the last two are transverse. The trace law is
+needed only where the gradient points along the first direction and
+the slope is below the cap. -/
+structure Frame (h : X → ℝ) (x : X) (K : ℝ) where
+  a : Arc h x
+  b : Arc h x
+  c : Arc h x
+  e : ℝ
+  p : ℝ
+  T : ℝ
+  j : ℝ
+  equation : ∀ q, 0 < q → q < K → a.first = q → b.first = 0 → c.first = 0 →
+    b.accel + c.accel + axial q e p * a.accel =
+      width q e * (h x - T - axial q e p * j)
+
+structure PairFrame (h : X → ℝ) (x y : X) (K C E P : ℝ) where
+  left : Frame h x K
+  right : Frame h y K
+  ax : left.a.Speed (Arc.still h y) 1
+  ay : (Arc.still h x).Speed right.a (-1)
+  ax₂ : second (left.a.D (Arc.still h y)) = 0
+  ay₂ : second ((Arc.still h x).D right.a) = 0
+  bx : left.b.Speed (Arc.still h y) 0
+  by' : (Arc.still h x).Speed right.b 0
+  cx : left.c.Speed (Arc.still h y) 0
+  cy : (Arc.still h x).Speed right.c 0
+  bp : left.b.Speed right.b 0
+  cp : left.c.Speed right.c 0
+  curvature : second (left.b.D right.b) + second (left.c.D right.c) ≤ C * dist x y
+  epsX : left.e ∈ Ioc 0 E
+  epsY : right.e ∈ Ioc 0 E
+  profileX : left.p ∈ Icc 0 P
+  profileY : right.p ∈ Icc 0 P
+  trace : |left.T-right.T| ≤ C * dist x y
+  traceBound : |right.T| ≤ C
+  tensorX : |left.j| ≤ C
+  tensorY : |right.j| ≤ C
+
+private theorem absorbJets (M a t C Q L : ℝ)
+    (hc : 0 < C) (hm : 16*C ≤ M) (ha : 0 < a) (ha' : a ≤ M)
+    (ht : 0 < t) (ht' : 16*C*t ≤ 1) (hl : 0 ≤ L)
+    (he : a*(M/2-C)*t^2 - C*Q/a - 2*a*C*L ≤ C*a*t^2 + (-3*M/(4*t))*L) :
+    M*a*t^2/4 + M*L/(2*t) ≤ C*Q/a := by
+  have hh : 2*a*C*L ≤ M*L/(4*t) := by
+    rw [le_div_iff₀ (by positivity)]
+    have h₀ : 8*C*t ≤ 1 := by linarith [mul_pos hc ht]
+    have h₁ := (mul_le_of_le_one_right ha.le h₀).trans ha'
+    linarith only [mul_le_mul_of_nonneg_right h₁ hl]
+  have hx : M*a*t^2/4 + C*a*t^2 ≤ a*(M/2-C)*t^2 := by
+    linarith only [mul_le_mul_of_nonneg_right (show 8*C ≤ M by linarith)
+      (mul_nonneg ha.le (sq_nonneg t))]
+  have hy : M*L/(2*t) + M*L/(4*t) = -((-3*M/(4*t))*L) := by field_simp; ring
+  linarith only [hh,hx,hy,he]
+
+variable {K C E P M R : ℝ}
+
+set_option maxHeartbeats 1800000 in
+theorem PairFrame.obstruction (p : PairFrame h x y K C E P)
+    (hc : 1 ≤ C) (he : E ≤ 1) (hM : 16*C ≤ M) (hK : M < K)
+    (hd : 16*C*Real.sqrt R ≤ 1) (hhy : |h y| ≤ C)
+    (hr : 0 < dist x y) (hr' : dist x y < R)
+    (hxy : barrier M (dist x y) < h x - h y)
+    (hmax : ∀ v w, dist v w ≤ R →
+      h v - h w - barrier M (dist v w) ≤ h x - h y - barrier M (dist x y)) :
+    M^3 ≤ 4*C ^ 3*(4+P)^2*E := by
+  let r := dist x y
+  let t := Real.sqrt r
+  let a := rate M r
+  let Q := max p.left.e p.right.e
+  let lx := axial a p.left.e p.left.p
+  let ly := axial a p.right.e p.right.p
+  have ht : 0 < t := Real.sqrt_pos.mpr hr
+  have ht₂ : t^2 = dist x y := Real.sq_sqrt hr.le
+  have hc' : 0 < C := by linarith
+  have hM' : 0 < M := by linarith
+  have ht' : 16*C*t ≤ 1 :=
+    (mul_le_mul_of_nonneg_left (Real.sqrt_le_sqrt hr'.le) (by positivity)).trans hd
+  have ht₁ : t ≤ 1/16 := by nlinarith [mul_le_mul_of_nonneg_right hc ht.le]
+  have ha : 1 ≤ a := by
+    change 1 ≤ M * (1 - 3*t/2)
+    nlinarith [mul_le_mul_of_nonneg_left ht₁ hM'.le]
+  have ha' : a ≤ M := by
+    change M * (1 - 3*t/2) ≤ M
+    nlinarith
+  have hap : 0 < a := zero_lt_one.trans_le ha
+  have hq : 0 < Q := lt_max_of_lt_left p.epsX.1
+  have hq' : Q ≤ E := max_le p.epsX.2 p.epsY.2
+  have hp := p.profileX.1.trans p.profileX.2
+  have he₁ := p.epsX.2.trans he
+  have he₂ := p.epsY.2.trans he
+  obtain ⟨hlx,hxx⟩ := axial_range ha p.epsX.1 he₁ p.profileX.1 p.profileX.2
+  obtain ⟨hly,hyy⟩ := axial_range ha p.epsY.1 he₂ p.profileY.1 p.profileY.2
+  have hl : 2*Q ≤ (lx+ly)*((4+P)*a^2) := by
+    have hsum : Q ≤ p.left.e + p.right.e :=
+      max_le (le_add_of_nonneg_right p.epsY.1.le) (le_add_of_nonneg_left p.epsX.1.le)
+    exact (mul_le_mul_of_nonneg_left hsum (by norm_num : (0:ℝ) ≤ 2)).trans
+      (by rw [mul_add, add_mul]; exact add_le_add hxx hyy)
+  have htM : M*t^2/2 ≤ h x - h y := by
+    rw [ht₂]
+    refine le_trans ?_ hxy.le
+    change M*dist x y/2 ≤ M*dist x y*(1-t)
+    linarith only [mul_le_mul_of_nonneg_left (show 1/2 ≤ 1-t by linarith)
+      (mul_nonneg hM'.le hr.le)]
+  have hlow := endpointLower M a t C Q (width a p.left.e) (width a p.right.e) lx ly
+    (h x) (h y) p.left.T p.right.T p.left.j p.right.j (by linarith) hap hc' hq.le
+    (width_range ha p.epsX.1 he₁).1 (width_range ha p.epsX.1 he₁).2
+    (width_range ha p.epsY.1 he₂).1 (width_range ha p.epsY.1 he₂).2
+    (width_error ha p.epsX.1 p.epsY.1 (le_max_left _ _) (le_max_right _ _) (hq'.trans he))
+    hlx hly htM (by rw [ht₂]; exact p.trace) p.traceBound hhy p.tensorX p.tensorY
+  have hax := Arc.jet _ _ p.ax hr hr' hmax
+  have hay := Arc.jet _ _ p.ay hr hr' hmax
+  have hbx := (Arc.jet _ _ p.bx hr hr' hmax).1
+  have hby := (Arc.jet _ _ p.by' hr hr' hmax).1
+  have hcx := (Arc.jet _ _ p.cx hr hr' hmax).1
+  have hcy := (Arc.jet _ _ p.cy hr hr' hmax).1
+  have hb := (Arc.jet _ _ p.bp hr hr' hmax).2
+  have hg := (Arc.jet _ _ p.cp hr hr' hmax).2
+  simp only [Arc.first_still, Arc.accel_still, sub_zero, zero_sub, mul_zero,
+    mul_one, p.ax₂, p.ay₂, one_pow, neg_sq, mul_neg, add_zero, neg_inj, neg_eq_zero] at hax hay hbx hby hcx hcy hb hg
+  have eqx := p.left.equation a hap (ha'.trans_lt hK) hax.1 hbx hcx
+  have eqy := p.right.equation a hap (ha'.trans_lt hK) hay.1 hby hcy
+  rw [← eqx, ← eqy] at hlow
+  have hup : a*(M/2-C)*t^2 - C*Q/a - 2*a*C*(lx+ly) ≤
+      C*a*t^2 + (-3*M/(4*t))*(lx+ly) := by
+    refine hlow.trans ?_
+    rw [ht₂]
+    have hsum := mul_le_mul_of_nonneg_left p.curvature hap.le
+    have ha₁ := mul_le_mul_of_nonneg_left hax.2 hlx
+    have ha₂ := mul_le_mul_of_nonneg_left hay.2 hly
+    dsimp only [lx,ly,a,t,r] at *
+    linarith only [hb,hg,hsum,ha₁,ha₂]
+  have hbnd := absorbJets M a t C Q (lx+ly) hc' hM hap ha' ht ht' (add_nonneg hlx hly) hup
+  exact (scaleConflict M a t C Q P (lx+ly) hM' hap ht hc' hq hp hl hbnd).trans
+    (mul_le_mul_of_nonneg_left hq' (by positivity))
+
+/-- Modulus of continuity for the whole solution, using only the
+equation on the part of the gradient range strictly below K. -/
+theorem barrierBound [ProperSpace X] (hh : Continuous h)
+    (he : ∀ ε : ℝ, 0 < ε → IsCompact {x | ε ≤ |h x|})
+    (hC : 1 ≤ C) (hb : ∀ x, |h x| ≤ C)
+    (hE : E ≤ 1) (hM : 16*C ≤ M) (hK : M < K)
+    (hd : 16*C*Real.sqrt R ≤ 1) (hR : 2*C ≤ barrier M R)
+    (hsmall : 4*C ^ 3*(4+P)^2*E < M^3)
+    (frame : ∀ x y, 0 < dist x y → dist x y < R → Nonempty (PairFrame h x y K C E P)) :
+    ∀ x y, dist x y ≤ R → h x - h y ≤ barrier M (dist x y) := by
+  have hm : 0 < M := by linarith
+  have hn : ∀ r, 0 ≤ r → r ≤ R → 0 ≤ barrier M r := by
+    intro r hr h
+    have hu : Real.sqrt R ≤ 1 := by nlinarith [Real.sqrt_nonneg R]
+    exact mul_nonneg (mul_nonneg hm.le hr) (sub_nonneg.mpr ((Real.sqrt_le_sqrt h).trans hu))
+  have h₀ : barrier M 0 = 0 := by simp [barrier]
+  have h₁ : ∀ x y, h x - h y ≤ barrier M R := by
+    intro x y
+    linarith [(abs_le.mp (hb x)).2, (abs_le.mp (hb y)).1]
+  intro x y hxy
+  by_contra! hg
+  obtain ⟨v,w,hr,hr',hvw,hmax⟩ := maxPair h _ R hh (barrier_cont M) he h₀ hn h₁
+    ⟨x,y,hxy,hg⟩
+  obtain ⟨p⟩ := frame _ _ hr hr'
+  exact hsmall.not_ge (p.obstruction hC hE hM hK hd (hb w) hr hr' hvw hmax)
+
+theorem uncappedSlope [ProperSpace X] (hh : Continuous h)
+    (he : ∀ ε : ℝ, 0 < ε → IsCompact {x | ε ≤ |h x|})
+    (hC : 1 ≤ C) (hb : ∀ x, |h x| ≤ C)
+    (hE : E ≤ 1) (hM : 16*C ≤ M) (hK : M < K) (hr : 0 < R)
+    (hd : 16*C*Real.sqrt R ≤ 1) (hR : 2*C ≤ barrier M R)
+    (hsmall : 4*C ^ 3*(4+P)^2*E < M^3)
+    (frame : ∀ x y, 0 < dist x y → dist x y < R → Nonempty (PairFrame h x y K C E P))
+    (γ : ℝ → X) (hg : ∀ᶠ t in 𝓝 (0 : ℝ), dist (γ t) (γ 0) ≤ |t|) :
+    |deriv (h ∘ γ) 0| ≤ M ∧ |deriv (h ∘ γ) 0| < K := by
+  have h₀ := barrierBound hh he hC hb hE hM hK hd hR hsmall frame
+  have hm : 0 ≤ M := by linarith
+  suffices h₁ : ‖deriv (h ∘ γ) 0‖ ≤ M by
+    rw [Real.norm_eq_abs] at h₁
+    exact ⟨h₁,h₁.trans_lt hK⟩
+  apply norm_deriv_le_of_lip' hm
+  have hs : ∀ᶠ t in 𝓝 (0 : ℝ), |t| < R :=
+    continuousAt_id.abs.eventually (gt_mem_nhds (by simpa using hr : |(0 : ℝ)| < R))
+  filter_upwards [hg,hs] with t ht htr
+  have h₁ := h₀ (γ t) (γ 0) (ht.trans htr.le)
+  have h₂ := h₀ (γ 0) (γ t) (by rw [dist_comm]; exact ht.trans htr.le)
+  rw [dist_comm] at h₂
+  have h₃ : barrier M (dist (γ t) (γ 0)) ≤ M * |t| :=
+    (mul_le_of_le_one_right (mul_nonneg hm dist_nonneg)
+      (sub_le_self _ (Real.sqrt_nonneg _))).trans (mul_le_mul_of_nonneg_left ht hm)
+  rw [Real.norm_eq_abs,Real.norm_eq_abs,sub_zero,abs_le,comp_apply,comp_apply]
+  exact ⟨by linarith only [h₂,h₃],h₁.trans h₃⟩
+
+theorem smallAtTop {C M B : ℝ} (hc : 1 ≤ C) (hm : 0 < M) (hb : 0 ≤ B) :
+    ∀ᶠ n : ℝ in atTop, 1 / n^8 ≤ 1 ∧
+      4 * C ^ 3 * (4 + B*n*Real.log n)^2 * (1/n^8) < M^3 := by
+  have hp := zero_lt_one.trans_le hc
+  have ht : Tendsto (fun n : ℝ => n^4) atTop atTop := tendsto_pow_atTop (by norm_num)
+  filter_upwards [eventually_ge_atTop (1 : ℝ),
+    ht.eventually (eventually_gt_atTop (4*C ^ 3*(4+B)^2/M^3))] with n hn hn'
+  have hnp := zero_lt_one.trans_le hn
+  have hlow := Real.log_nonneg hn
+  have h₁ : 4+B*n*Real.log n ≤ (4+B)*n^2 := by
+    have h₂ := mul_le_mul_of_nonneg_left (Real.log_le_self hnp.le) (mul_nonneg hb hnp.le)
+    nlinarith only [h₂,one_le_pow₀ hn (n := 2)]
+  refine ⟨(div_le_iff₀ (by positivity)).mpr (by simpa using one_le_pow₀ hn (n := 8)), ?_⟩
+  calc
+    _ ≤ 4 * C ^ 3 * ((4+B)*n^2)^2 * (1/n^8) := by
+      exact mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_left
+        (pow_le_pow_left₀ (by positivity) h₁ 2) (by positivity)) (by positivity)
+    _ = 4*C ^ 3*(4+B)^2 / n^4 := by field_simp
+    _ < M^3 := by
+      rw [div_lt_iff₀ (by positivity)]
+      exact (div_lt_iff₀ (by positivity : 0 < M^3)).mp hn' |>.trans_eq (mul_comm _ _)
+
+/-- Choose the slope and the cap once. The geometry supplies the
+short-radius frame on the whole strip, without a gradient estimate
+or any equation in the part of the slope range above the cap. -/
+theorem uniformUncapping [ProperSpace X] (C B R : ℝ) (hc : 1 ≤ C)
+    (hb : 0 ≤ B) (hr : 0 < R) (hd : 16*C*Real.sqrt R ≤ 1) :
+    ∃ M : ℝ, 0 < M ∧ ∀ K : ℝ, M < K → ∀ᶠ n : ℝ in atTop,
+      ∀ h : X → ℝ, Continuous h →
+        (∀ ε : ℝ, 0 < ε → IsCompact {x | ε ≤ |h x|}) →
+        (∀ x, |h x| ≤ C) →
+        (∀ x y, 0 < dist x y → dist x y < R →
+          Nonempty (PairFrame h x y K C (1/n^8) (B*n*Real.log n))) →
+        ∀ γ : ℝ → X, (∀ᶠ t in 𝓝 (0 : ℝ), dist (γ t) (γ 0) ≤ |t|) →
+          |deriv (h ∘ γ) 0| ≤ M ∧ |deriv (h ∘ γ) 0| < K := by
+  let M := max (16*C) (4*C/R)
+  have hM : 16*C ≤ M := le_max_left _ _
+  have hm : 0 < M := by linarith
+  have h₁ : 4*C ≤ M*R := (div_le_iff₀ hr).mp (le_max_right _ _)
+  have h₂ : 1/2 ≤ 1 - Real.sqrt R := by nlinarith [Real.sqrt_nonneg R]
+  have hR : 2*C ≤ barrier M R := by
+    unfold barrier
+    linarith only [h₁,mul_le_mul_of_nonneg_left h₂ (mul_nonneg hm.le hr.le)]
+  refine ⟨M,hm,?_⟩
+  intro K hk
+  filter_upwards [smallAtTop hc hm hb] with n hn
+  intro h hh he hc₀ hf γ hg
+  exact uncappedSlope hh he hc hc₀ hn.1 hM hk hr hd hR hn.2 hf γ hg
+
+end
+end Penrose.TwoPoint

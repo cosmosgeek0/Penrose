@@ -2,7 +2,7 @@
 
 ## A fixed-filling approach to the spacetime Penrose inequality
 
-**[Read revision 8 (PDF, 30 pages)](Spacetime-Penrose.pdf)** · [LaTeX](Spacetime-Penrose.tex) · [Companion Lean development](PenroseEstimates.lean)
+**[Read revision 9 (PDF, 30 pages)](Spacetime-Penrose.pdf)** · [LaTeX](Spacetime-Penrose.tex) · [Companion Lean development](PenroseEstimates.lean)
 
 This working manuscript presents a proposed argument for the sharp invariant-mass bound and Schwarzschild rigidity. It uses one filling throughout the approximation, develops a coupled fixed-point construction and treats equality using minimizing enclosures. The appendix gives a finite proof of the fixed-point theorem used in the construction. The full proof remains open to review.
 
@@ -14,11 +14,13 @@ A compact deformation leaves the horizon area and ADM charges fixed. At a critic
 
 ## What Lean checks
 
-The integrated development contains 394 theorem and lemma declarations. [`Penrose.Sobolev.geometricSobolev`](PenroseEstimates.lean#L10868) derives the core Sobolev bound from the chart and end data. [`Penrose.Sobolev.coupledOnEuclideanEnd`](PenroseEstimates.lean#L10983) uses the bound and a constructed positive weight to obtain the two coupled weak equations under explicit coefficient, continuity, measurability and exterior estimates. The argument includes an [exterior Hardy estimate](PenroseEstimates.lean#L9586), a [sixth-power estimate on the end](PenroseEstimates.lean#L10183) and the [positive weight construction](PenroseEstimates.lean#L10416).
+The integrated development contains 414 theorem and lemma declarations. [`Penrose.Sobolev.geometricSobolev`](PenroseEstimates.lean#L10876) derives the core Sobolev bound from the chart and end data. [`Penrose.Sobolev.coupledOnEuclideanEnd`](PenroseEstimates.lean#L10991) uses the bound and a constructed positive weight to obtain the two coupled weak equations under explicit coefficient, continuity, measurability and exterior estimates. The argument includes an [exterior Hardy estimate](PenroseEstimates.lean#L9594), a [sixth-power estimate on the end](PenroseEstimates.lean#L10191) and the [positive weight construction](PenroseEstimates.lean#L10424).
 
-[The radial flux theorem](PenroseEstimates.lean#L12395) specializes the coupled system to a compressed radial profile. It constructs the weak solution under the stated coefficient and geometric bounds. The proof still needs to remove the gradient cutoff for the physical application.
+[The radial flux theorem](PenroseEstimates.lean#L12403) specializes the coupled system to a compressed radial profile. It constructs the weak solution under the stated coefficient and geometric bounds. The height equation contains a gradient cutoff.
 
-[`FilledFields.boundedCappedPair`](PenroseEstimates.lean#L13908) gives a pair of weak solutions and bounds the scalar above and below. [`FilledFields.uniformScalar`](PenroseEstimates.lean#L13989) gives a common upper bound at fixed data and fixed slope cap. This leaves open uniform control as the cap changes.
+[`FilledFields.boundedCappedPair`](PenroseEstimates.lean#L13916) gives a pair of weak solutions and bounds the scalar above and below. [`FilledFields.uniformScalar`](PenroseEstimates.lean#L13997) gives a common upper bound at fixed data and fixed slope cap. This leaves open uniform control as the cap changes.
+
+[The two-point slope estimate](PenroseEstimates.lean#L14586) chooses the slope bound before the cap and approximation parameter. Its assumptions include distance variation, decay and a smooth frame at each relevant pair of points. Establishing these inputs for the weak solution is a separate step.
 
 The supplied chart and end assumptions must still be established for the intended geometry. Further obligations include regularity, boundary barriers, comparison of enclosing areas, preservation of the sharp mass coefficient and the equality case. Compilation with warnings treated as errors and kernel replay succeeded for the integrated source. Those checks cover the formal statements under their listed assumptions.
 
