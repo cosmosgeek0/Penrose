@@ -1,0 +1,787 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=27mm]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs,array,longtable}
+\usepackage{microtype}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,urlcolor=blue!50!black,citecolor=blue!50!black]{hyperref}
+\usepackage{xcolor}
+\hypersetup{pdftitle={Supporting Estimates for a Spacetime Penrose Argument},pdfauthor={admin@cosmosgeek.org; b321014@iiit-bh.ac.in},pdfsubject={Exposition of formalized supporting estimates}}
+\usepackage{fancyhdr}
+\setlength{\headheight}{14pt}
+\pagestyle{fancy}\fancyhf{}\lhead{\small Supporting estimates for the Penrose argument}\rhead{\small Expository note}\cfoot{\thepage}
+\newtheorem{proposition}{Proposition}[section]
+\newtheorem{lemma}[proposition]{Lemma}
+\theoremstyle{remark}\newtheorem*{remark}{Scope}
+\newcommand{\R}{\mathbb R}
+\newcommand{\norm}[1]{\lVert #1\rVert}
+\newcommand{\sq}[1]{\lvert #1\rvert^2}
+\newcommand{\aeq}{\text{a.e.}}
+\newcommand{\dd}{\,\mathrm d}
+\newcommand{\ds}{\displaystyle}
+\newcommand{\id}{\mathrm{Id}}
+\newcommand{\leanname}[1]{\texttt{\detokenize{#1}}}
+\allowdisplaybreaks[2]
+\setlength{\emergencystretch}{3em}
+\title{Supporting Estimates for a Spacetime Penrose Argument\\[3pt]\large Arbitrary-shift flux identities, collar limits and compact spatial tests}
+\author{\texttt{admin@cosmosgeek.org}\\\texttt{b321014@iiit-bh.ac.in}}
+\date{December 2026}
+\begin{document}
+\maketitle
+\begin{abstract}
+We give a mathematical exposition of the public Lean module
+\leanname{PenroseEstimates.lean}. Its 31 public theorems include elementary
+variational and coercivity estimates, an exact positive-square identity for
+an arbitrary spatial shift, a coordinate integration-by-parts identity,
+and two conditional criteria for the vanishing of the spatial stationary
+twist. We give the hypotheses and limit order for each criterion, including
+the integrable collar error and the signed-flux deficit in the compact-test
+version. The conclusions concern the supplied scalar, matrix and measure
+data. The construction of a global comparison solution and the derivation
+of the necessary geometric flux and boundary hypotheses from spacetime
+initial data are outside this formalization. This note does not assert a
+proof of a Penrose inequality or its rigidity statement.
+\end{abstract}
+
+\section{Source and scope}
+This note accompanies the module in \cite{repo}, rather than replacing its
+machine-checked proof terms. The source uses Lean 4.34.1 and mathlib at
+\texttt{d13f23b723b8a846827a245b89c10fc7d3f11612}. The repository README
+reports a successful build with warnings as errors and a \leanname{leanchecker}
+replay on 11 December 2026. For this exposition we inspected the full
+1,247-line module (blob SHA\footnote{The Git blob identifier, not a commit
+identifier. It identifies the inspected contents.}
+\texttt{644b97a668028e2233362700aa65ac98487f6663}), the README, the Lake
+configuration and the toolchain file. The source has 31 public theorem
+declarations, eight private theorem declarations and three private lemmas;
+no explicit \leanname{sorry}, \leanname{admit} or \leanname{axiom} occurs in
+that file. We did not perform a new Lean build in this review. The reproducibility
+commands specified by the repository are
+\begin{verbatim}
+lake build
+lake env lean -DwarningAsError=true PenroseEstimates.lean
+lake env leanchecker -v PenroseEstimates
+\end{verbatim}
+
+The cited October 2026 preprint \cite{original} treats a much broader
+charged spacetime mass--area comparison. Its graph curvature formula and
+positive squares motivate the scalar coercivity estimates below
+(Section 5.3, especially Eq. (5.22) in the rendered paper).
+Its stationary reconstruction (Section 9.4) uses a lapse and shift and
+its rigidity discussion in Sections 10--11 involves further geometric
+constructions. We checked the corresponding original TeX sections and the
+structure of that paper. The present module does not formalize those
+constructions or certify the preprint's main theorems. In particular the
+existence of the filled comparison solution (Section 7 of \cite{original})
+is not furnished by the elementary scalar inequalities in this note.
+
+We use $|v|^2=\sum_{i=1}^3v_i^2$ and the oriented Euclidean dot and cross
+products for the finite-dimensional matrix identities. In the chart
+lemmas the domain is the real coordinate space \texttt{Fin 3} $\to\mathbb R$
+with its mathlib normed-space structure and volume measure; a norm of a
+Fr\'echet derivative denotes its operator norm in that structure. Integrable
+means absolutely integrable in the sense of the real Lebesgue integral,
+and assertions involving measurable spaces are interpreted almost everywhere
+when so specified. No geometric regularity is implicit in a measure-space
+statement.
+
+\section{Scalar and variational estimates}\label{sec:scalar}
+These lemmas are independent supporting estimates, not a chain that
+constructs a graph or stationary solution.
+
+\begin{proposition}[Compact penalty and area envelope]\label{prop:envelope}
+(i) Let $S$ be a compact topological space, $f,q:S\to\R$ continuous,
+$q\ge0$, $q^{-1}(0)=\{x_0\}$ and $c<f(x_0)$. There is an integer $N\ge0$
+such that $f(x)+nq(x)>c$ for every $x\in S$ and every integer $n\ge N$.
+
+(ii) On an arbitrary set $S$, let $A,L:S\to\R$ and $P:\R\times S\to\R$.
+Suppose $A_0\ge0$, $d,c>0$ and, for some real $K$,
+\begin{align*}
+ A&\ge A_0,& L&\ge-KA,\\
+ A(x)<A_0+d&\ \Longrightarrow\ L(x)\ge c,\\
+ P(t,x)&\ge A(x)+tL(x)-Kt^2A(x)\quad(0<t<1).
+\end{align*}
+Then for all sufficiently small $t>0$, uniformly over $S$,
+$P(t,x)\ge A_0+ct/2$.
+\end{proposition}
+\begin{proof}
+For (i), on the compact sublevel set $f\le c$, $q$ has a positive lower
+bound $d_0$ and $f$ a finite lower bound $b_0$. Choose $N>(c-b_0)/d_0$.
+Off that set $f>c$ already. If the sublevel set is empty the assertion is
+immediate.
+
+For (ii), set $B=\max(1,K)$ and $U=A_0+d$. The proof takes
+\[
+ \varepsilon=\min\left(1,\frac1{2B},\frac{c/2}{BU},
+              \frac{d}{2BU+c/2}\right)>0.
+\]
+If $A<U$ and $0<t<\varepsilon$, the quadratic loss $Bt^2A$ is at most
+$ct/2$, so the lower bound follows from $L\ge c$. If $A\ge U$, then
+$P\ge(1-2Bt)A\ge(1-2Bt)U\ge A_0+ct/2$. This case uses a lower bound for
+area, not an upper bound on the competitors.
+\end{proof}
+The names in the module are \leanname{compactFrontierPenalty} and
+\leanname{noncompactAreaEnvelope}. The latter does not assume existence of
+a minimizing cut, nor does it establish the near-minimizer first-variation
+inequality in a geometric class.
+
+\begin{proposition}[Two scalar coercivity inequalities]\label{prop:coerc}
+For real $F,z,d,v$ with $0\le d\le1$ and $v\ge0$,
+\begin{equation}\label{eq:trace}
+ \frac23F^2\le \frac34\left(F-\frac{2dz}{3}\right)^2
+                       +\frac{d(8+v)}3 z^2.
+\end{equation}
+For real $p_0,d,a,x,z,Y$ with $p_0,d,Y\ge0$ and $a^2\le1$,
+\begin{equation}\label{eq:gradient}
+\begin{split}
+ \frac34(Y+dx^2)\le {}& (2p_0+1-a^2/4)Y\\
+ &+(2p_0+1)d(x+az)^2+\frac{d(8+a^2)}3z^2.
+\end{split}
+\end{equation}
+\end{proposition}
+\begin{proof}
+Subtract the left side of \eqref{eq:trace} from the right. The result is
+\[
+ \frac13(3dz-F/2)^2+\frac{d(8+v-8d)}3 z^2\ge0.
+\]
+For \eqref{eq:gradient}, the difference is
+\begin{align*}
+ &(2p_0+(1-a^2)/4)Y+2p_0d(x+az)^2\\
+ &\quad+d(x/2+2az)^2+\frac83d(1-a^2)z^2\ge0.
+\end{align*}
+All signs are controlled by the stated hypotheses, including $d=0$.
+\end{proof}
+These are \leanname{traceCoercivity} and \leanname{gradientCoercivity}.
+For their relation to the paper's graph variables, write $v=a_w^2$,
+$d=1-v$, $q_g=2+p_0v$, $\chi_g=2d/q_g$, $s_p=p_0+1/2$,
+and denote the axial tensor entry by $j$. In the positive-square
+expression of \cite[Sec.~5.3]{original}, the trace square is
+$\frac34(F-\chi_gj/3)^2$, the axial square is
+$2s_pd(x+a_wj/q_g)^2$, the transverse term is
+$(2s_p-v/4)|y|^2$, and the shared last term is $d(8+v)j^2/(3q_g^2)$.
+Taking $z=j/q_g$, $a=a_w$, $Y=|y|^2$ gives exactly the terms in
+\eqref{eq:trace}--\eqref{eq:gradient}. The two bounds use the same last
+square; one cannot add them without accounting for that reuse. The module
+does not prove the geometric scalar-curvature identity producing these terms.
+
+\begin{proposition}[Causal alignment]\label{prop:causal}
+Let $X,J$ be in a real inner-product space, $u\ge0$, $|X|\le u$,
+$|J|\le\mu$, and $u\mu+\langle J,X\rangle=0$. Then
+\[
+ uJ+\mu X=0,\qquad \mu^2(u^2-|X|^2)=0.
+\]
+\end{proposition}
+\begin{proof}
+The sum of the following three nonnegative terms equals
+$2u\mu(u\mu+\langle J,X\rangle)=0$:
+\[
+ u^2(\mu^2-|J|^2),\quad \mu^2(u^2-|X|^2),\quad |uJ+\mu X|^2.
+\]
+Each therefore vanishes. In particular matter density vanishes where
+$u^2-|X|^2>0$. This is the scalar-vector complementarity used in
+Section 9.4 of \cite{original}, conditional on the active equality;
+it is not the construction of its geometric multipliers.
+\end{proof}
+
+\begin{proposition}[Inverse bound and implicit time]
+(i) If $A,e\ge0$, $\ell>0$, $\Gamma\ge0$ and
+\[
+ \ell A\le e+\Gamma e^{1/5} A^{4/5},
+\]
+then $A\le ((\ell+1+\Gamma)/\ell)^5 e$.
+
+(ii) Let $l:\R\to[0,1]$ be continuous and nondecreasing, and let
+$r\ge0$, $\eta,Y_0>0$. There exists a unique $t\in\R$ with
+\[
+ e^{4t}\left(1+(rl(t)/\eta)^2\right)=Y_0^4.
+\]
+\end{proposition}
+\begin{proof}
+For (i) put $x=A^{1/5},y=e^{1/5}$. If $x\le y$ then
+$\ell x\le(\ell+1+\Gamma)y$. Otherwise $x>y\ge0$ and
+$y^5\le yx^4$, giving $\ell x\le(1+\Gamma)y$ after division by $x^4$.
+Raise to the fifth power. For (ii) put $B=1+(r/\eta)^2$, $Z=Y_0^4$.
+The left side is continuous and strictly increasing (its second factor
+is nondecreasing and at least one). Its values at
+$\frac14\log(Z/B)$ and $\frac14\log Z$ bracket $Z$. The intermediate
+value theorem gives the unique solution, even if $r=0$ or $l$ has plateaus.
+The formal result gives existence and uniqueness of a real scalar, not
+smooth dependence on fields or elliptic solvability.
+\end{proof}
+These correspond to \leanname{causalDustAlignment},
+\leanname{normalizedInverse} (using \leanname{inverseRoots}) and
+\leanname{implicitTimeUnique}. The last is the fourth-power version of
+$Z=t+\frac14\log(1+l^2|df|^2)$ in the filled-system construction,
+with a bounded warp rescaled to $[0,1]$ and its bound absorbed into $r$.
+
+\section{The arbitrary-shift matrix identity}\label{sec:matrix}
+At a spatial point use an orthonormal frame and a stationary time
+coordinate. Write the stationary metric as
+\[
+ \mathbf G=-u^2\,dz^2+g_{ij}(dx^i+X^i dz)(dx^j+X^j dz),
+ \qquad W=u^2-|X|^2.
+\]
+In the frame $w=W$, $s=w+|X|^2$, and define the matrices
+\begin{equation}\label{eq:metric}
+ M=\begin{pmatrix}-w&X^T\\X&I_3\end{pmatrix},\qquad
+ H=\begin{pmatrix}-1&X^T\\X&sI_3-XX^T\end{pmatrix}.
+\end{equation}
+For any $w\in\R$ and $X\in\R^3$, multiplication gives $HM=sI_4$.
+Thus when $s=u^2>0$, $M^{-1}=H/s$; the identity itself needs no
+nondegeneracy. This is \leanname{arbitraryShiftMetricProduct}.
+
+Represent a two-form by the antisymmetric matrix
+\begin{equation}\label{eq:form}
+ A(p,b)=\begin{pmatrix}
+ 0&p_1&p_2&p_3\\-p_1&0&b_3&-b_2\\-p_2&-b_3&0&b_1\\-p_3&b_2&-b_1&0
+ \end{pmatrix}.
+\end{equation}
+Here $p,b\in\R^3$. In the intended geometric application $p$ represents
+$dW$ and $b$ the spatial Hodge dual of $d\alpha$, with $\alpha=X^\flat$.
+Indeed $\xi^\flat=-Wdz+\alpha$ and
+$d\xi^\flat=dz\wedge dW+d\alpha$ for stationary data. The matrix lemma
+is algebraic: it does not impose $p=dW$ or $b=*_{g}d\alpha$.
+For antisymmetric matrices use the upper-triangle pairing
+$\langle F,G\rangle_+=\sum_{0\le i<j\le3}F_{ij}G_{ij}$, without an
+extra factor of two. Put
+\begin{equation}\label{eq:r}
+ r=wb-p\times X,\qquad s=w+|X|^2.
+\end{equation}
+
+\begin{proposition}[Exact regularized flux numerator]\label{prop:flux}
+For every real $w,\delta$ and every $X,p,b\in\R^3$, define
+\[
+ N_\delta=\left\langle HA(p,b)H^T,
+       A(-\delta p,(w+\delta)b-p\times X)\right\rangle_+.
+\]
+Then
+\begin{equation}\label{eq:squares}
+ \boxed{N_\delta=s\bigl(|r|^2+(w+\delta)(X\cdot b)^2
+                           +\delta w|b|^2+\delta |p|^2\bigr).}
+\end{equation}
+Consequently $N_\delta\ge0$ when $w,\delta\ge0$, without restricting the
+spatial shift $X$.
+\end{proposition}
+\begin{proof}
+Multiplication of the three $4$-by-$4$ matrices in the numerator gives
+the spatial-time column and the spatial dual of the raised matrix as
+\begin{align*}
+ (HAH^T)_{i0}&=s(p+X\times b)_i,\
+ *_{3}(HAH^T)_{\rm sp}&=s\bigl(r+(X\cdot b)X\bigr).
+\end{align*}
+The time-space row is minus that column. Hence the upper-triangle
+pairing, after the common factor $s$ is extracted, is
+\begin{align*}
+ &\delta (p+X\times b)\cdot p+
+ (r+(X\cdot b)X)\cdot(r+\delta b)\\
+ &=|r|^2+\delta |p|^2+\delta w|b|^2+(w+\delta)(X\cdot b)^2.
+\end{align*}
+Here $X\cdot r=w(X\cdot b)$ and the scalar triple products
+$\delta p\cdot(X\times b)$ and $-\delta b\cdot(p\times X)$ cancel.
+This presents the same polynomial identity as the componentwise ring
+calculation in \leanname{maxwellFluxSquares}; no division is needed.
+\end{proof}
+\noindent
+The separate statements \leanname{maxwellFluxNonneg} and
+\leanname{squareSumNonneg} record the sign facts used subsequently.
+For $u>0$, $s=u^2$, $w\ge0$ and $\delta>0$, define the normalized
+flux density, fixed twist density, and electric collar density by
+\begin{align}
+ I_\delta&=\frac{N_\delta}{u s(w+\delta)^2}
+ =\frac{|r|^2+(w+\delta)(X\cdot b)^2+\delta w|b|^2+\delta|p|^2}
+ {u(w+\delta)^2},\label{eq:I}\\
+ R_0&=\frac{|r|^2}{u(w+1)^2},& E_\delta&=\frac{\delta |p|^2}{u(w+\delta)^2}.
+ \label{eq:RE}
+\end{align}
+These use the precise normalization in \leanname{maxwellDensity}, not
+a contraction with two inverse matrices alone. The numerator uses the
+scaled inverse $H$ in place of $M^{-1}$; the latter would introduce
+$s^{-2}=u^{-4}$. The module defines the density by the displayed division.
+The transition from these pointwise formulas to a physical Stokes identity
+is a further input.
+
+\begin{proposition}[Uniform lower density]\label{prop:lower}
+Under the preceding hypotheses, if $0<\delta\le1$, then
+\begin{equation}\label{eq:lower}
+ R_0+E_\delta\le I_\delta.
+\end{equation}
+\end{proposition}
+\begin{proof}
+Both denominators are positive and $w+\delta\le w+1$. Thus the first
+term in \eqref{eq:I} is at least $R_0$. The remaining dot-product and
+$\delta w$ terms are nonnegative; the final term is precisely $E_\delta$.
+This proves \leanname{maxwellDensityLower}, including at $w=0$ when the
+lapse remains positive.
+\end{proof}
+
+The module's \leanname{timeCurrentColumn} is the first matrix-column
+identity in the proof of Proposition~\ref{prop:flux}. Its companion
+\leanname{timeCurrentPairing} states, under $wb=p\times X$, that
+\begin{equation}\label{eq:time}
+ (p+X\times b)\cdot p=|p|^2+w|b|^2.
+\end{equation}
+This follows by the scalar triple-product identity and substitution.
+At a positive regular level of $W$, if $p=dW$ in the orthonormal frame,
+the displayed expression is strictly positive, since $p\ne0$ and $w>0$.
+The geometric identification and existence of such levels are not the
+content of the matrix calculation.
+
+\section{Horizon-collar concentration and the flux-budget criterion}\label{sec:collar}
+For $a>0$, let $f:[0,a]\to\R$ be continuous. Set
+\begin{equation}\label{eq:kernel}
+ K_\delta(t)=\frac{\delta}{(t+\delta)^2},\qquad
+ C_\delta(f)=\int_0^a K_\delta(t) f(t)\dd t\qquad(\delta>0).
+\end{equation}
+Neither positivity of $f$ nor a geometric coarea formula is required by
+the concentration lemma.
+
+\begin{lemma}[Collar mass and limit]\label{lem:concentration}
+$\int_0^a K_\delta(t)\dd t=a/(a+\delta)$ and
+$C_\delta(f)\to f(0)$ as $\delta\downarrow0$.
+\end{lemma}
+\begin{proof}
+An antiderivative of $K_\delta$ is $t/(t+\delta)$.
+Given $\varepsilon>0$, choose $0<\rho\le a$ so that
+$|f(t)-f(0)|<\varepsilon$ on $[0,\rho)$.
+The integral of $K_\delta|f-f(0)|$ over that part is at most
+$\varepsilon$. On the rest it is bounded by
+$a\delta\sup|f-f(0)|/\rho^2$, which tends to zero. Since the kernel mass
+tends to one, the conclusion follows.
+\end{proof}
+The formal statement is \leanname{collarConcentration}. Its private
+helpers are listed in Section~\ref{sec:audit}. If $L\ge0$, $\omega>0$ and, for all
+sufficiently small positive $\delta$,
+\begin{equation}\label{eq:budgetabstract}
+ L+C_\delta(f)\le f(0)\frac{\omega}{\omega+\delta},
+\end{equation}
+then $L=0$ by the limit. This is \leanname{collarExhaustsFlux}; the
+constant $\omega$ is distinct from the variable $w=W$ in the matrix
+calculation.
+
+A related criterion, \leanname{twistVanishesOfCollarFlux}, uses arbitrary
+nonnegative real functions $W,T$ on a measure space $(M,\nu)$. Assume
+$W^3T/(W+\delta)^2$ is integrable for each $\delta>0$ and
+\[
+ \int_M \frac{W^3}{(W+\delta)^2}T\dd\nu+C_\delta(f)
+ \le f(0)\frac{\omega}{\omega+\delta}
+\]
+for all sufficiently small positive $\delta$, with $a,\omega>0$ and
+$f$ continuous as above. Then $T=0$ almost everywhere on $\{W>0\}$.
+In fact, for $0<\delta<1$ the integral is at least the fixed
+nonnegative integral with $\delta=1$. Apply \eqref{eq:budgetabstract}
+to the latter, and use positivity of $W^3/(W+1)^2$ wherever $W>0$.
+There is no conclusion about $T$ on $\{W=0\}$.
+
+\begin{proposition}[Stationary twist from a collar flux budget]\label{prop:budget}
+On a measure space $(M,\nu)$ take $u,W:M\to\R$ and
+$X,p,b:M\to\R^3$. Suppose pointwise
+\begin{equation}\label{eq:basic}
+ u>0,\qquad W\ge0,\qquad W+|X|^2=u^2.
+\end{equation}
+Use \eqref{eq:r}--\eqref{eq:RE} pointwise with $w=W$.
+Assume $R_0$ and every $E_\delta$ ($\delta>0$) are almost everywhere
+strongly measurable and $I_\delta$ is integrable for every $\delta>0$.
+Assume $a,\omega>0$, $f$ continuous on $[0,a]$, and the two estimates
+\begin{align}
+ C_\delta(f)&\le\int_M E_\delta\dd\nu,\label{eq:collarassume}\\
+ \int_M I_\delta\dd\nu&\le f(0)\frac{\omega}{\omega+\delta}
+ \label{eq:stokesassume}
+\end{align}
+hold for all sufficiently small positive $\delta$ (the thresholds may
+differ). Then
+\begin{equation}\label{eq:twist}
+ Wb=p\times X\quad\text{almost everywhere on }M.
+\end{equation}
+\end{proposition}
+\begin{proof}
+At $\delta=1$, Proposition~\ref{prop:lower} gives $0\le R_0\le I_1$,
+so $R_0$ is integrable. Likewise $0\le E_\delta\le I_\delta$ for
+$0<\delta\le1$. Integrating \eqref{eq:lower} and applying the two
+assumptions gives
+\[
+ \int_M R_0\dd\nu+C_\delta(f)
+ \le\int_M(R_0+E_\delta)\dd\nu\le\int_M I_\delta\dd\nu
+ \le f(0)\frac{\omega}{\omega+\delta}.
+\]
+Apply Lemma~\ref{lem:concentration} and \eqref{eq:budgetabstract} to
+$L=\int_M R_0\dd\nu$. Its vanishing forces $R_0=0$ almost everywhere.
+The denominator in $R_0$ is strictly positive under \eqref{eq:basic};
+a sum of three real squares is zero only when all three vanish.
+\end{proof}
+
+This is \leanname{stationaryTwistFromFlux}. In the code the two geometric
+inputs are named \leanname{hcollar} and \leanname{hstokes}. The theorem
+\emph{assumes} the existence of the continuous level profile $f$ and the
+inequalities \eqref{eq:collarassume}--\eqref{eq:stokesassume}; it proves
+neither a geometric collar construction nor a Stokes theorem on a stationary
+exterior. No assumption that $W$ is strictly positive everywhere or tends
+to a prescribed value is needed for the algebraic conclusion
+\eqref{eq:twist}. It is the spatial Frobenius equation, not a full
+reconstruction of a static spacetime.
+
+\section{Local weak currents and compact tests}\label{sec:weak}
+In this section $x\in\R^3$ and $dx$ denotes coordinate volume. The current
+is a density $Q=(Q_i)_{i=1}^3$, so $\operatorname{div}Q=\sum_i\partial_i Q_i$
+in these coordinates; there are no additional metric factors in this
+chart statement. The derivative is the Fr\'echet derivative applied to
+the coordinate basis vector. Geometric volume factors must already be
+included in the current when applying this result.
+
+\begin{proposition}[Chart integration by parts]\label{prop:ibp}
+Suppose the $Q_i$ and $\beta$ are $C^1$ on the entire coordinate space,
+$\beta$ has compact support, and $\operatorname{div}Q=0$ wherever
+$\beta\ne0$. Then $\int Q\cdot D\beta\,dx=0$.
+
+More generally if $\chi,\beta$ are $C^1$, only $\chi$ must have compact
+support. If $\operatorname{div}Q=0$ wherever $\chi\ne0$, then
+\begin{equation}\label{eq:green}
+ \int\chi\,Q\cdot D\beta\,dx=-\int\beta\,Q\cdot D\chi\,dx.
+\end{equation}
+For three rows $Q_{ji}$ with the same assumptions rowwise and three
+$C^1$ functions $\beta_j$, summing gives
+\begin{equation}\label{eq:rowgreen}
+ \int\chi\sum_{j,i} Q_{ji}\partial_i\beta_j\,dx
+ =-\int\sum_{j,i}\beta_j Q_{ji}\partial_i\chi\,dx.
+\end{equation}
+\end{proposition}
+\begin{proof}
+For a compact test, each $Q_i\partial_i\beta$,
+$(\partial_iQ_i)\beta$ and $Q_i\beta$ is continuous and compactly
+supported. Coordinate integration by parts gives
+$\int Q_i\partial_i\beta=-\int(\partial_iQ_i)\beta$.
+Sum and use $\beta\operatorname{div}Q=0$ pointwise. Apply this to
+$\chi\beta$ to obtain \eqref{eq:green} by the product rule; the
+integrands on both sides are integrable because $\chi$ and $D\chi$ have
+compact support. Apply the scalar version to each row, and interchange
+the finite sums and integrals to obtain \eqref{eq:rowgreen}.
+\end{proof}
+These are \leanname{weakCurrentInChart}, \leanname{cutoffGreenInChart}
+and \leanname{spatialCutoffGreenInChart}; the latter two also use the
+private integrability lemma \leanname{cutoffIntegrable}. Divergence is
+required only on the open set where the compact test or cutoff is
+nonzero. The lemma does not construct a global current from field
+equations, extend it through a boundary, or patch the local charts.
+
+\begin{proposition}[Compact superlevel and sublevel barriers]\label{prop:barrier}
+Let $W,Q_i$ be $C^1$ on $\R^3$, $K$ compact, and $W\le a$ outside $K$.
+On $\{W>a\}$ assume $\operatorname{div}Q=0$ and at each point some
+$c_x>0$ satisfies
+\[
+ c_x\norm{DW(x)}^2\le Q(x)\cdot DW(x).
+\]
+Then $W\le a$ everywhere. With $W\ge a$ outside $K$ and the analogous
+conditions on $\{W<a\}$, one obtains $W\ge a$ everywhere.
+\end{proposition}
+\begin{proof}
+The $C^1$ primitive $B_a(s)=\int_a^s (t-a)_+\dd t$ equals zero for
+$s\le a$ and is strictly positive for $s>a$. The test $B_a(W)$ has
+compact support, and its derivative is $(W-a)_+DW$. The first part of
+Proposition~\ref{prop:ibp} gives zero integral of the continuous
+nonnegative function $(W-a)_+Q\cdot DW$. It is compactly supported;
+zero integral implies pointwise vanishing (coordinate volume has full
+support). Coercivity forces $DW=0$ on the open superlevel. Hence
+$D(B_a(W))=0$ everywhere. On connected $\R^3$ the test is constant,
+and it vanishes outside $K$, proving the result. The sublevel claim
+is the same calculation applied to $-W,-Q,-a$.
+\end{proof}
+These two chart theorems require no uniform lower bound for $c_x$.
+They do not directly give a barrier on an arbitrary manifold with a
+horizon: the compactness, divergence and coercivity conditions must be
+checked for the actual domain and current.
+
+\section{Removing cutoffs at fixed regularization}\label{sec:exhaust}
+The module makes a separate measure-space statement about the exhaustion
+of a compact-test identity. Fix an integrable real density $I$ on
+$(M,\nu)$ and an exponent $q_e>1/2$. Suppose there are cutoff functions
+$\chi_k$, collar errors $J_k$, a collar coordinate $s_c:M\to\R$, real
+end errors $e_k$, a constant $C$ and an integrable majorant $G$ such that
+\begin{align}
+ &\chi_k,J_k\text{ are a.e. strongly measurable},\quad
+ 0\le\chi_k\le1,\quad \chi_k\to1\quad\aeq,\nonumber\\
+ &|J_k|\le G\quad\aeq,\qquad J_k(x)\ne0\ \Longrightarrow\
+ 0<s_c(x)\le\frac1{k+1}\quad\aeq,\label{eq:cutassumptions}\\
+ &|e_k|\le C(k+1)^{1-2q_e},\nonumber\\
+ &\int_M\chi_k I\dd\nu+\int_M J_k\dd\nu+e_k=0\qquad(k\ge0).
+ \label{eq:compactidentity}
+\end{align}
+Here and below $k$ ranges over the nonnegative integers. In the structure
+\leanname{CompactFluxTests}, $M$ also has a topology and each $\chi_k$
+is required to have compact support. The more primitive theorem
+\leanname{uncutIntegralEqZero} only uses the measure assumptions in
+\eqref{eq:cutassumptions}--\eqref{eq:compactidentity}.
+
+\begin{proposition}[Exhaustion]\label{prop:exhaust}
+Under \eqref{eq:cutassumptions}--\eqref{eq:compactidentity},
+$\int_M I\dd\nu=0$.
+\end{proposition}
+\begin{proof}
+On a common full-measure set for the countably many $k$, if $s_c(x)>0$
+then $J_k(x)=0$ for all sufficiently large $k$; if $s_c(x)\le0$ it is
+zero for every $k$. Thus $J_k\to0$ almost everywhere and dominated
+convergence gives $\int J_k\to0$. The cutoffs are bounded by one, so
+$\int\chi_k I\to\int I$ by domination by $|I|$. Finally $1-2q_e<0$
+implies $e_k\to0$. Take limits in \eqref{eq:compactidentity}.
+\end{proof}
+The factor $(k+1)^{1-2q_e}$ is a hypothesis, not a proved asymptotic
+flatness estimate. Likewise the shrinking collar support and its
+integrable majorant are supplied; merely shrinking support, without a
+domination condition, is not enough. The equation
+\eqref{eq:compactidentity} must come from the geometric compact tests.
+No uniformity of $G,C$ across different field regularizations is imposed.
+The structure method \leanname{CompactFluxTests.integral_eq_zero}
+invokes Proposition~\ref{prop:exhaust} using precisely its fields.
+
+\section{Signed spatial flux and a second twist criterion}\label{sec:spatial}
+The spatial test has no electric time component. For the same variables
+as Section~\ref{sec:matrix}, let
+\begin{align*}
+ N^s_\delta&=\langle HA(p,b)H^T,A(0,(w+\delta)b-p\times X)\rangle_+,\\
+ I^s_\delta&=N^s_\delta/[u s(w+\delta)^2].
+\end{align*}
+The upper-triangle calculation gives
+\begin{equation}\label{eq:spatialnumerator}
+ N^s_\delta=s\{ |r|^2+\delta b\cdot r+(w+\delta)(X\cdot b)^2\}.
+\end{equation}
+If $u>0$ and $s=u^2$, the code cancels $s$ and obtains
+\begin{equation}\label{eq:spatialdensity}
+ I^s_\delta=\frac{|r|^2+\delta b\cdot r+(w+\delta)(X\cdot b)^2}
+ {u(w+\delta)^2}.
+\end{equation}
+The numerator identity is unrestricted in real $w,\delta,X,p,b$;
+the division identity in the code assumes $u>0,s=u^2$, and uses Lean's
+total real division. In the following analytical estimates $w\ge0$,
+$\delta>0$ so no zero denominator occurs. Notice the sign-indefinite
+cross term: unlike $I_\delta$, $I^s_\delta$ is not asserted to be
+nonnegative for every regularization. These identities are
+\leanname{spatialFluxNumeratorExpansion} and
+\leanname{spatialFluxDensityExpansion}.
+
+\begin{proposition}[Spatial deficit estimates]\label{prop:deficit}
+Under $u>0,w\ge0,s=u^2$, set
+\begin{equation}\label{eq:Rhalf}
+ R=\frac{R_0}{2}=\frac{|r|^2}{2u(w+1)^2},\qquad
+ G_b=\frac{|b|^2}{2u}.
+\end{equation}
+For all $0<\delta\le1$, $R-I^s_\delta\le G_b$. At each fixed point,
+$R\le I^s_\delta$ for all sufficiently small positive $\delta$.
+\end{proposition}
+\begin{proof}
+From $|r+\delta b|^2\ge0$ we have
+$-|r|^2/2-\delta b\cdot r\le\delta^2|b|^2/2$. Dropping the nonnegative
+dot-product square in \eqref{eq:spatialdensity} and using
+$R_0\le |r|^2/[u(w+\delta)^2]$ gives
+\[
+ R-I^s_\delta\le\frac{\delta^2|b|^2}{2u(w+\delta)^2}
+ \le G_b.
+\]
+For eventual positivity of the comparison, if $r=0$ the cross term
+vanishes. Otherwise the affine expression
+$|r|^2/2+\delta b\cdot r$ is strictly positive at $\delta=0$ and remains
+nonnegative for all sufficiently small positive $\delta$. It follows
+that the numerator in \eqref{eq:spatialdensity} is at least $|r|^2/2$,
+which dominates the fixed density $R$ after division, for $\delta\le1$.
+This threshold may depend on the point.
+\end{proof}
+
+\begin{lemma}[Vanishing under controlled positive deficits]\label{lem:signed}
+Let $(M,\nu)$ be a measure space. Suppose $R$ is a.e. strongly
+measurable, $R\ge0$ almost everywhere, $G$ and $I_n$ are integrable,
+and
+\begin{align*}
+ \int I_n\dd\nu&\le0 &&\text{for all }n,\\
+ (R-I_n)_+&\le G &&\text{a.e. for each }n,\\
+ R(x)&\le I_n(x)&&\text{eventually in }n,\text{ for a.e. }x.
+\end{align*}
+Then $R$ is integrable and vanishes almost everywhere.
+\end{lemma}
+\begin{proof}
+Write $D_n=(R-I_n)_+$. It is integrable by domination, and $D_n\to0$
+almost everywhere by the eventual comparison. Since
+$0\le R\le I_0+D_0$, $R$ is integrable even without an a priori
+integrability hypothesis. For every $n$,
+\[
+ 0\le\int R\dd\nu\le\int I_n\dd\nu+\int D_n\dd\nu
+ \le\int D_n\dd\nu\longrightarrow0.
+\]
+The limit follows from dominated convergence for the deficits only.
+\end{proof}
+This lemma is \leanname{vanishingOfSpatialDeficits}. In particular it
+does not require a dominated limit of the signed densities $I_n$
+themselves.
+
+\begin{proposition}[Stationary twist from compact spatial tests]\label{prop:compact}
+Let $(M,\nu)$ be a measure space with a topology, and let the data
+$u,W,X,p,b$ satisfy \eqref{eq:basic} everywhere. Assume that $R$ in
+\eqref{eq:Rhalf} (with $w=W$) is a.e. strongly measurable, and that
+$G_b=|b|^2/(2u)$ is integrable. Fix $q_e>1/2$ and take
+\[
+ \delta_n=\frac1{n+1},\qquad I_n(x)=I^s_{\delta_n}(x).
+\]
+For every $n$ suppose there is a separate instance of
+\leanname{CompactFluxTests} for $I_n$, with this same $q_e$; explicitly,
+$I_n$ is integrable and all the conditions in Section~\ref{sec:exhaust}
+hold for that $I_n$, with compactly supported cutoffs. Then
+$Wb=p\times X$ almost everywhere.
+\end{proposition}
+\begin{proof}
+First, hold $n$ fixed and exhaust the domain using the cutoff index $k$.
+Proposition~\ref{prop:exhaust} gives $\int I_n=0$ for every $n$.
+Next, let $n\to\infty$. Proposition~\ref{prop:deficit} gives the
+bound $(R-I_n)_+\le G_b$ and the eventual inequality $R\le I_n$
+pointwise. Lemma~\ref{lem:signed} yields $R=0$ almost everywhere.
+Strict positivity of $2u(W+1)^2$ gives the spatial equation.
+\end{proof}
+This is \leanname{stationaryTwistFromCompactTests}. It neither assumes
+\eqref{eq:collarassume} nor \eqref{eq:stokesassume}; instead it assumes
+the integrability of the spatial two-form energy, the complete family of
+compact identities, and their inner and outer error estimates. It is not
+an unconditional replacement of the first theorem: establishing those
+compact tests for the geometric current is a separate task. The order of
+limits is important. There is no simultaneous cutoff/regularization
+limit and no requirement for a cutoff majorant uniform in $n$.
+
+\section{Dependency audit and unresolved geometric steps}\label{sec:audit}
+The two main implications can be summarized as
+\[
+\begin{gathered}
+ \text{matrix squares}\ \Longrightarrow\ R_0+E_\delta\le I_\delta,\\
+ \text{collar concentration + supplied budget}\ \Longrightarrow\
+ \int R_0=0\ \Longrightarrow\ Wb=p\times X;
+\end{gathered}
+\]
+\[
+\begin{gathered}
+ \text{spatial matrix expansion}\ \Longrightarrow\
+ \text{deficit bound + eventual comparison},\\
+ \text{supplied compact tests + exhaustion}\ \Longrightarrow\ \int I_n=0,\\
+ \text{signed-deficit lemma}\ \Longrightarrow\ R=0\ \Longrightarrow\ Wb=p\times X.
+\end{gathered}
+\]
+Chart integration by parts provides identities used in designing compact
+geometric tests; the final compact-test theorem does not call those
+chart theorems to manufacture its hypotheses. The scalar estimates in
+Section~\ref{sec:scalar}, and the chart barriers, are independent supporting
+results, not prerequisites for either twist implication.
+
+Table~\ref{tab:deps} lists every public theorem in source order. It records
+\emph{direct named dependencies within this module}, omitting mathlib
+lemmas, definitions, tactics and elementary local proof steps. Private
+helpers are marked by a dagger; their descriptions below give the
+remaining internal edges. A dash means that the proof does not invoke a
+named theorem from this module. Line numbers refer to the inspected blob.
+
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.16}
+\begin{longtable}{@{}r >{\raggedright\arraybackslash}p{0.47\linewidth} >{\raggedright\arraybackslash}p{0.42\linewidth}@{}}
+\caption{All 31 public declarations and direct internal proof dependencies.}\label{tab:deps}\\
+\toprule Line & Public theorem & Dependencies within the module\\\midrule
+\endfirsthead
+\toprule Line & Public theorem & Dependencies within the module\\\midrule
+\endhead
+\bottomrule\endfoot
+38 & \leanname{compactFrontierPenalty} & --\\
+69 & \leanname{noncompactAreaEnvelope} & --\\
+146 & \leanname{arbitraryShiftMetricProduct} & --\\
+161 & \leanname{maxwellFluxSquares} & --\\
+170 & \leanname{maxwellFluxNonneg} & \leanname{maxwellFluxSquares}\\
+190 & \leanname{squareSumNonneg} & --\\
+195 & \leanname{maxwellDensityLower} & \leanname{maxwellFluxSquares}, \leanname{squareSumNonneg}\\
+224 & \leanname{timeCurrentColumn} & --\\
+236 & \leanname{timeCurrentPairing} & --\\
+255 & \leanname{weakCurrentInChart} & --\\
+300 & \leanname{traceCoercivity} & --\\
+309 & \leanname{gradientCoercivity} & --\\
+323 & \leanname{causalDustAlignment} & --\\
+374 & \leanname{normalizedInverse} & \leanname{inverseRoots}$^\dagger$\\
+408 & \leanname{implicitTimeUnique} & --\\
+556 & \leanname{collarConcentration} & \leanname{centeredCollar}$^\dagger$, \leanname{collarKernel_cont}$^\dagger$, \leanname{collarKernel_mass}$^\dagger$\\
+587 & \leanname{collarExhaustsFlux} & \leanname{collarConcentration}\\
+607 & \leanname{twistVanishesOfCollarFlux} & \leanname{collarExhaustsFlux}\\
+641 & \leanname{stationaryTwistFromFlux} & \leanname{squareSumNonneg}, \leanname{maxwellDensityLower}, \leanname{collarExhaustsFlux}\\
+723 & \leanname{cutoffGreenInChart} & \leanname{weakCurrentInChart}, \leanname{cutoffIntegrable}$^\dagger$\\
+757 & \leanname{spatialCutoffGreenInChart} & \leanname{cutoffGreenInChart}, \leanname{cutoffIntegrable}$^\dagger$\\
+791 & \leanname{uncutIntegralEqZero} & --\\
+863 & \leanname{vanishingOfSpatialDeficits} & --\\
+916 & \leanname{spatialFluxNumeratorExpansion} & --\\
+925 & \leanname{spatialFluxDensityExpansion} & \leanname{spatialFluxNumeratorExpansion}\\
+947 & \leanname{spatialFluxDeficitBound} & \leanname{spatialFluxDensityExpansion}, \leanname{spatialTwistComparison}$^\dagger$, \leanname{spatialSquareExpansion}$^\dagger$, \leanname{squareSumNonneg}\\
+979 & \leanname{spatialFluxDeficitEventually} & \leanname{spatialTwistComparison}$^\dagger$, \leanname{spatialFluxDensityExpansion}\\
+1055 & \leanname{chartNoCompactSuperlevel} & \leanname{weakCurrentInChart}, four primitive lemmas$^\dagger$\\
+1128 & \leanname{chartNoCompactSublevel} & \leanname{chartNoCompactSuperlevel}\\
+1180 & \leanname{CompactFluxTests.integral_eq_zero} & \leanname{uncutIntegralEqZero}\\
+1196 & \leanname{stationaryTwistFromCompactTests} & \leanname{squareSumNonneg}, \leanname{spatialFluxDeficitBound}, \leanname{spatialFluxDeficitEventually}, \leanname{CompactFluxTests.integral_eq_zero}, \leanname{vanishingOfSpatialDeficits}\\
+\end{longtable}
+\normalsize
+The private helpers are as follows. \leanname{inverseRoots} is the
+fifth-power scalar step in Section~\ref{sec:scalar}. The continuity helper
+\leanname{collarKernel_cont} is used by \leanname{collarKernel_mass}; both
+are used by \leanname{centeredCollar}. \leanname{cutoffIntegrable} handles
+compact support of either scalar factor. \leanname{spatialTwistComparison}
+uses \leanname{squareSumNonneg} for the fixed-denominator comparison, and
+\leanname{spatialSquareExpansion} expands $|r+\delta b|^2$.
+The primitive helpers are\par
+\noindent\leanname{superlevelPrimitive_deriv} (derivative),\par
+\noindent\leanname{superlevelPrimitive_contDiff} (regularity, using the derivative lemma),\par
+\noindent\leanname{superlevelPrimitive_zero} (vanishing), and\par
+\noindent\leanname{superlevelPrimitive_pos} (positivity).
+
+\paragraph{What is and is not established.}
+The actual conclusions of the two final criteria are the spatial vector
+equation almost everywhere for supplied data. On a smooth stationary
+region with $p=dW$, $b=*_{g}d\alpha$ and $X=\alpha^\sharp$, it corresponds
+to the spatial equation $W\,d\alpha=dW\wedge\alpha$. Where $W>0$ this
+also forces $\alpha\wedge d\alpha=0$ by wedging with $\alpha$; together
+the two equations give $\xi^\flat\wedge d\xi^\flat=0$. These are geometric
+interpretations, not further Lean theorems in this file. At $W=0$ the
+spatial equation alone need not constrain $X\cdot b$. Any upgrade from
+an a.e. equality to pointwise equality requires regularity and support
+of the measure. Neither criterion proves strict timelikeness, a global
+static time coordinate, a smooth horizon attachment, or uniqueness of
+a static solution.
+
+For a spacetime comparison, the global steps left outside this module
+include constructing the appropriate deformation and solving the coupled
+comparison equations, obtaining the minimizing-enclosure comparison and
+controlling its asymptotic mass and charge. For rigidity, one must obtain
+the stationary fields and their equations from the original initial data,
+justify the relevant Stokes or compact-test identities on the actual
+exterior, establish the horizon-collar and end estimates, and complete the
+global geometric reconstruction. In particular the geometric existence
+step needed for the mass--area inequality and the equality rigidity remain
+unproved by this repository. We do not adjudicate whether the cited
+preprint supplies these steps in a valid global proof; our result is a
+faithful exposition of the much narrower checked module. This avoids
+promoting a checkpoint in a larger argument into a resolution of that
+argument.
+
+\paragraph{AI disclosure.}
+The original repository states that its formalization and verification were
+developed with Codex. This exposition was prepared with substantial AI
+assistance (ChatGPT), by inspecting the existing Lean module and the cited
+paper's source and translating the existing results into mathematical prose.
+No new mathematical research, new formalization or claim of priority is
+made here. The two contacts above are the authorized correspondence bylines.
+
+\begin{thebibliography}{9}
+\bibitem{repo}
+\emph{Penrose}, public Lean supporting-estimates repository,
+\href{https://github.com/cosmosgeek0/Penrose}{github.com/cosmosgeek0/Penrose}.
+See \href{https://github.com/cosmosgeek0/Penrose/blob/main/PenroseEstimates.lean}{PenroseEstimates.lean},
+README, \leanname{lakefile.toml} and \leanname{lean-toolchain}.
+Source blob: \texttt{644b97a668028e2233362700aa65ac98487f6663}.
+\bibitem{original}
+OpenAI, \emph{The spacetime Penrose inequality with charge and original-data
+rigidity}, preprint, 5 October 2026.
+\href{https://github.com/openai/math/blob/fd4aeeb2ee4fc729c18d98444fed42fd0529eeeb/preprints/The-spacetime-Penrose-inequality-with-charge-and-original-data-rigidity-October-5-2026/paper.pdf}{Paper} and
+\href{https://github.com/openai/math/tree/fd4aeeb2ee4fc729c18d98444fed42fd0529eeeb/preprints/The-spacetime-Penrose-inequality-with-charge-and-original-data-rigidity-October-5-2026/build}{original TeX source} (snapshot \texttt{fd4aeeb2ee4fc729c18d98444fed42fd0529eeeb}).
+In particular, Sections 5, 7, 9.4 and 10--11.
+\bibitem{mathlib}
+The mathlib community, \emph{mathlib4},
+\href{https://github.com/leanprover-community/mathlib4/tree/d13f23b723b8a846827a245b89c10fc7d3f11612}{pinned revision \texttt{d13f23b723b8a846827a245b89c10fc7d3f11612}}.
+The module uses, among other imports, the line-derivative integration-by-parts
+and dominated-convergence libraries, the interval-integral fundamental
+theorem of calculus, and matrix/cross-product algebra.
+\end{thebibliography}
+\end{document}
