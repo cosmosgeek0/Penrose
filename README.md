@@ -2,17 +2,17 @@
 
 ## A fixed-filling approach to the spacetime Penrose inequality
 
-**[Read revision 3 (PDF, 26 pages)](Spacetime-Penrose.pdf)** · [LaTeX](Spacetime-Penrose.tex) · [Companion Lean development](PenroseEstimates.lean)
+**[Read revision 4 (PDF, 28 pages)](Spacetime-Penrose.pdf)** · [LaTeX](Spacetime-Penrose.tex) · [Companion Lean development](PenroseEstimates.lean)
 
-This working manuscript presents a proposed argument for the sharp invariant-mass bound and Schwarzschild rigidity. It uses one filling throughout the approximation, develops a coupled fixed-point construction and treats equality using minimizing enclosures. Section 12 lists the unverified geometric steps. The full proof remains open to review.
+This working manuscript presents a proposed argument for the sharp invariant-mass bound and Schwarzschild rigidity. It uses one filling throughout the approximation, develops a coupled fixed-point construction and treats equality using minimizing enclosures. The final section lists the unverified geometric steps. The full proof remains open to review.
 
-The companion source contains 188 top-level theorem declarations, including the chart compactness results and the conditional coupled existence theorem. The published source passed compilation with warnings treated as errors and kernel replay using the project’s pinned Lean and mathlib versions. Those checks cover the formalized implications under their stated hypotheses.
+## What Lean checks
 
-## Sobolev estimates accompanying Section 12
+The main file now includes all the earlier Sobolev estimates. Its 236 public theorem and lemma declarations include the conditional existence theorem [`Penrose.Sobolev.coupledOnCompletion`](PenroseEstimates.lean#L9263). It constructs the scalar and height spaces from an assumed bound on a core of test functions, proves the clipping and multiplier rules, and gives the two weak equations in integral form. The height equation uses a map recording both the value and gradient of a function.
 
-[PenroseSobolev.lean](PenroseSobolev.lean) collects eleven further results in the namespace `Penrose.Sobolev`. They control passage to the limit in the analysis of the scalar and height equations. For example, `lpMultiplierLimit` allows both a uniformly bounded multiplier and the field it multiplies to vary. Only the fixed limiting field needs to supply a majorant. The theorem `weightedEmbedding` represents a weighted square integral by a continuous linear map into L², including weights that vanish. The file also proves the graph closure bounds, subsequence convergence, Lipschitz composition and clipping estimates.
+The missing step is to supply all the required data and estimates for the particular filled metric. The remaining geometric questions include boundary barriers, comparison of enclosing areas, preservation of the sharp mass coefficient and the equality case. The source compiled with warnings treated as errors and passed kernel replay with the versions below. These checks apply to the formal statements under their listed hypotheses.
 
-This module builds on the revision 3 estimates. Both modules compiled with warnings treated as errors and passed kernel replay. Applying these results to the actual filled manifold still requires the geometric identifications in Section 12.
+[Revision 3 and its separate Sobolev development](https://github.com/cosmosgeek0/Penrose/tree/5e8f4bae4d7a267865a2bf160574078cb3470b61) remain available. [PenroseSobolev.lean](PenroseSobolev.lean) now imports the integrated development for compatibility.
 
 ## Earlier supporting estimates
 

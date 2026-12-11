@@ -69,7 +69,7 @@ A fixed-filling approach to the\\[2pt] spacetime Penrose inequality\par}
 \vspace{3mm}
 \noindent{\large\color{dim}Invariant mass, minimum enclosing area and original-data rigidity\par}
 \vspace{5mm}
-\noindent{\color{teal}Proof candidate\quad$\cdot$\quad Revision 3\quad$\cdot$\quad 12 December 2026}\\[5pt]
+\noindent{\color{teal}Proof candidate\quad$\cdot$\quad Revision 4\quad$\cdot$\quad 12 December 2026}\\[5pt]
 {\small\color{dim}\texttt{admin@cosmosgeek.org}\qquad\texttt{b321014@iiit-bh.ac.in}}
 \vspace{0mm}
 
@@ -359,6 +359,126 @@ for $Y\le e^{-1/n}$. Extend the coefficients that depend on $t$
 constantly in $Y$ below that threshold. In this extension the quantities
 depending also on the slope retain their slope dependence.
 
+\subsection{The energy completion and its tests}\label{sec:completion}
+
+We construct the scalar space before using the weak inverse. All
+integrals in this subsection use $\dd V_g$ on the fixed filling.
+Choose a measurable orthonormal identification $P_x$ of the covectors
+at $x$ with a Euclidean space $V$ of dimension three. For example,
+choose a countable cover with smooth orthonormal frames and assign
+each point the first frame containing it. The resulting measurable
+partition requires no choice of orientation. Put $D_Pu(x)=P_x(du_x)$.
+The norm and pairings are independent of the chosen frames.
+
+Start with the linear relation
+\[
+ \mathcal R=\{(D_Pu,u):u\in C_c^1(M_f)\}
+       \subset L^2(M_f,V)\times L^6(M_f).
+\]
+Its coordinates are equivalence classes modulo null sets. For the
+geometric volume and orthonormal frames every such function supplies
+a pair. At the operator level we can restrict to pairs for which
+the two indicated integrals are finite. The required input on this
+core is the homogeneous Sobolev inequality
+\begin{equation}\label{eq:core-bound}
+        \norm b_6\le C_S\norm a_2\qquad ((a,b)\in\mathcal R).
+\end{equation}
+The compact-core and radial trace argument in Section~\ref{sec:rest}
+applies on a fixed filling with no inner boundary. Constants can
+depend on that filling. Its independence of $n$ is used later in
+the polynomial estimate.
+
+Let $\mathcal S$ be the closure in $L^2(M_f,V)$ of the first
+projection of $\mathcal R$. It is a real Hilbert space. For any
+$a\in\mathcal S$ take $(a_j,b_j)\in\mathcal R$ with $a_j\to a$
+in $L^2$. By \eqref{eq:core-bound} on differences, $b_j$ is Cauchy
+in $L^6$ and its limit depends only on $a$. Thus there is a unique
+bounded linear value map $v:\mathcal S\to L^6(M_f)$ such that
+\[
+                   \overline{\mathcal R}
+                =\{(a,v(a)):a\in\mathcal S\}.
+\]
+On the manifold the gradient has its usual distributional meaning.
+Indeed, on any relatively compact chart, convergence of the covector
+components in moving orthonormal frames implies local $L^2$ convergence
+in coordinate components by bounded metric comparison. Integrating
+the ordinary coordinate derivatives against compact smooth tests
+and passing to the limit identifies them with the weak derivatives
+of $v(a)$. In particular a zero value has zero gradient. The formal
+construction below uses the first projection as its Hilbert variable.
+
+\begin{lemma}[Clipping on the completed graph]\label{lem:graphclip}
+For every $(a,b)\in\overline{\mathcal R}$ and every $\delta>0$,
+\begin{equation}\label{eq:graphclip}
+ \left(\frac{\mathbf1_{\{|b|<\delta\}}}{\delta}\,a,\,
+       \max(-1,\min(1,b/\delta))\right)\in\overline{\mathcal R}.
+\end{equation}
+The first coordinate is zero on both threshold level sets.
+\end{lemma}
+\begin{proof}
+For a $C^1$ function $F$ with $F(0)=0$ and $|F'|\le L$, the ordinary
+chain rule sends $(a_j,b_j)\in\mathcal R$ to
+$(F'(b_j)a_j,F(b_j))\in\mathcal R$. The second coordinate converges
+in $L^6$ by the Lipschitz estimate. Pass to a subsequence on which
+$b_j\to b$ almost everywhere. The first coordinate converges in
+$L^2$ since
+\[
+ \norm{F'(b_j)a_j-F'(b)a}_2
+ \le L\norm{a_j-a}_2+\norm{(F'(b_j)-F'(b))a}_2 .
+\]
+The last term tends to zero by domination by $2L|a|$.
+This proves the chain rule on the closed graph for each such $F$.
+
+Now set
+\[
+ \rho_j(s)=\frac{\max(0,\min(1,j(\delta-|s|)))}{\delta},
+ \qquad F_j(s)=\int_0^s\rho_j(r)\dd r .
+\]
+The slopes converge at every $s$, including $s=\pm\delta$, to
+$\mathbf1_{\{|s|<\delta\}}/\delta$. The primitives converge to the
+clipped function by integration on each finite interval. Apply the
+closed-graph chain rule to each $F_j$ at the fixed pair $(a,b)$.
+Dominated convergence with majorants $|a|/\delta$ in $L^2$
+and $|b|/\delta$ in $L^6$ gives \eqref{eq:graphclip}. The order
+of the two limits permits the use of a discontinuous limiting slope.
+\end{proof}
+
+\paragraph{Cutoffs that reach infinity.}
+If $m$ is $C^1$, bounded, and $D_Pm\in L^3$, the map
+\[
+          (a,b)\longmapsto (ma+bD_Pm,mb)
+\]
+is continuous on $L^2\times L^6$ by H\"older's inequality with
+$1/2=1/6+1/3$. The ordinary product rule preserves the generating
+relation. Continuity therefore preserves its closure. Applying this
+twice gives the admissible square-cutoff test with derivative
+$\theta^2a+2\theta bD_P\theta$, even if $\theta$ is one outside
+a compact set. This is the test in \eqref{eq:tail-test}.
+
+\paragraph{The height and weighted parameters.}
+The height space can be realized as the closed linear subspace
+\[
+ \mathcal H=\{(a,h)\in\mathcal S\oplus_2 L^2(M_f):
+                     h=v(a)\ \text{almost everywhere}\}.
+\]
+For closedness, take a convergent sequence in the direct sum.
+Pass to subsequences giving almost everywhere convergence first
+in the $L^2$ coordinate and then in the $L^6$ values of the scalar
+coordinate. The limits agree. Its jet map $(a,h)\mapsto(h,a)$,
+read as a field in $L^2(M_f,\R\oplus_2 V)$, is a linear isometry.
+The height observation is a contraction. Multiplication of this
+observation by a core indicator gives a self-adjoint projection
+on the value space with squared norm equal to the corresponding
+local integral.
+
+For a positive continuous weight $w\in L^{3/2}$ use ordinary $L^2$
+coordinates $q=\sqrt w\,v(a)$ for the weighted parameter. The identity
+$\norm q_2^2=\int w|v(a)|^2$ and H\"older give a continuous linear
+map on the energy space. The scalar in the physical coefficients is
+$1+q/\sqrt w$ for the correction variable $Y-1$. This recovery is
+pointwise almost everywhere. It does not require a global lower
+bound for $w$.
+
 \subsection{The frozen scalar inverse}
 Given trial fields $(Z,h_0)$, evaluate $H,A,w,\zeta_n$ at
 $(Z,P_K(dh_0))$. Write $B=2HA$, $b_0=HAk(w,\cdot)^\sharp$,
@@ -377,7 +497,7 @@ $e_0=\norm{Lz}_{\dot H^{-1}}$. Use the Lipschitz truncation
 \[
  T_\delta(z)=\max(-1,\min(1,z/\delta)).
 \]
-It is an admissible test by approximation. On $|z|<\delta$ absorb the drift by half of the
+Its admissibility follows from Lemma~\ref{lem:graphclip}. On $|z|<\delta$ absorb the drift by half of the
 derivative energy. Since $zT_\delta(z)\ge|z|-\delta$, this gives
 \begin{equation}\label{eq:clip}
  \int c_0|z|\dd V\le
@@ -629,8 +749,7 @@ Choose $R_0$ beyond the drift and reaction supports. On $\{r>R_0\}$
 the scalar equation reduces to $-\Div(B_x\D v_x)=f_x$.
 Let $\theta_R$ equal zero for $r\le R$, one for $r\ge2R$, with
 $0\le\theta_R\le1$ and $|d\theta_R|\le C_0/R$. The product
-$\theta_R^2 v_x$ is an admissible homogeneous test, by multiplication
-of a compactly supported approximating sequence. The derivative term
+$\theta_R^2 v_x$ is admissible by Section~\ref{sec:completion}. The derivative term
 is controlled by $\norm{v_x}_6\norm{d\theta_R}_3$, and the latter
 cutoff norm is uniformly bounded.
 
@@ -1710,7 +1829,7 @@ The companion file \emph{PenroseEstimates.lean} was checked using
 Lean 4.34.1 with mathlib revision
 \href{https://github.com/leanprover-community/mathlib4/commit/d13f23b723b8a846827a245b89c10fc7d3f11612}{d13f23b723b8}.
 The combined compilation treated warnings as errors. A kernel replay
-and dependency audit covered 188 exported theorem and lemma declarations.
+and dependency audit covered 236 exported theorem and lemma declarations.
 The audit reported only propositional extensionality, classical choice
 and quotient soundness. The count concerns the supporting formal
 development. It gives no percentage of completion of Claim~\ref{claim:target}.
@@ -1794,13 +1913,49 @@ and passage by density. A compact drift support and the relation between
 height values and their scalar inclusion give the other two operator
 bounds. Each radius has its own constant.
 
-The remaining work in this step is to realize these data in Lean for
-the actual metric and the coefficients of \eqref{eq:height}--\eqref{eq:scalar}.
-For example, the clipped weak derivative, density of the chosen smooth
-core and the coordinate energy representation require a concrete
-Sobolev construction on the filled manifold. The
-quantitative positivity, supremum estimate, regularity and removal of
-the gradient cap are further obligations for the geometric application.
+\paragraph{Realization on completed spaces.}
+The theorem \emph{Sobolev.coupledOnCompletion} constructs the spaces
+and tests of Section~\ref{sec:completion} starting from a charted
+manifold, a measure, a covector frame and the bound \eqref{eq:core-bound}
+on the generating relation. The construction proves density of the
+projected core and a unique $L^6$ value for every element of its
+gradient completion. It proves \eqref{eq:graphclip} via the two limits,
+the multiplier rule for the square cutoff, the height-space norm
+identity, and the self-adjoint projection formulas. In particular the
+clipping rule in \emph{ScalarFields} is now proved from the core data.
+
+For the correspondence with the equations, let $x=(q,h)$,
+$q=\sqrt w\,v(z)$, and write $Y=1+v(z)$. The physical gradient in
+a frame is denoted by $D_P$. The shifted scalar load is denoted by
+$g_x$ and the height jet by $\mathcal J h=(h,D_Ph)$.
+For the coefficients supplied to the theorem its weak conclusions are
+\begin{align*}
+ \int\!\bigl[\angles{B_xD_Pz+v(z)b_x,D_Py}+c_xv(z)v(y)\bigr]\dd V_g
+     &=\angles{g_x,y}_{\mathcal S},\\
+ \int\!\angles{\mathcal W(t,Y(t),\mathcal J h(t)),\mathcal J k_0(t)}\dd V_g
+     &=\int R(x,z)k_0\dd V_g .
+\end{align*}
+The first line uses $B_x$ for the diffusion tensor, $b_x$ for drift
+and $c_x$ for reaction. It holds for every scalar energy test $y$.
+The second holds for every height test $k_0$. The height operator is
+obtained by applying the Hilbert adjoint of the jet map to the
+pointwise flux. Its construction needs the measurability,
+monotonicity and Lipschitz hypotheses on $\mathcal W$.
+In the intended application
+$\mathcal W(t,Y,(a,\xi))=(a,W(Y,\xi))$, with $t$ here a spatial point.
+
+\paragraph{Remaining analytic inputs.}
+The Lean theorem still takes \eqref{eq:core-bound} as an input. It
+also needs the coordinate volume law and pointwise derivative
+comparison, the principal and drift pairings, support and tail estimates,
+and the continuity and boundedness properties of the frozen data. The
+manuscript proposes these for the filled metric. Their complete
+construction in Lean for the specified $l$, $k$, $\rho$ and switch
+of \eqref{eq:scalar} is outstanding. The local distributional
+interpretation of the gradient must also be connected to the field
+equations in charts before applying regularity. Positivity, the
+polynomial supremum estimate, regularity and removal of the gradient
+cap are further geometric obligations.
 
 \paragraph{What remains to verify for the target.}
 The remaining geometric steps include the signed boundary barriers,
@@ -1815,8 +1970,12 @@ then construct the global isometry and embedding. No declaration in
 this revision asserts the full prize theorem from its original hypotheses.
 
 \paragraph{Revision record.}
-Revision 3 proves the local compactness argument by smoothing
-and finite sampling, and derives both drift and core-height compactness
+Revision 4 constructs the scalar and height spaces from the core
+gradient graph. It proves the weak clipping and multiplier identities
+and expresses the coupled conclusion in integral form.
+
+Revision 3 proved the local compactness argument by smoothing
+and finite sampling, and derived both drift and core-height compactness
 from the same weighted embedding. The chart-level theorem is integrated
 with the coupled fixed point.
 

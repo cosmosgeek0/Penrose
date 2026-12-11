@@ -1,3 +1,12 @@
+import Mathlib.Analysis.Normed.Module.Basic
+import Mathlib.Topology.Algebra.Module.Basic
+import Mathlib.Topology.MetricSpace.Cauchy
+import Mathlib.MeasureTheory.Function.LpSpace.Complete
+import Mathlib.MeasureTheory.Function.ConvergenceInMeasure
+import Mathlib.MeasureTheory.Function.LpSpace.Basic
+import Mathlib.MeasureTheory.Function.Holder
+import Mathlib.MeasureTheory.Function.L2Space
+import Mathlib.Analysis.InnerProductSpace.ProdL2
 import Mathlib.MeasureTheory.Integral.Prod
 import Mathlib.MeasureTheory.Group.Integral
 import Mathlib.Topology.MetricSpace.Pseudo.Pi
@@ -116,6 +125,14 @@ original-data rigidity*.
   volume and gradient comparisons, and the height inclusion. Its proof
   derives local L² nets by convolution and finite sampling and transfers
   the weighted estimate to the drift and truncated observations.
+
+* `Penrose.Sobolev.coupledOnCompletion` constructs the homogeneous
+  energy and height spaces from a compact C¹ gradient graph, given the
+  scalar Sobolev bound on its core. It proves the clipped weak chain rule,
+  cutoff tests, weighted embedding and height jet identities. It derives
+  simultaneous weak equations from frozen forms, chart and end data, and
+  a pointwise height flux. Identifying the coefficients and proving the
+  underlying Sobolev inequality on every prepared filling remain necessary.
 
 Application to the prize requires the comparison exterior, the derivation
 of the stationary data at equality, the geometric realization of these
@@ -7714,3 +7731,1599 @@ theorem coupledFromCharts {S E H D M V V₀ : Type}
 
 end
 end Penrose.Rellich
+
+namespace Penrose.Sobolev
+
+open Filter Topology
+
+/-- The same uniform bound holds on the closure of a linear relation. -/
+theorem boundOnClosure {A B : Type} [NormedAddCommGroup A] [NormedSpace ℝ A]
+    [NormedAddCommGroup B] [NormedSpace ℝ B] [CompleteSpace B]
+    (R : Submodule ℝ (A × B)) {C : ℝ} (hc : 0 ≤ C)
+    (h : ∀ p ∈ R, ‖p.2‖ ≤ C * ‖p.1‖) :
+    ∀ p ∈ R.topologicalClosure, ‖p.2‖ ≤ C * ‖p.1‖ := by
+  have hclosed : IsClosed {p : A × B | ‖p.2‖ ≤ |C| * ‖p.1‖} :=
+    isClosed_le continuous_snd.norm (continuous_const.mul continuous_fst.norm)
+  rw [abs_of_nonneg hc] at hclosed
+  intro p hp
+  have hsub : (R : Set (A × B)) ⊆ {p : A × B | ‖p.2‖ ≤ C * ‖p.1‖} :=
+    fun q hq => h q hq
+  exact closure_minimal hsub hclosed hp
+
+/-- A linear relation with a uniform bound extends uniquely over the closure
+of its projected domain. Only the space of second coordinates must be complete. -/
+theorem closedGraphFibers {A B : Type} [NormedAddCommGroup A] [NormedSpace ℝ A]
+    [NormedAddCommGroup B] [NormedSpace ℝ B] [CompleteSpace B]
+    (R : Submodule ℝ (A × B)) {C : ℝ} (hc : 0 ≤ C)
+    (h : ∀ p ∈ R, ‖p.2‖ ≤ C * ‖p.1‖) (x : A)
+    (hx : x ∈ closure (Prod.fst '' (R : Set (A × B)))) :
+    ∃! y : B, (x, y) ∈ R.topologicalClosure := by
+  obtain ⟨u, hu, hlim⟩ := mem_closure_iff_seq_limit.mp hx
+  have hv (n : ℕ) : ∃ b : B, (u n, b) ∈ R := by
+    obtain ⟨p, hp, hpn⟩ := hu n
+    exact ⟨p.2, by rw [← hpn]; exact hp⟩
+  choose v hv using hv
+  have hdist (m n : ℕ) : dist (v m) (v n) ≤ C * dist (u m) (u n) := by
+    rw [dist_eq_norm, dist_eq_norm]
+    exact h _ (R.sub_mem (hv m) (hv n))
+  have hca : CauchySeq v := by
+    apply Metric.cauchySeq_iff.mpr
+    intro ε hε
+    have hD : 0 < C + 1 := add_pos_of_nonneg_of_pos hc one_pos
+    obtain ⟨N, hN⟩ := Metric.cauchySeq_iff.mp hlim.cauchySeq _ (div_pos hε hD)
+    refine ⟨N, fun m hm n hn => ?_⟩
+    calc
+      dist (v m) (v n) ≤ C * dist (u m) (u n) := hdist m n
+      _ ≤ (C + 1) * dist (u m) (u n) :=
+        mul_le_mul_of_nonneg_right (le_add_of_nonneg_right zero_le_one) dist_nonneg
+      _ < ε := by rw [mul_comm]; exact (lt_div_iff₀ hD).mp (hN m hm n hn)
+  obtain ⟨y, hy⟩ := cauchySeq_tendsto_of_complete hca
+  have hxy : (x, y) ∈ R.topologicalClosure :=
+    R.isClosed_topologicalClosure.mem_of_tendsto (hlim.prodMk_nhds hy)
+      (Eventually.of_forall fun n => R.le_topologicalClosure (hv n))
+  refine ⟨y, hxy, ?_⟩
+  intro z hz
+  have hdiff := boundOnClosure R hc h _ (R.topologicalClosure.sub_mem hz hxy)
+  simpa only [Prod.fst_sub, Prod.snd_sub, sub_self, norm_zero, mul_zero,
+    norm_le_zero_iff, sub_eq_zero] using hdiff
+
+end Penrose.Sobolev
+
+namespace Penrose.Sobolev
+
+open MeasureTheory Filter Set
+open scoped Topology
+
+noncomputable section
+
+/-- Continuous slopes vanish at both thresholds, so their limit selects
+the zero representative on the two level sets. -/
+private def clipSlope (δ : ℝ) (n : ℕ) (t : ℝ) : ℝ :=
+  max 0 (min 1 ((n : ℝ) * (δ - |t|))) / δ
+
+private theorem clipSlope_continuous (δ : ℝ) (n : ℕ) : Continuous (clipSlope δ n) :=
+  (continuous_const.max (continuous_const.min
+    (continuous_const.mul (continuous_const.sub continuous_abs)))).div_const δ
+
+private theorem clipSlope_bound {δ : ℝ} (hd : 0 < δ) (n : ℕ) (t : ℝ) :
+    |clipSlope δ n t| ≤ 1 / δ := by
+  unfold clipSlope
+  rw [abs_of_nonneg (div_nonneg (le_max_left _ _) hd.le)]
+  exact div_le_div_of_nonneg_right (max_le zero_le_one (min_le_left _ _)) hd.le
+
+private theorem clipSlope_zero {δ t : ℝ} (ht : δ ≤ |t|) (n : ℕ) :
+    clipSlope δ n t = 0 := by
+  have h := mul_nonpos_of_nonneg_of_nonpos (Nat.cast_nonneg (α := ℝ) n)
+    (sub_nonpos.mpr ht)
+  unfold clipSlope
+  rw [max_eq_left ((min_le_right _ _).trans h), zero_div]
+
+private theorem clipSlope_limit (δ t : ℝ) :
+    Tendsto (fun n => clipSlope δ n t) atTop (𝓝 (if |t| < δ then 1 / δ else 0)) := by
+  apply EventuallyEq.tendsto
+  by_cases ht : |t| < δ
+  · have h := (tendsto_natCast_atTop_atTop (R := ℝ)).atTop_mul_const (sub_pos.mpr ht)
+    filter_upwards [h.eventually_ge_atTop 1] with n hn
+    simp [clipSlope, min_eq_left hn, ht]
+  · filter_upwards with n
+    simp [clipSlope_zero (le_of_not_gt ht), ht]
+
+private def clipPrimitive (δ : ℝ) (n : ℕ) (t : ℝ) : ℝ :=
+  ∫ s in (0 : ℝ)..t, clipSlope δ n s
+
+private theorem clipPrimitive_deriv (δ : ℝ) (n : ℕ) (t : ℝ) :
+    HasDerivAt (clipPrimitive δ n) (clipSlope δ n t) t := by
+  have h := clipSlope_continuous δ n
+  exact intervalIntegral.integral_hasDerivAt_right (h.intervalIntegrable _ _)
+    (h.stronglyMeasurableAtFilter _ _) h.continuousAt
+
+private theorem clipPrimitive_nonneg_limit {δ : ℝ} (hd : 0 < δ) {t : ℝ} (ht : 0 ≤ t) :
+    Tendsto (fun n => clipPrimitive δ n t) atTop (𝓝 (min 1 (t / δ))) := by
+  let a := min δ t
+  have ha : 0 ≤ a := le_min hd.le ht
+  have hreduce (n : ℕ) : clipPrimitive δ n t = ∫ s in Ioc 0 a, clipSlope δ n s := by
+    have hz : (∫ s in a..t, clipSlope δ n s) = 0 := by
+      rcases le_total δ t with h | h
+      · have ha' : a = δ := min_eq_left h
+        rw [ha']
+        refine (intervalIntegral.integral_congr (g := fun _ => (0 : ℝ)) ?_).trans
+          intervalIntegral.integral_zero
+        intro x hx
+        rw [uIcc_of_le h] at hx
+        exact clipSlope_zero (hx.1.trans (le_abs_self _)) n
+      · rw [show a = t from min_eq_right h, intervalIntegral.integral_same]
+    have h := clipSlope_continuous δ n
+    unfold clipPrimitive
+    rw [← intervalIntegral.integral_add_adjacent_intervals (h.intervalIntegrable 0 a)
+      (h.intervalIntegrable a t), hz, add_zero, intervalIntegral.integral_of_le ha]
+  have hexcept : ∀ᵐ s ∂(volume : Measure ℝ), s ≠ δ := by
+    simp [ae_iff]
+  have hlim : ∀ᵐ s ∂volume.restrict (Ioc 0 a),
+      Tendsto (fun n => clipSlope δ n s) atTop (𝓝 (1 / δ)) := by
+    filter_upwards [ae_restrict_mem measurableSet_Ioc, ae_restrict_of_ae hexcept]
+      with s hs hne
+    have hlt : |s| < δ := by
+      rw [abs_of_pos hs.1]
+      exact lt_of_le_of_ne (hs.2.trans (min_le_left _ _)) hne
+    simpa only [hlt, ↓reduceIte] using clipSlope_limit δ s
+  have hconst : (∫ _s in Ioc 0 a, (1 / δ : ℝ)) = min 1 (t / δ) := by
+    rw [← intervalIntegral.integral_of_le ha, intervalIntegral.integral_const, sub_zero,
+      smul_eq_mul, ← mul_div_assoc, mul_one]
+    unfold a
+    rw [← min_div_div_right hd.le, div_self hd.ne']
+  simp_rw [hreduce]
+  rw [← hconst]
+  exact tendsto_integral_of_dominated_convergence (fun _ => 1 / δ)
+    (fun n => (clipSlope_continuous δ n).aestronglyMeasurable)
+    (integrableOn_const measure_Ioc_lt_top.ne)
+    (fun n => Eventually.of_forall fun s =>
+      (Real.norm_eq_abs _).trans_le (clipSlope_bound hd n s)) hlim
+
+private theorem clipPrimitive_odd (δ : ℝ) (n : ℕ) (t : ℝ) :
+    clipPrimitive δ n (-t) = -clipPrimitive δ n t := by
+  have h := intervalIntegral.integral_comp_neg (a := (0 : ℝ)) (b := t) (clipSlope δ n)
+  have he (s : ℝ) : clipSlope δ n (-s) = clipSlope δ n s := by simp [clipSlope]
+  simp_rw [he, neg_zero] at h
+  unfold clipPrimitive
+  rw [intervalIntegral.integral_symm, ← h]
+
+/-- C¹ approximations to the weak clipping test, with uniform derivative
+control and pointwise convergence of the derivatives even at ±δ. -/
+theorem clipProfiles {δ : ℝ} (hd : 0 < δ) :
+    ∃ F : ℕ → ℝ → ℝ, (∀ n, ContDiff ℝ 1 (F n)) ∧ (∀ n, F n 0 = 0) ∧
+      (∀ n t, |deriv (F n) t| ≤ 1 / δ) ∧
+      (∀ t, Tendsto (fun n => F n t) atTop (𝓝 (FixedPoint.clipTest δ t))) ∧
+      (∀ t, Tendsto (fun n => deriv (F n) t) atTop
+        (𝓝 (if |t| < δ then 1 / δ else 0))) := by
+  have hder (n : ℕ) : deriv (clipPrimitive δ n) = clipSlope δ n :=
+    funext fun t => (clipPrimitive_deriv δ n t).deriv
+  refine ⟨clipPrimitive δ, ?_, ?_, ?_, ?_, ?_⟩
+  · intro n
+    refine contDiff_one_iff_deriv.mpr ⟨fun t => (clipPrimitive_deriv δ n t).differentiableAt, ?_⟩
+    rw [hder]
+    exact clipSlope_continuous δ n
+  · intro n
+    exact intervalIntegral.integral_same
+  · intro n t
+    rw [hder]
+    exact clipSlope_bound hd n t
+  · intro t
+    unfold FixedPoint.clipTest
+    rcases le_total 0 t with ht | ht
+    · have hmin : -1 ≤ min 1 (t / δ) :=
+        le_trans (by norm_num : (-1 : ℝ) ≤ 0) (le_min zero_le_one (div_nonneg ht hd.le))
+      rw [max_eq_right hmin]
+      exact clipPrimitive_nonneg_limit hd ht
+    · have limit := (clipPrimitive_nonneg_limit hd (neg_nonneg.mpr ht)).neg
+      have hlo : t / δ ≤ 1 := (div_nonpos_of_nonpos_of_nonneg ht hd.le).trans zero_le_one
+      rw [min_eq_right hlo]
+      rw [← max_neg_neg, neg_div, neg_neg] at limit
+      simpa only [clipPrimitive_odd, neg_neg] using limit
+  · intro t
+    simp_rw [hder]
+    exact clipSlope_limit δ t
+
+end
+end Penrose.Sobolev
+
+namespace Penrose.Sobolev
+
+open MeasureTheory Filter
+open scoped Topology ENNReal
+
+/-- A common Lᵖ majorant and almost everywhere convergence yield actual
+convergent Lᵖ representatives, also on spaces of infinite measure. -/
+theorem dominatedLp {M V : Type} [MeasurableSpace M] [NormedAddCommGroup V]
+    {μ : Measure M} {p : ENNReal} [Fact (1 ≤ p)] (hp : p ≠ ⊤)
+    (f : ℕ → M → V) (g : M → V) (B : M → ℝ) (hB : MemLp B p μ)
+    (hm : ∀ n, AEStronglyMeasurable (f n) μ)
+    (hb : ∀ n, ∀ᵐ t ∂μ, ‖f n t‖ ≤ B t)
+    (ht : ∀ᵐ t ∂μ, Tendsto (fun n => f n t) atTop (𝓝 (g t))) :
+    ∃ (u : ℕ → Lp V p μ) (w : Lp V p μ), (∀ n, (u n : M → V) =ᵐ[μ] f n) ∧
+      (w : M → V) =ᵐ[μ] g ∧ Tendsto u atTop (𝓝 w) := by
+  have hp₀ : p ≠ 0 := (zero_lt_one.trans_le (Fact.out : 1 ≤ p)).ne'
+  have hr := ENNReal.toReal_pos hp₀ hp
+  have hg := aestronglyMeasurable_of_tendsto_ae atTop hm ht
+  have hgB : ∀ᵐ t ∂μ, ‖g t‖ ≤ B t := by
+    filter_upwards [ht, ae_all_iff.mpr hb] with t hlim hbounds
+    exact le_of_tendsto' hlim.norm hbounds
+  have hf (n : ℕ) : MemLp (f n) p μ := hB.mono' (hm n) (hb n)
+  have hgm : MemLp g p μ := hB.mono' hg hgB
+  refine ⟨fun n => (hf n).toLp (f n), hgm.toLp g, fun n => (hf n).coeFn_toLp,
+    hgm.coeFn_toLp, ?_⟩
+  apply (Lp.tendsto_Lp_iff_tendsto_eLpNorm'' f hf g hgm).mpr
+  let F (n : ℕ) (t : M) := ‖(f n - g) t‖ₑ ^ p.toReal
+  let D (t : M) := ‖(B + B) t‖ₑ ^ p.toReal
+  have hFm (n : ℕ) : AEMeasurable (F n) μ := ((hm n).sub hg).enorm.pow_const _
+  have hdom (n : ℕ) : F n ≤ᵐ[μ] D := by
+    filter_upwards [hb n, hgB] with t hf₀ hg₀
+    apply ENNReal.rpow_le_rpow _ hr.le
+    rw [← ofReal_norm, ← ofReal_norm]
+    apply ENNReal.ofReal_le_ofReal
+    exact (norm_sub_le _ _).trans ((add_le_add hf₀ hg₀).trans (le_abs_self _))
+  have hD : (∫⁻ t, D t ∂μ) ≠ ∞ :=
+    (lintegral_rpow_enorm_lt_top_of_eLpNorm_lt_top hp₀ hp (hB.add hB).eLpNorm_lt_top).ne
+  have hlim : ∀ᵐ t ∂μ, Tendsto (fun n => F n t) atTop (𝓝 0) := by
+    filter_upwards [ht] with t h
+    simpa only [F, Pi.sub_apply, sub_self, enorm_zero, ENNReal.zero_rpow_of_pos hr] using
+      ((h.sub_const (g t)).enorm.ennrpow_const p.toReal)
+  have hi : Tendsto (fun n => ∫⁻ t, F n t ∂μ) atTop (𝓝 0) := by
+    simpa only [lintegral_zero] using
+      tendsto_lintegral_of_dominated_convergence' (f := fun _ => (0 : ENNReal)) D hFm hdom hD hlim
+  have he (n : ℕ) : eLpNorm (f n - g) p μ = (∫⁻ t, F n t ∂μ) ^ (1 / p.toReal) :=
+    eLpNorm_eq_lintegral_rpow_enorm_toReal hp₀ hp ((hm n).sub hg)
+  simp_rw [he]
+  simpa only [ENNReal.zero_rpow_of_pos (one_div_pos.mpr hr)] using
+    hi.ennrpow_const (1 / p.toReal)
+
+end Penrose.Sobolev
+
+namespace Penrose.Sobolev
+
+open MeasureTheory Filter
+open scoped Topology
+
+/-- Every norm-convergent Lᵖ sequence with finite exponent has a strictly
+increasing subsequence of representatives converging almost everywhere. -/
+theorem lpSubsequence {M V : Type} [MeasurableSpace M] [NormedAddCommGroup V]
+    {μ : Measure M} {p : ENNReal} [hp₁ : Fact (1 ≤ p)] (hp : p ≠ ⊤)
+    {u : ℕ → Lp V p μ} {v : Lp V p μ} (h : Tendsto u atTop (𝓝 v)) :
+    ∃ φ : ℕ → ℕ, StrictMono φ ∧ ∀ᵐ t ∂μ, Tendsto (fun n => u (φ n) t) atTop (𝓝 (v t)) := by
+  have hm : TendstoInMeasure μ (fun n => ⇑(u n)) atTop ⇑v :=
+    tendstoInMeasure_of_tendsto_eLpNorm_of_ne_top (zero_lt_one.trans_le hp₁.elim).ne' hp
+      ((Lp.tendsto_Lp_iff_tendsto_eLpNorm' u v).mp h)
+  exact hm.exists_seq_tendsto_ae
+
+end Penrose.Sobolev
+
+namespace Penrose.Sobolev
+
+open MeasureTheory Filter
+open scoped Topology ENNReal
+
+/-- A uniformly bounded scalar multiplier converging almost everywhere acts
+strongly on convergent L² fields. Only the fixed field is subjected to
+dominated convergence, so no common pointwise bound on the input sequence
+is required. -/
+theorem lpMultiplierLimit {M V : Type} [MeasurableSpace M] [NormedAddCommGroup V]
+    [NormedSpace ℝ V] {μ : Measure M}
+    (u : ℕ → Lp V 2 μ) (v : Lp V 2 μ) (hu : Tendsto u atTop (𝓝 v))
+    (a : ℕ → M → ℝ) (b : M → ℝ) {L : ℝ} (hL : 0 ≤ L)
+    (hm : ∀ n, AEStronglyMeasurable (a n) μ)
+    (hb : ∀ n, ∀ᵐ t ∂μ, |a n t| ≤ L)
+    (ht : ∀ᵐ t ∂μ, Tendsto (fun n => a n t) atTop (𝓝 (b t))) :
+    ∃ (f : ℕ → Lp V 2 μ) (g : Lp V 2 μ),
+      (∀ n, (f n : M → V) =ᵐ[μ] (fun t => a n t • u n t)) ∧
+      (g : M → V) =ᵐ[μ] (fun t => b t • v t) ∧ Tendsto f atTop (𝓝 g) := by
+  have hmul (n : ℕ) (w : Lp V 2 μ) :
+      ∀ᵐ t ∂μ, ‖a n t • w t‖ ≤ L * ‖w t‖ := by
+    filter_upwards [hb n] with t hat
+    rw [norm_smul, Real.norm_eq_abs]
+    exact mul_le_mul_of_nonneg_right hat (norm_nonneg _)
+  have hB : MemLp (fun t => ‖L • v t‖) 2 μ :=
+    ((Lp.memLp v).const_smul L).norm
+  have hfix (n : ℕ) : ∀ᵐ t ∂μ, ‖a n t • v t‖ ≤ ‖L • v t‖ := by
+    filter_upwards [hmul n v] with t h
+    simpa only [norm_smul, Real.norm_eq_abs, abs_of_nonneg hL] using h
+  obtain ⟨w, g, hw, hg, hwlim⟩ := dominatedLp (p := 2) (by simp)
+    (fun n t => a n t • v t) (fun t => b t • v t) _ hB
+    (fun n => (hm n).smul (Lp.aestronglyMeasurable v)) hfix
+    (ht.mono fun t h => h.smul_const (v t))
+  let d (n : ℕ) (t : M) := a n t • (u n - v) t
+  have hd (n : ℕ) : MemLp (d n) 2 μ :=
+    (Lp.memLp (u n - v)).of_le_mul
+      ((hm n).smul (Lp.aestronglyMeasurable (u n - v))) (hmul n (u n - v))
+  let D (n : ℕ) := (hd n).toLp (d n)
+  have hD (n : ℕ) : (D n : M → V) =ᵐ[μ] d n := (hd n).coeFn_toLp
+  have hbound (n : ℕ) : ‖D n‖ ≤ L * ‖u n - v‖ := by
+    apply Lp.norm_le_mul_norm_of_ae_le_mul
+    filter_upwards [hD n, hmul n (u n - v)] with t he h
+    rw [he]
+    exact h
+  have hzero : Tendsto D atTop (𝓝 0) := by
+    apply tendsto_zero_iff_norm_tendsto_zero.mpr
+    apply squeeze_zero (fun _ => norm_nonneg _) hbound
+    simpa only [mul_zero] using (tendsto_iff_norm_sub_tendsto_zero.mp hu).const_mul L
+  refine ⟨fun n => D n + w n, g, ?_, hg, ?_⟩
+  · intro n
+    filter_upwards [Lp.coeFn_add (D n) (w n), hD n, hw n, Lp.coeFn_sub (u n) v]
+      with t hsum he hwt hsub
+    rw [hsum, Pi.add_apply, he, hwt]
+    unfold d
+    rw [hsub, Pi.sub_apply, smul_sub, sub_add_cancel]
+  · simpa only [zero_add] using hzero.add hwlim
+
+end Penrose.Sobolev
+
+open MeasureTheory
+open scoped ENNReal
+
+namespace Penrose.Sobolev
+
+private theorem lpIntegralPower {M V : Type} [MeasurableSpace M] [NormedAddCommGroup V]
+    {μ : Measure M} (n : ℕ) (hn : n ≠ 0) (u : Lp V (n : ℝ≥0∞) μ) :
+    Integrable (fun t => ‖u t‖ ^ n) μ ∧ (∫ t, ‖u t‖ ^ n ∂μ) = ‖u‖ ^ n := by
+  have hi := (Lp.memLp u).integrable_norm_pow hn
+  refine ⟨hi, ?_⟩
+  have hpos : 0 ≤ᵐ[μ] fun t => ‖u t‖ ^ n :=
+    Filter.Eventually.of_forall fun t => pow_nonneg (norm_nonneg (u t)) n
+  have hnorm : eLpNorm u (n : ℝ≥0∞) μ ^ n = ∫⁻ t, ‖u t‖ₑ ^ n ∂μ := by
+    have hn' : (n : NNReal) ≠ 0 := Nat.cast_ne_zero.mpr hn
+    simpa only [ENNReal.coe_natCast, NNReal.coe_natCast, ENNReal.rpow_natCast] using
+      eLpNorm_nnreal_pow_eq_lintegral hn' (Lp.aestronglyMeasurable u)
+  rw [integral_eq_lintegral_of_nonneg_ae hpos hi.aestronglyMeasurable,
+    Lp.norm_def, ← ENNReal.toReal_pow, hnorm]
+  simp only [ENNReal.ofReal_pow (norm_nonneg _), ofReal_norm]
+
+/-- The integral of the pointwise squared norm is the squared L² norm. -/
+theorem lpEnergy {M V : Type} [MeasurableSpace M] [NormedAddCommGroup V]
+    {μ : Measure M} (u : Lp V 2 μ) :
+    Integrable (fun t => ‖u t‖ ^ 2) μ ∧ (∫ t, ‖u t‖ ^ 2 ∂μ) = ‖u‖ ^ 2 :=
+  lpIntegralPower 2 (by decide) u
+
+/-- Sixth moment of a scalar L⁶ field. -/
+theorem lpSixth {M : Type} [MeasurableSpace M] {μ : Measure M} (u : Lp ℝ 6 μ) :
+    Integrable (fun t => |u t| ^ 6) μ ∧ (∫ t, |u t| ^ 6 ∂μ) = ‖u‖ ^ 6 := by
+  simpa only [Real.norm_eq_abs] using lpIntegralPower 6 (by decide) u
+
+end Penrose.Sobolev
+
+namespace Penrose.Sobolev
+
+open MeasureTheory
+
+private theorem lipschitzOfDeriv (F : ℝ → ℝ) {L : ℝ} (hL : 0 ≤ L)
+    (hf : ContDiff ℝ 1 F) (hd : ∀ t, |deriv F t| ≤ L) : LipschitzWith ⟨L, hL⟩ F := by
+  apply lipschitzWith_of_nnnorm_deriv_le (hf.differentiable one_ne_zero)
+  intro t
+  apply NNReal.coe_le_coe.mp
+  change ‖deriv F t‖ ≤ L
+  rw [Real.norm_eq_abs]
+  exact hd t
+
+/-- A bounded derivative controls growth relative to the zero value. -/
+theorem growthOfDeriv (F : ℝ → ℝ) {L : ℝ} (hL : 0 ≤ L)
+    (hf : ContDiff ℝ 1 F) (h0 : F 0 = 0) (hd : ∀ t, |deriv F t| ≤ L) :
+    ∀ t, |F t| ≤ L * |t| := by
+  intro t
+  have ht : dist (F t) (F 0) ≤ L * dist t 0 := (lipschitzOfDeriv F hL hf hd).dist_le_mul t 0
+  simpa only [Real.dist_eq, h0, sub_zero] using ht
+
+local instance lpSixAtLeastOne : Fact (1 ≤ (6 : ENNReal)) := ⟨by norm_num⟩
+
+/-- Composition by a scalar function fixing zero acts continuously on L⁶,
+and agrees almost everywhere with pointwise composition. -/
+theorem liftLipschitz {M : Type} [MeasurableSpace M] (μ : Measure M)
+    (F : ℝ → ℝ) {L : ℝ} (hL : 0 ≤ L) (hf : ContDiff ℝ 1 F) (h0 : F 0 = 0)
+    (hd : ∀ t, |deriv F t| ≤ L) :
+    ∃ T : Lp ℝ 6 μ → Lp ℝ 6 μ, Continuous T ∧
+      ∀ z, (T z : M → ℝ) =ᵐ[μ] (fun t => F (z t)) := by
+  have h := lipschitzOfDeriv F hL hf hd
+  exact ⟨h.compLp h0, h.continuous_compLp h0, fun z => h.coeFn_compLp h0 z⟩
+
+end Penrose.Sobolev
+
+namespace Penrose.Sobolev
+
+open MeasureTheory
+
+local instance : Fact (1 ≤ (6 : ENNReal)) := ⟨by norm_num⟩
+
+/-- Multiplying by the square root of an L^(3/2) weight realizes the weighted
+square integral as the ordinary squared L² norm of a continuous linear image.
+This also allows the weight to vanish on sets of positive measure. -/
+theorem weightedEmbedding {M : Type} [MeasurableSpace M] (μ : Measure M)
+    (w : M → ℝ) (hw : Measurable w) (hn : ∀ x, 0 ≤ w x)
+    (hi : Integrable (fun t => w t ^ (3 / 2 : ℝ)) μ) :
+    ∃ E : Lp ℝ 6 μ →L[ℝ] Lp ℝ 2 μ,
+      (∀ z, (E z : M → ℝ) =ᵐ[μ] fun t => Real.sqrt (w t) * z t) ∧
+      ∀ z, ‖E z‖ ^ 2 = ∫ t, w t * (z t) ^ 2 ∂μ := by
+  let F (z : Lp ℝ 6 μ) (t : M) := Real.sqrt (w t) * z t
+  have hm (z : Lp ℝ 6 μ) : Measurable (F z) :=
+    hw.sqrt.mul (Lp.stronglyMeasurable z).measurable
+  have hsq (z : Lp ℝ 6 μ) (t : M) : ‖F z t‖ ^ 2 = w t * (z t) ^ 2 := by
+    unfold F
+    rw [Real.norm_eq_abs, sq_abs, mul_pow, Real.sq_sqrt (hn t)]
+  have hlp (z : Lp ℝ 6 μ) : MemLp (F z) 2 μ := by
+    apply (integrable_norm_rpow_iff (hm z).aestronglyMeasurable
+      (by norm_num : (2 : ENNReal) ≠ 0) (by simp)).mp
+    simp only [ENNReal.toReal_ofNat, Real.rpow_two, hsq]
+    exact Rellich.weightedSquareIntegrable (Lp.stronglyMeasurable z).measurable
+      (lpSixth z).1 hw hn hi
+  let L (z : Lp ℝ 6 μ) : Lp ℝ 2 μ := (hlp z).toLp (F z)
+  have hL (z : Lp ℝ 6 μ) : (L z : M → ℝ) =ᵐ[μ] F z := (hlp z).coeFn_toLp
+  let A : Lp ℝ 6 μ →ₗ[ℝ] Lp ℝ 2 μ := {
+    toFun := L
+    map_add' := by
+      intro x y
+      apply Lp.ext
+      filter_upwards [hL (x + y), Lp.coeFn_add (L x) (L y), hL x, hL y,
+        Lp.coeFn_add x y] with t hxy hab hx hy he
+      simp only [hxy, hab, Pi.add_apply, hx, hy, F, he, mul_add]
+    map_smul' := by
+      intro c x
+      change L (c • x) = c • L x
+      apply Lp.ext
+      filter_upwards [hL (c • x), Lp.coeFn_smul c (L x), hL x,
+        Lp.coeFn_smul c x] with t hcx ha hx he
+      simp only [hcx, ha, Pi.smul_apply, hx, F, he, smul_eq_mul]
+      ring }
+  have energy (z : Lp ℝ 6 μ) : ‖A z‖ ^ 2 = ∫ t, w t * (z t) ^ 2 ∂μ := by
+    rw [← (lpEnergy (A z)).2]
+    change (∫ t, ‖L z t‖ ^ 2 ∂μ) = _
+    apply integral_congr_ae
+    filter_upwards [hL z] with t ht
+    rw [ht, hsq]
+  let C := (∫ t, w t ^ (3 / 2 : ℝ) ∂μ) ^ (2 / 3 : ℝ)
+  have hC : 0 ≤ C := Real.rpow_nonneg (integral_nonneg fun t => Real.rpow_nonneg (hn t) _) _
+  have hbound (z : Lp ℝ 6 μ) : ‖A z‖ ≤ Real.sqrt C * ‖z‖ := by
+    have h := Rellich.weightedTailBound (Lp.stronglyMeasurable z).measurable
+      (lpSixth z).1 hw hn hi Set.univ
+    have hpow : (‖z‖ ^ (6 : ℕ)) ^ (1 / 3 : ℝ) = ‖z‖ ^ (2 : ℕ) := by
+      rw [← Real.rpow_natCast_mul (norm_nonneg z)]
+      norm_num
+    rw [Measure.restrict_univ, (lpSixth z).2, hpow] at h
+    apply (sq_le_sq₀ (norm_nonneg _) (mul_nonneg (Real.sqrt_nonneg _) (norm_nonneg _))).mp
+    rw [energy, mul_pow, Real.sq_sqrt hC]
+    exact h
+  exact ⟨A.mkContinuous (Real.sqrt C) hbound, hL, energy⟩
+
+end Penrose.Sobolev
+
+namespace Penrose.Sobolev
+
+open MeasureTheory Filter ContinuousLinearMap
+open scoped ENNReal
+
+section
+
+local instance : Fact ((1 : ENNReal) ≤ 6) := ⟨by norm_num⟩
+
+/-- Multiplication by a bounded scalar coefficient with an L³ gradient
+is a continuous linear operation on the L² gradient and L⁶ value pair.
+The mixed term uses the exact Hölder relation 1/6 + 1/3 = 1/2. -/
+theorem productLift {M V : Type} [MeasurableSpace M] [NormedAddCommGroup V]
+    [NormedSpace ℝ V] {μ : Measure M} (m : M → ℝ) (g : M → V)
+    (hm : MemLp m ⊤ μ) (hg : MemLp g 3 μ) :
+    ∃ L : Lp V 2 μ × Lp ℝ 6 μ →L[ℝ] Lp V 2 μ × Lp ℝ 6 μ,
+      ∀ (a : Lp V 2 μ) (b : Lp ℝ 6 μ),
+        (∀ᵐ t ∂μ, (L (a, b)).1 t = m t • a t + b t • g t) ∧
+        (∀ᵐ t ∂μ, (L (a, b)).2 t = m t * b t) := by
+  let : Fact ((1 : ENNReal) ≤ 3) := ⟨by norm_num⟩
+  let : ENNReal.HolderTriple 6 3 2 := by
+    rw [ENNReal.holderTriple_iff]
+    apply (ENNReal.toReal_eq_toReal_iff' (by finiteness) (by finiteness)).mp
+    rw [ENNReal.toReal_add (by finiteness) (by finiteness)]
+    norm_num
+  let B : ℝ →L[ℝ] V →L[ℝ] V := lsmul ℝ ℝ
+  let C : ℝ →L[ℝ] ℝ →L[ℝ] ℝ := lsmul ℝ ℝ
+  let T := B.holderL μ ∞ 2 2 (hm.toLp m)
+  let U := (B.holderL μ 6 3 2).flip (hg.toLp g)
+  let W := C.holderL μ ∞ 6 6 (hm.toLp m)
+  let π₁ := ContinuousLinearMap.fst ℝ (Lp V 2 μ) (Lp ℝ 6 μ)
+  let π₂ := ContinuousLinearMap.snd ℝ (Lp V 2 μ) (Lp ℝ 6 μ)
+  refine ⟨(T.comp π₁ + U.comp π₂).prod (W.comp π₂), ?_⟩
+  intro a b
+  constructor
+  · change ∀ᵐ t ∂μ, (T a + U b : Lp V 2 μ) t = m t • a t + b t • g t
+    have ht : ∀ᵐ t ∂μ, T a t = (hm.toLp m) t • a t :=
+      B.coeFn_holder (r := 2) (hm.toLp m) a
+    have hu : ∀ᵐ t ∂μ, U b t = b t • (hg.toLp g) t :=
+      B.coeFn_holder (r := 2) b (hg.toLp g)
+    filter_upwards [Lp.coeFn_add (T a) (U b), ht, hu, hm.coeFn_toLp, hg.coeFn_toLp]
+      with t hsum hT hU hm₀ hg₀
+    rw [hsum, Pi.add_apply, hT, hU, hm₀, hg₀]
+  · change ∀ᵐ t ∂μ, W b t = m t * b t
+    have hw : ∀ᵐ t ∂μ, W b t = (hm.toLp m) t * b t :=
+      C.coeFn_holder (r := 6) (hm.toLp m) b
+    filter_upwards [hw, hm.coeFn_toLp] with t hW hm₀
+    rw [hW, hm₀]
+
+end
+
+end Penrose.Sobolev
+
+namespace Penrose.Sobolev
+
+open Filter MeasureTheory
+open scoped Topology
+
+noncomputable section
+
+local instance heightSix : Fact (1 ≤ (6 : ENNReal)) := ⟨by norm_num⟩
+
+variable {M S : Type} [MeasurableSpace M] [NormedAddCommGroup S] [InnerProductSpace ℝ S]
+  {μ : Measure M} (v : S →L[ℝ] Lp ℝ 6 μ)
+
+/-- The height space adds an L² value to a homogeneous scalar and requires
+the two representatives of that value to agree almost everywhere. -/
+def heightSpace : Submodule ℝ (WithLp 2 (S × Lp ℝ 2 μ)) where
+  carrier := {p | (p.ofLp.2 : M → ℝ) =ᵐ[μ] (v p.ofLp.1 : M → ℝ)}
+  zero_mem' := by
+    change ((0 : Lp ℝ 2 μ) : M → ℝ) =ᵐ[μ] (v 0 : M → ℝ)
+    rw [map_zero]
+    exact (Lp.coeFn_zero ℝ 2 μ).trans (Lp.coeFn_zero ℝ 6 μ).symm
+  add_mem' := by
+    intro a b ha hb
+    change (a.snd : M → ℝ) =ᵐ[μ] (v a.fst : M → ℝ) at ha
+    change (b.snd : M → ℝ) =ᵐ[μ] (v b.fst : M → ℝ) at hb
+    change ((a.snd + b.snd : Lp ℝ 2 μ) : M → ℝ) =ᵐ[μ] (v (a.fst + b.fst) : M → ℝ)
+    rw [map_add]
+    exact (Lp.coeFn_add _ _).trans ((ha.add hb).trans (Lp.coeFn_add _ _).symm)
+  smul_mem' := by
+    intro r a ha
+    change (a.snd : M → ℝ) =ᵐ[μ] (v a.fst : M → ℝ) at ha
+    change ((r • a.snd : Lp ℝ 2 μ) : M → ℝ) =ᵐ[μ] (v (r • a.fst) : M → ℝ)
+    rw [map_smul]
+    exact (Lp.coeFn_smul r _).trans ((ha.const_smul r).trans (Lp.coeFn_smul r _).symm)
+
+/-- Pass to a subsequence for the L² values, then a further subsequence
+for the L⁶ values. Uniqueness of the pointwise limit gives closedness. -/
+theorem heightSpaceClosed :
+    IsClosed (heightSpace v : Set (WithLp 2 (S × Lp ℝ 2 μ))) := by
+  apply isClosed_of_closure_subset
+  intro p hp
+  obtain ⟨u, hu, h⟩ := mem_closure_iff_seq_limit.mp hp
+  have h2 : Tendsto (fun n => (u n).snd) atTop (𝓝 p.snd) :=
+    ((WithLp.sndL 2 ℝ S (Lp ℝ 2 μ)).continuous.tendsto p).comp h
+  have h6 : Tendsto (fun n => v (u n).fst) atTop (𝓝 (v p.fst)) :=
+    ((v.comp (WithLp.fstL 2 ℝ S (Lp ℝ 2 μ))).continuous.tendsto p).comp h
+  obtain ⟨φ, hφ, hval⟩ := lpSubsequence ENNReal.ofNat_ne_top h2
+  obtain ⟨ψ, hψ, hscalar⟩ := lpSubsequence ENNReal.ofNat_ne_top (h6.comp hφ.tendsto_atTop)
+  have heq : ∀ᵐ t ∂μ, ∀ n, (u n).snd t = v (u n).fst t :=
+    ae_all_iff.mpr fun n => hu n
+  change (p.snd : M → ℝ) =ᵐ[μ] (v p.fst : M → ℝ)
+  filter_upwards [heq, hval, hscalar] with t ht ht2 ht6
+  have ht2' : Tendsto (fun n => v (u (φ (ψ n))).fst t) atTop (𝓝 (p.snd t)) :=
+    (ht2.comp hψ.tendsto_atTop).congr' (Eventually.of_forall fun n => ht (φ (ψ n)))
+  exact tendsto_nhds_unique ht2' ht6
+
+instance heightSpaceComplete [CompleteSpace S] : CompleteSpace ↥(heightSpace v) :=
+  (heightSpaceClosed v).isComplete.completeSpace_coe
+
+/-- Forget the additional L² control. -/
+def heightScalar : ↥(heightSpace v) →L[ℝ] S :=
+  (WithLp.fstL 2 ℝ S (Lp ℝ 2 μ)).comp (heightSpace v).subtypeL
+
+/-- The L² observation of a height. -/
+def heightObservation : ↥(heightSpace v) →L[ℝ] Lp ℝ 2 μ :=
+  (WithLp.sndL 2 ℝ S (Lp ℝ 2 μ)).comp (heightSpace v).subtypeL
+
+theorem heightObservationNorm : ‖heightObservation v‖ ≤ 1 := by
+  refine (heightObservation v).opNorm_le_bound zero_le_one (fun x => ?_)
+  rw [one_mul]
+  exact WithLp.norm_snd_le S x.val
+
+theorem heightAgreement (x : ↥(heightSpace v)) :
+    (heightObservation v x : M → ℝ) =ᵐ[μ] (v (heightScalar v x) : M → ℝ) :=
+  x.property
+
+theorem heightNormSq (x : ↥(heightSpace v)) :
+    ‖x‖ ^ 2 = ‖heightScalar v x‖ ^ 2 + ‖heightObservation v x‖ ^ 2 :=
+  WithLp.prod_norm_sq_eq_of_L2 x.val
+
+end
+
+end Penrose.Sobolev
+
+namespace Penrose.Sobolev
+
+open MeasureTheory
+
+/-- The scalar height and its gradient in the Euclidean product norm. -/
+def jetPair {V : Type*} (v : ℝ) (g : V) : WithLp 2 (ℝ × V) :=
+  WithLp.toLp 2 (v, g)
+
+theorem jetPair_sq {V : Type*} [NormedAddCommGroup V] (v : ℝ) (g : V) :
+    ‖jetPair v g‖ ^ 2 = v ^ 2 + ‖g‖ ^ 2 := by
+  rw [WithLp.prod_norm_sq_eq_of_L2]
+  change ‖v‖ ^ 2 + ‖g‖ ^ 2 = _
+  rw [Real.norm_eq_abs, sq_abs]
+
+theorem jetPair_sub {V : Type*} [NormedAddCommGroup V] (a b : ℝ) (g h : V) :
+    jetPair (a - b) (g - h) = jetPair a g - jetPair b h := rfl
+
+variable {M V : Type} [MeasurableSpace M] [NormedAddCommGroup V] {μ : Measure M}
+
+theorem jetPair_measurable (a : Lp ℝ 2 μ) (g : Lp V 2 μ) :
+    StronglyMeasurable (fun t => jetPair (a t) (g t)) :=
+  (WithLp.prod_continuous_toLp 2 ℝ V).comp_stronglyMeasurable
+    ((Lp.stronglyMeasurable a).prodMk (Lp.stronglyMeasurable g))
+
+/-- The integral of the paired field's energy is the sum of the scalar
+and gradient energies, with no factor from replacing the product norm. -/
+theorem jetPair_integral (a : Lp ℝ 2 μ) (g : Lp V 2 μ) :
+    Integrable (fun t => ‖jetPair (a t) (g t)‖ ^ 2) μ ∧
+      (∫ t, ‖jetPair (a t) (g t)‖ ^ 2 ∂μ) = ‖a‖ ^ 2 + ‖g‖ ^ 2 := by
+  obtain ⟨ha, hea⟩ := lpEnergy a
+  obtain ⟨hg, heg⟩ := lpEnergy g
+  simp only [Real.norm_eq_abs, sq_abs] at ha hea
+  simp only [jetPair_sq]
+  refine ⟨ha.add hg, ?_⟩
+  rw [integral_add ha hg, hea, heg]
+
+end Penrose.Sobolev
+
+namespace Penrose.Sobolev
+
+open MeasureTheory Set
+
+variable {M : Type} [MeasurableSpace M]
+
+/-- The contraction of L² given by cutting a function down to a measurable
+core. The core itself may have infinite measure. -/
+noncomputable def coreProjection (μ : Measure M) (s : Set M) (hs : MeasurableSet s) :
+    Lp ℝ 2 μ →L[ℝ] Lp ℝ 2 μ := by
+  let P (z : Lp ℝ 2 μ) := ((Lp.memLp z).indicator hs).toLp (s.indicator z)
+  have hp (z : Lp ℝ 2 μ) : (P z : M → ℝ) =ᵐ[μ] s.indicator z :=
+    ((Lp.memLp z).indicator hs).coeFn_toLp
+  let L : Lp ℝ 2 μ →ₗ[ℝ] Lp ℝ 2 μ := {
+    toFun := P
+    map_add' := by
+      intro x y
+      apply Lp.ext
+      filter_upwards [hp (x + y), Lp.coeFn_add (P x) (P y), hp x, hp y,
+        Lp.coeFn_add x y] with t hxy hsum hx hy he
+      rw [hxy, hsum, Pi.add_apply, hx, hy]
+      by_cases ht : t ∈ s
+      · rw [indicator_of_mem ht, indicator_of_mem ht, indicator_of_mem ht, he, Pi.add_apply]
+      · simp only [indicator_of_notMem ht, add_zero]
+    map_smul' := by
+      intro c x
+      change P (c • x) = c • P x
+      apply Lp.ext
+      filter_upwards [hp (c • x), Lp.coeFn_smul c (P x), hp x, Lp.coeFn_smul c x]
+        with t hcx ha hx he
+      rw [hcx, ha, Pi.smul_apply, hx]
+      by_cases ht : t ∈ s
+      · rw [indicator_of_mem ht, indicator_of_mem ht, he, Pi.smul_apply]
+      · simp only [indicator_of_notMem ht, smul_zero] }
+  apply L.mkContinuous 1
+  intro z
+  rw [one_mul]
+  apply Lp.norm_le_norm_of_ae_le
+  change ∀ᵐ t ∂μ, ‖P z t‖ ≤ ‖z t‖
+  filter_upwards [hp z] with t ht
+  rw [ht]
+  exact norm_indicator_le_norm_self z t
+
+theorem coreProjection_ae (μ : Measure M) (s : Set M) (hs : MeasurableSet s)
+    (z : Lp ℝ 2 μ) :
+    (coreProjection μ s hs z : M → ℝ) =ᵐ[μ] s.indicator z :=
+  ((Lp.memLp z).indicator hs).coeFn_toLp
+
+theorem coreProjection_adjoint (μ : Measure M) (s : Set M) (hs : MeasurableSet s) :
+    ContinuousLinearMap.adjoint (coreProjection μ s hs) = coreProjection μ s hs := by
+  apply LinearMap.IsSymmetric.clm_adjoint_eq
+  intro x y
+  change inner ℝ (coreProjection μ s hs x) y = inner ℝ x (coreProjection μ s hs y)
+  rw [L2.inner_def, L2.inner_def]
+  apply integral_congr_ae
+  filter_upwards [coreProjection_ae μ s hs x, coreProjection_ae μ s hs y] with t hx hy
+  rw [hx, hy]
+  by_cases ht : t ∈ s <;> simp [ht]
+
+theorem coreProjection_idempotent (μ : Measure M) (s : Set M) (hs : MeasurableSet s)
+    (z : Lp ℝ 2 μ) :
+    coreProjection μ s hs (coreProjection μ s hs z) = coreProjection μ s hs z := by
+  apply Lp.ext
+  filter_upwards [coreProjection_ae μ s hs (coreProjection μ s hs z),
+    coreProjection_ae μ s hs z] with t h₁ h₂
+  rw [h₁]
+  by_cases ht : t ∈ s <;> simp [ht, h₂]
+
+theorem coreProjection_norm_sq (μ : Measure M) (s : Set M) (hs : MeasurableSet s)
+    (z : Lp ℝ 2 μ) :
+    ‖coreProjection μ s hs z‖ ^ 2 = ∫ t in s, (z t) ^ 2 ∂μ := by
+  rw [← (lpEnergy (coreProjection μ s hs z)).2, ← integral_indicator hs]
+  apply integral_congr_ae
+  filter_upwards [coreProjection_ae μ s hs z] with t ht
+  rw [ht, Real.norm_eq_abs, sq_abs]
+  by_cases h : t ∈ s <;> simp [h]
+
+theorem coreProjection_compl_sq (μ : Measure M) (s : Set M) (hs : MeasurableSet s)
+    (z : Lp ℝ 2 μ) :
+    ‖z - coreProjection μ s hs z‖ ^ 2 = ∫ t in sᶜ, (z t) ^ 2 ∂μ := by
+  have hcomp : z - coreProjection μ s hs z = coreProjection μ sᶜ hs.compl z := by
+    apply Lp.ext
+    filter_upwards [Lp.coeFn_sub z (coreProjection μ s hs z),
+      coreProjection_ae μ s hs z, coreProjection_ae μ sᶜ hs.compl z] with t he hz hc
+    rw [he, hc, indicator_compl, Pi.sub_apply, Pi.sub_apply, hz]
+  rw [hcomp, coreProjection_norm_sq]
+
+end Penrose.Sobolev
+
+namespace Penrose.Sobolev
+
+open MeasureTheory
+attribute [local instance] heightSix
+
+/-- The scalar height and the isometric gradient jointly define a linear
+isometric map into the L² space of pointwise Hilbert products. -/
+theorem jetOperator {M S V : Type} [MeasurableSpace M] [NormedAddCommGroup S]
+    [InnerProductSpace ℝ S] [NormedAddCommGroup V] [InnerProductSpace ℝ V]
+    {μ : Measure M} (v : S →L[ℝ] Lp ℝ 6 μ) (g : S →L[ℝ] Lp V 2 μ)
+    (hg : ∀ x, ‖g x‖ = ‖x‖) :
+    ∃ J : ↥(heightSpace v) →L[ℝ] Lp (WithLp 2 (ℝ × V)) 2 μ,
+      (∀ h, ‖J h‖ = ‖h‖) ∧ ∀ h, (J h : M → WithLp 2 (ℝ × V)) =ᵐ[μ]
+        fun t => jetPair (heightObservation v h t) (g (heightScalar v h) t) := by
+  let a := heightObservation v
+  let d := g.comp (heightScalar v)
+  let F (h : ↥(heightSpace v)) (t : M) := jetPair (a h t) (d h t)
+  have hF (h) : MemLp (F h) 2 μ :=
+    (memLp_two_iff_integrable_sq_norm
+      (jetPair_measurable (a h) (d h)).aestronglyMeasurable).mpr
+        (jetPair_integral (a h) (d h)).1
+  let J (h : ↥(heightSpace v)) := (hF h).toLp (F h)
+  have hJ (h) : (J h : M → WithLp 2 (ℝ × V)) =ᵐ[μ] F h := (hF h).coeFn_toLp
+  have hadd (h k) : J (h + k) = J h + J k := by
+    apply Lp.ext
+    refine (hJ _).trans (Filter.EventuallyEq.trans ?_ (Lp.coeFn_add _ _).symm)
+    filter_upwards [hJ h, hJ k, Lp.coeFn_add (a h) (a k), Lp.coeFn_add (d h) (d k)]
+      with t ht kt ha hd
+    simp only [F, map_add, Pi.add_apply, ht, kt, ha, hd]
+    rfl
+  have hsmul (r : ℝ) (h) : J (r • h) = r • J h := by
+    apply Lp.ext
+    refine (hJ _).trans (Filter.EventuallyEq.trans ?_ (Lp.coeFn_smul _ _).symm)
+    filter_upwards [hJ h, Lp.coeFn_smul r (a h), Lp.coeFn_smul r (d h)]
+      with t ht ha hd
+    simp only [F, map_smul, Pi.smul_apply, ht, ha, hd]
+    rfl
+  have hiso (h) : ‖J h‖ = ‖h‖ := by
+    apply (sq_eq_sq₀ (norm_nonneg _) (norm_nonneg _)).mp
+    calc
+      ‖J h‖ ^ 2 = ∫ t, ‖J h t‖ ^ 2 ∂μ := (lpEnergy (J h)).2.symm
+      _ = ∫ t, ‖F h t‖ ^ 2 ∂μ := by
+        apply integral_congr_ae
+        filter_upwards [hJ h] with t ht
+        rw [ht]
+      _ = ‖a h‖ ^ 2 + ‖d h‖ ^ 2 := (jetPair_integral (a h) (d h)).2
+      _ = ‖h‖ ^ 2 := by
+        change ‖heightObservation v h‖ ^ 2 + ‖g (heightScalar v h)‖ ^ 2 = _
+        rw [hg, add_comm, heightNormSq]
+  let L : ↥(heightSpace v) →ₗ[ℝ] Lp (WithLp 2 (ℝ × V)) 2 μ :=
+    { toFun := J, map_add' := hadd, map_smul' := hsmul }
+  exact ⟨(LinearIsometry.mk L hiso).toContinuousLinearMap, hiso, hJ⟩
+
+end Penrose.Sobolev
+
+namespace Penrose.Sobolev
+
+open MeasureTheory Filter
+open scoped Topology
+
+/-- Lift the pointwise height flux to L² and pull it back through the
+Hilbert adjoint of the isometric value-and-gradient map. -/
+theorem rieszHeight {H V M : Type} [NormedAddCommGroup H] [InnerProductSpace ℝ H]
+    [CompleteSpace H] [NormedAddCommGroup V] [InnerProductSpace ℝ V] [CompleteSpace V]
+    [MeasurableSpace M] {μ : Measure M}
+    (J : H →L[ℝ] Lp V 2 μ) (hJ : ∀ x, ‖J x‖ = ‖x‖)
+    (W : M → ℝ → V → V) {m L : ℝ} (hm : 0 < m) (hL : 0 < L)
+    (hzero : ∀ t r, W t r 0 = 0)
+    (hmono : ∀ t r u v, m * ‖u - v‖ ^ 2 ≤ inner ℝ (W t r u - W t r v) (u - v))
+    (hlip : ∀ t r u v, ‖W t r u - W t r v‖ ≤ L * ‖u - v‖)
+    (hcont : ∀ t v, Continuous (fun r => W t r v))
+    (hmeas : ∀ (e : Lp ℝ 2 μ) (x : H),
+      AEStronglyMeasurable (fun t => W t (e t) (J x t)) μ) :
+    ∃ A : Lp ℝ 2 μ → H → H, Nonempty (Penrose.FixedPoint.HeightForm μ
+      (fun x t => J x t) (fun (e : Lp ℝ 2 μ) t v => W t (e t) v) A) := by
+  have hmem (e : Lp ℝ 2 μ) (x : H) : MemLp (fun t => W t (e t) (J x t)) 2 μ := by
+    apply (Lp.memLp (J x)).of_le_mul (c := L) (hmeas e x)
+    exact Eventually.of_forall fun t => by
+      simpa only [hzero, sub_zero] using hlip t (e t) (J x t) 0
+  let flux (e : Lp ℝ 2 μ) (x : H) : Lp V 2 μ := (hmem e x).toLp _
+  have hpair (e : Lp ℝ 2 μ) (x z : H) :
+      (fun t => inner ℝ (flux e x t) (J z t)) =ᵐ[μ]
+      (fun t => inner ℝ (W t (e t) (J x t)) (J z t)) := by
+    filter_upwards [(hmem e x).coeFn_toLp] with t ht
+    exact congrArg (fun v => inner ℝ v (J z t)) ht
+  refine ⟨fun e x => J.adjoint (flux e x), ⟨{
+    m := m
+    L := L
+    mpos := hm
+    Lpos := hL
+    sub := ?_
+    integrable := fun x => (lpEnergy (J x)).1
+    energy := ?_
+    pairIntegrable := fun e x z =>
+      (L2.integrable_inner (𝕜 := ℝ) (flux e x) (J z)).congr (hpair e x z)
+    represents := ?_
+    measurable := hmeas
+    vanishes := Eventually.of_forall fun t e => hzero t (e t)
+    monotone := Eventually.of_forall fun t e => hmono t (e t)
+    lipschitz := Eventually.of_forall fun t e => hlip t (e t)
+    pointwise := ?_ }⟩⟩
+  · intro x y
+    rw [map_sub]
+    exact Lp.coeFn_sub (J x) (J y)
+  · intro x
+    rw [(lpEnergy (J x)).2, hJ]
+  · intro e x z
+    rw [ContinuousLinearMap.adjoint_inner_left, L2.inner_def]
+    exact integral_congr_ae (hpair e x z)
+  · intro x e s hs
+    obtain ⟨φ, hφ, ht⟩ := lpSubsequence (by simp) hs
+    refine ⟨φ, hφ, ?_⟩
+    filter_upwards [ht] with t h
+    exact ((hcont t (J x t)).tendsto (e t)).comp h
+
+end Penrose.Sobolev
+
+namespace Penrose.Sobolev
+
+open MeasureTheory Set Filter Function
+open scoped Topology Manifold ContDiff
+open Penrose.FixedPoint
+
+noncomputable section
+
+local notation "I₃" => 𝓘(ℝ, Chart3)
+
+local instance sixFact : Fact (1 ≤ (6 : ENNReal)) := ⟨by norm_num⟩
+
+section GradientGraph
+
+variable {M V : Type} [TopologicalSpace M] [ChartedSpace Chart3 M]
+    [MeasurableSpace M] [NormedAddCommGroup V] [InnerProductSpace ℝ V]
+
+/-- A pointwise linear identification of covectors with frame components.
+Integrability is imposed by membership in the graph. -/
+abbrev CovectorFrame (M V : Type) [TopologicalSpace M] [ChartedSpace Chart3 M]
+    [NormedAddCommGroup V] [NormedSpace ℝ V] :=
+  (x : M) → (TangentSpace I₃ x →L[ℝ] ℝ) →ₗ[ℝ] V
+
+def frameGrad (P : CovectorFrame M V) (f : M → ℝ) (x : M) : V :=
+  P x (mfderiv I₃ 𝓘(ℝ) f x)
+
+omit [MeasurableSpace M] in
+set_option backward.isDefEq.respectTransparency false in
+theorem frameGrad_comp (P : CovectorFrame M V) (f : M → ℝ)
+    (hf : ContMDiff I₃ 𝓘(ℝ) 1 f) (F : ℝ → ℝ) (hF : ContDiff ℝ 1 F) (x : M) :
+    frameGrad P (F ∘ f) x = deriv F (f x) • frameGrad P f x := by
+  have h₁ := ((hF.differentiable (by norm_num)) (f x)).hasDerivAt.hasFDerivAt.hasMFDerivAt
+  have h₂ := ((hf x).mdifferentiableAt (by simp)).hasMFDerivAt
+  unfold frameGrad
+  rw [(h₁.comp x h₂).mfderiv, ← map_smul]
+  congr 1
+  ext v
+  change scalarDifferential I₃ f x v * deriv F (f x) =
+    deriv F (f x) * scalarDifferential I₃ f x v
+  exact mul_comm _ _
+
+set_option backward.isDefEq.respectTransparency false in
+/-- The generating relation stores derivatives and values of the same
+compactly supported C¹ function as equivalence classes modulo null sets. -/
+def gradientGraph (μ : Measure M) (P : CovectorFrame M V) :
+    Submodule ℝ (Lp V 2 μ × Lp ℝ 6 μ) where
+  carrier := {p | ∃ f : M → ℝ, ContMDiff I₃ 𝓘(ℝ) 1 f ∧ HasCompactSupport f ∧
+    (p.1 : M → V) =ᵐ[μ] frameGrad P f ∧ (p.2 : M → ℝ) =ᵐ[μ] f}
+  zero_mem' := by
+    refine ⟨fun _ => 0, contMDiff_const, ?_, ?_, Lp.coeFn_zero ℝ 6 μ⟩
+    · change IsCompact (tsupport (fun _ : M => (0 : ℝ)))
+      simp
+    · change ((0 : Lp V 2 μ) : M → V) =ᵐ[μ] _
+      filter_upwards [Lp.coeFn_zero (E := V) (p := 2) (μ := μ)] with x hx
+      simp only [frameGrad, mfderiv_const, map_zero]
+      exact hx
+  add_mem' := by
+    rintro u v ⟨f, hf, hc, hg, hv⟩ ⟨g, hf', hc', hg', hv'⟩
+    refine ⟨f + g, hf.add hf', hc.add hc', ?_, ?_⟩
+    · filter_upwards [Lp.coeFn_add u.1 v.1, hg, hg'] with x hx h₁ h₂
+      change (u.1 + v.1) x = _
+      rw [hx, Pi.add_apply, h₁, h₂]
+      unfold frameGrad
+      rw [mfderiv_add ((hf x).mdifferentiableAt (by simp))
+        ((hf' x).mdifferentiableAt (by simp)), map_add]
+    · filter_upwards [Lp.coeFn_add u.2 v.2, hv, hv'] with x hx h₁ h₂
+      exact hx.trans (congrArg₂ (· + ·) h₁ h₂)
+  smul_mem' := by
+    rintro c u ⟨f, hf, hc, hg, hv⟩
+    refine ⟨c • f, (contMDiff_const (c := c)).mul hf, hc.comp_left (g := fun t : ℝ => c • t) (smul_zero c), ?_, ?_⟩
+    · filter_upwards [Lp.coeFn_smul c u.1, hg] with x hx h₁
+      change (c • u.1) x = _
+      rw [hx, Pi.smul_apply, h₁]
+      unfold frameGrad
+      rw [(((hf x).mdifferentiableAt (by simp)).hasMFDerivAt.const_smul c).mfderiv, map_smul]
+    · filter_upwards [Lp.coeFn_smul c u.2, hv] with x hx h₁
+      exact hx.trans (congrArg (fun r : ℝ => c • r) h₁)
+
+
+/-- A C¹ scalar composition preserves membership of an actual graph pair
+whenever the two displayed Lᵖ representatives are given. -/
+theorem gradientGraph_comp {μ : Measure M} {P : CovectorFrame M V}
+    {a : Lp V 2 μ} {b : Lp ℝ 6 μ} (hab : (a,b) ∈ gradientGraph μ P)
+    {F : ℝ → ℝ} (hF : ContDiff ℝ 1 F) (hz : F 0 = 0)
+    {c : Lp V 2 μ} {d : Lp ℝ 6 μ}
+    (hc : (c : M → V) =ᵐ[μ] fun t => deriv F (b t) • a t)
+    (hd : (d : M → ℝ) =ᵐ[μ] fun t => F (b t)) :
+    (c,d) ∈ gradientGraph μ P := by
+  obtain ⟨u, hu, hcomp, h₁, h₂⟩ := hab
+  refine ⟨F ∘ u, hF.contMDiff.comp hu, hcomp.comp_left hz, ?_, ?_⟩
+  · filter_upwards [hc, h₁, h₂] with x he hax hbx
+    change a x = _ at hax
+    change b x = _ at hbx
+    change c x = _
+    rw [he, hax, hbx, frameGrad_comp P u hu F hF]
+  · filter_upwards [hd, h₂] with x he hbx
+    exact he.trans (congrArg F hbx)
+
+/-- Chain rule on the closed graph. Convergence of the values in L⁶
+gives almost everywhere convergence along a subsequence. The multiplier
+acting on the strong L² gradient sequence need only be bounded. -/
+theorem closedGradient_comp {μ : Measure M} {P : CovectorFrame M V}
+    {a : Lp V 2 μ} {b : Lp ℝ 6 μ} (hab : (a,b) ∈ (gradientGraph μ P).topologicalClosure)
+    (F : ℝ → ℝ) {L : ℝ} (hL : 0 ≤ L) (hF : ContDiff ℝ 1 F) (hz : F 0 = 0)
+    (hbound : ∀ t, |deriv F t| ≤ L) :
+    ∃ (c : Lp V 2 μ) (d : Lp ℝ 6 μ), (c,d) ∈ (gradientGraph μ P).topologicalClosure ∧
+      ((c : M → V) =ᵐ[μ] fun t => deriv F (b t) • a t) ∧
+      ((d : M → ℝ) =ᵐ[μ] fun t => F (b t)) := by
+  obtain ⟨u, hu, hlim⟩ := mem_closure_iff_seq_limit.mp
+    (show (a,b) ∈ closure (gradientGraph μ P : Set (Lp V 2 μ × Lp ℝ 6 μ)) from hab)
+  have h₁ : Tendsto (fun n => (u n).1) atTop (𝓝 a) := continuous_fst.continuousAt.tendsto.comp hlim
+  have h₂ : Tendsto (fun n => (u n).2) atTop (𝓝 b) := continuous_snd.continuousAt.tendsto.comp hlim
+  obtain ⟨φ, hφ, hae⟩ := lpSubsequence (by norm_num : (6 : ENNReal) ≠ ⊤) h₂
+  have hder : Continuous (deriv F) := (contDiff_one_iff_deriv.mp hF).2
+  let m (n : ℕ) (t : M) := deriv F ((u (φ n)).2 t)
+  have hm (n) : AEStronglyMeasurable (m n) μ :=
+    (hder.comp_stronglyMeasurable (Lp.stronglyMeasurable (u (φ n)).2)).aestronglyMeasurable
+  obtain ⟨g, c, hg, hc, hgc⟩ := lpMultiplierLimit
+    (fun n => (u (φ n)).1) a (h₁.comp hφ.tendsto_atTop) m (fun t => deriv F (b t))
+    hL hm (fun _ => Eventually.of_forall fun _ => hbound _)
+    (hae.mono fun _ ht => (hder.tendsto _).comp ht)
+  obtain ⟨T, hT, hval⟩ := liftLipschitz μ F hL hF hz hbound
+  refine ⟨c, T b, ?_, hc, hval b⟩
+  have hvalues : Tendsto (fun n => T (u (φ n)).2) atTop (𝓝 (T b)) :=
+    (hT.tendsto b).comp (h₂.comp hφ.tendsto_atTop)
+  apply (gradientGraph μ P).isClosed_topologicalClosure.mem_of_tendsto
+    (hgc.prodMk_nhds hvalues)
+  refine Eventually.of_forall fun n => (gradientGraph μ P).le_topologicalClosure ?_
+  exact gradientGraph_comp (a := (u (φ n)).1) (b := (u (φ n)).2) (hu (φ n)) hF hz
+    (hg n) (hval _)
+
+
+/-- The exact clipped test belongs to the closed graph, with derivative
+zero on both threshold sets. First close each C¹ chain, then take the
+profile limit. This order avoids applying a discontinuous derivative to
+an approximating sequence of values. -/
+theorem closedGradient_clip {μ : Measure M} {P : CovectorFrame M V}
+    {a : Lp V 2 μ} {b : Lp ℝ 6 μ} (hab : (a,b) ∈ (gradientGraph μ P).topologicalClosure)
+    {δ : ℝ} (hδ : 0 < δ) :
+    ∃ (c : Lp V 2 μ) (d : Lp ℝ 6 μ), (c,d) ∈ (gradientGraph μ P).topologicalClosure ∧
+      ((c : M → V) =ᵐ[μ] fun t => clipDifferential δ (b t) (a t)) ∧
+      ((d : M → ℝ) =ᵐ[μ] fun t => clipTest δ (b t)) := by
+  obtain ⟨F, hF, hzero, hbound, hval, hder⟩ := clipProfiles hδ
+  have hL : 0 ≤ 1/δ := by positivity
+  have hgrad (n : ℕ) : AEStronglyMeasurable (fun t => deriv (F n) (b t)) μ :=
+    (contDiff_one_iff_deriv.mp (hF n)).2.comp_aestronglyMeasurable (Lp.memLp b).aestronglyMeasurable
+  obtain ⟨g, c, hg, hc, hgc⟩ := lpMultiplierLimit (fun _ => a) a tendsto_const_nhds
+    (fun n t => deriv (F n) (b t)) (fun t => if |b t| < δ then 1/δ else 0)
+    hL hgrad (fun n => Eventually.of_forall fun t => hbound n (b t))
+    (Eventually.of_forall fun t => hder (b t))
+  have hmaj (n : ℕ) : ∀ᵐ t ∂μ, ‖F n (b t)‖ ≤ (1/δ) * ‖b t‖ := by
+    filter_upwards with t
+    simpa only [Real.norm_eq_abs] using growthOfDeriv (F n) hL (hF n) (hzero n) (hbound n) (b t)
+  obtain ⟨u, d, hu, hd, hud⟩ := dominatedLp (by norm_num : (6 : ENNReal) ≠ ⊤)
+    (fun n t => F n (b t)) (fun t => clipTest δ (b t)) _
+    ((Lp.memLp b).norm.const_mul (1/δ))
+    (fun n => (hF n).continuous.comp_aestronglyMeasurable (Lp.memLp b).aestronglyMeasurable)
+    hmaj (Eventually.of_forall fun t => hval (b t))
+  refine ⟨c, d, ?_, ?_, hd⟩
+  · apply (gradientGraph μ P).isClosed_topologicalClosure.mem_of_tendsto
+      (hgc.prodMk_nhds hud)
+    apply Eventually.of_forall
+    intro n
+    obtain ⟨c', d', hmem, hc', hd'⟩ := closedGradient_comp hab (F n) hL (hF n) (hzero n) (hbound n)
+    have h₁ : g n = c' := Lp.ext ((hg n).trans hc'.symm)
+    have h₂ : u n = d' := Lp.ext ((hu n).trans hd'.symm)
+    change (g n, u n) ∈ (gradientGraph μ P).topologicalClosure
+    rw [h₁, h₂]
+    exact hmem
+  · filter_upwards [hc] with t ht
+    rw [ht]
+    by_cases h : |b t| < δ <;> simp [h, clipDifferential]
+
+
+/-- The homogeneous energy space is a closed subspace of the actual
+L² space of frame components. Its norm is exactly the gradient norm. -/
+def energySpace (μ : Measure M) (P : CovectorFrame M V) : Submodule ℝ (Lp V 2 μ) :=
+  ((gradientGraph μ P).map (LinearMap.fst ℝ (Lp V 2 μ) (Lp ℝ 6 μ))).topologicalClosure
+
+variable {μ : Measure M} {P : CovectorFrame M V}
+
+instance energyComplete [CompleteSpace V] : CompleteSpace ↥(energySpace μ P) := by
+  have hclosed : IsClosed (energySpace μ P : Set (Lp V 2 μ)) :=
+    Submodule.isClosed_topologicalClosure _
+  exact @IsClosed.completeSpace_coe _ _ _ _ hclosed
+
+private theorem energySpace_mem (a : Lp V 2 μ) :
+    a ∈ energySpace μ P ↔
+    a ∈ closure (Prod.fst '' (gradientGraph μ P : Set (Lp V 2 μ × Lp ℝ 6 μ))) := Iff.rfl
+
+/-- Each possible weak pair projects into the completed energy space. -/
+theorem memEnergyOfPair {a : Lp V 2 μ} {b : Lp ℝ 6 μ}
+    (h : (a,b) ∈ (gradientGraph μ P).topologicalClosure) : a ∈ energySpace μ P := by
+  rw [energySpace_mem]
+  exact image_closure_subset_closure_image continuous_fst (mem_image_of_mem _ h)
+
+def energyCore (μ : Measure M) (P : CovectorFrame M V)
+    (p : ↥(gradientGraph μ P)) : ↥(energySpace μ P) :=
+  ⟨p.1.1, (energySpace_mem _).mpr (subset_closure ⟨p.1, p.2, rfl⟩)⟩
+
+theorem energyCore_dense (μ : Measure M) (P : CovectorFrame M V) :
+    DenseRange (energyCore μ P) := by
+  apply Metric.denseRange_iff.mpr
+  intro a r hr
+  have ha := (energySpace_mem _).mp a.2
+  obtain ⟨q, ⟨p, hp, rfl⟩, hd⟩ := Metric.mem_closure_iff.mp ha r hr
+  exact ⟨⟨p, hp⟩, hd⟩
+
+/-- Only the gradient inequality on compact C¹ functions is needed
+to extend the value map to the completed space. -/
+structure CoreBound (μ : Measure M) (P : CovectorFrame M V) where
+  C : ℝ
+  nonneg : 0 ≤ C
+  estimate : ∀ p ∈ gradientGraph μ P, ‖p.2‖ ≤ C * ‖p.1‖
+
+namespace CoreBound
+
+variable (d : CoreBound μ P)
+
+include d in
+theorem uniqueValue (x : ↥(energySpace μ P)) :
+    ∃! y : Lp ℝ 6 μ, (x.val,y) ∈ (gradientGraph μ P).topologicalClosure :=
+  closedGraphFibers _ d.nonneg d.estimate _ ((energySpace_mem _).mp x.2)
+
+def value (x : ↥(energySpace μ P)) : Lp ℝ 6 μ := (d.uniqueValue x).choose
+
+theorem value_mem (x : ↥(energySpace μ P)) :
+    (x.val,d.value x) ∈ (gradientGraph μ P).topologicalClosure :=
+  (d.uniqueValue x).choose_spec.1
+
+theorem value_eq (x : ↥(energySpace μ P)) (y : Lp ℝ 6 μ)
+    (h : (x.val,y) ∈ (gradientGraph μ P).topologicalClosure) :
+    d.value x = y := (d.uniqueValue x).unique (d.value_mem x) h
+
+theorem value_bound (x : ↥(energySpace μ P)) : ‖d.value x‖ ≤ d.C * ‖x‖ :=
+  boundOnClosure _ d.nonneg d.estimate _ (d.value_mem x)
+
+/-- Value as a bounded linear map from the closed gradient space to L⁶. -/
+def values : ↥(energySpace μ P) →L[ℝ] Lp ℝ 6 μ :=
+  let T : ↥(energySpace μ P) →ₗ[ℝ] Lp ℝ 6 μ := {
+    toFun := d.value
+    map_add' := fun x y => d.value_eq _ _
+      ((gradientGraph μ P).topologicalClosure.add_mem (d.value_mem x) (d.value_mem y))
+    map_smul' := fun r x => d.value_eq _ _
+      ((gradientGraph μ P).topologicalClosure.smul_mem r (d.value_mem x)) }
+  T.mkContinuous d.C d.value_bound
+
+theorem coreValue (x : ↥(gradientGraph μ P)) : d.values (energyCore μ P x) = x.1.2 :=
+  d.value_eq _ _ ((gradientGraph μ P).le_topologicalClosure x.2)
+
+theorem energy_identity (x : ↥(energySpace μ P)) :
+    Integrable (fun t => ‖x.val t‖ ^ 2) μ ∧ (∫ t, ‖x.val t‖ ^ 2 ∂μ) = ‖x‖ ^ 2 :=
+  lpEnergy x.val
+
+theorem sixth_bound (x : ↥(energySpace μ P)) :
+    Integrable (fun t => |d.values x t| ^ 6) μ ∧
+    (∫ t, |d.values x t| ^ 6 ∂μ) ≤ (d.C * ‖x‖)^6 := by
+  obtain ⟨hi, heq⟩ := lpSixth (d.values x)
+  exact ⟨hi, heq.trans_le (pow_le_pow_left₀ (norm_nonneg _) (d.value_bound x) 6)⟩
+
+/-- The scalar truncation now follows from the generating graph. -/
+theorem truncate (x : ↥(energySpace μ P)) (δ : ℝ) (hδ : 0 < δ) :
+    ∃ y : ↥(energySpace μ P),
+      (∀ᵐ t ∂μ, d.values y t = clipTest δ (d.values x t)) ∧
+      (∀ᵐ t ∂μ, y.val t = clipDifferential δ (d.values x t) (x.val t)) := by
+  obtain ⟨a, b, hab, hg, hv⟩ := closedGradient_clip (d.value_mem x) hδ
+  let y : ↥(energySpace μ P) := ⟨a, memEnergyOfPair hab⟩
+  have he : d.values y = b := d.value_eq y b hab
+  refine ⟨y, ?_, hg⟩
+  rw [he]
+  exact hv
+
+theorem weightedValues (w : M → ℝ) (hw : Measurable w) (hn : ∀ t, 0 ≤ w t)
+    (hi : Integrable (fun t => w t ^ (3/2 : ℝ)) μ) :
+    ∃ e : ↥(energySpace μ P) →L[ℝ] Lp ℝ 2 μ,
+      (∀ x, (e x : M → ℝ) =ᵐ[μ] fun t => Real.sqrt (w t) * d.values x t) ∧
+      ∀ x, ‖e x‖ ^ 2 = ∫ t, w t * (d.values x t)^2 ∂μ := by
+  obtain ⟨e, he, hnorm⟩ := weightedEmbedding μ w hw hn hi
+  exact ⟨e.comp d.values, fun x => he _, fun x => hnorm _⟩
+
+end CoreBound
+
+
+omit [MeasurableSpace M] in
+set_option backward.isDefEq.respectTransparency false in
+theorem frameGrad_mul (P : CovectorFrame M V) {u v : M → ℝ}
+    (hu : ContMDiff I₃ 𝓘(ℝ) 1 u) (hv : ContMDiff I₃ 𝓘(ℝ) 1 v) (x : M) :
+    frameGrad P (u * v) x = u x • frameGrad P v x + v x • frameGrad P u x := by
+  have h₁ := ((hu x).mdifferentiableAt (by simp)).hasMFDerivAt
+  have h₂ := ((hv x).mdifferentiableAt (by simp)).hasMFDerivAt
+  unfold frameGrad
+  rw [(h₁.mul h₂).mfderiv, map_add, map_smul, map_smul]
+
+/-- Multiplication by a bounded C¹ function with L³ gradient preserves
+the completed energy graph, even for multipliers equal to one at infinity. -/
+theorem CoreBound.multiplier (d : CoreBound μ P)
+    (m : M → ℝ) (hm : ContMDiff I₃ 𝓘(ℝ) 1 m)
+    (hbounded : MemLp m ⊤ μ) (hg : MemLp (frameGrad P m) 3 μ) (x : ↥(energySpace μ P)) :
+    ∃ y : ↥(energySpace μ P), (∀ᵐ t ∂μ, d.values y t = m t * d.values x t) ∧
+      (∀ᵐ t ∂μ, y.val t = m t • x.val t + d.values x t • frameGrad P m t) := by
+  obtain ⟨L, hL⟩ := productLift m (frameGrad P m) hbounded hg
+  let R := gradientGraph μ P
+  have him : L '' (R : Set (Lp V 2 μ × Lp ℝ 6 μ)) ⊆ R := by
+    rintro _ ⟨⟨a,b⟩, ⟨u, hu, hc, hd, hv⟩, rfl⟩
+    refine ⟨m * u, hm.mul hu, hc.mul_left, ?_, ?_⟩
+    · filter_upwards [(hL a b).1, hd, hv] with t h₁ h₂ h₃
+      change a t = frameGrad P u t at h₂
+      change b t = u t at h₃
+      change (L (a,b)).1 t = _
+      rw [h₁, h₂, h₃, frameGrad_mul P hm hu]
+    · filter_upwards [(hL a b).2, hv] with t h₁ h₂
+      exact h₁.trans (congrArg (m t * ·) h₂)
+  let p := L (x.val, d.values x)
+  have hmem : p ∈ R.topologicalClosure :=
+    closure_mono him (image_closure_subset_closure_image L.continuous
+      (mem_image_of_mem L (d.value_mem x)))
+  let y : ↥(energySpace μ P) := ⟨p.1, memEnergyOfPair (b := p.2) hmem⟩
+  have hval : d.values y = p.2 := d.value_eq _ _ hmem
+  refine ⟨y, ?_, (hL x.val (d.values x)).1⟩
+  rw [hval]
+  exact (hL x.val (d.values x)).2
+
+theorem CoreBound.squareCutoff (d : CoreBound μ P)
+    (θ : M → ℝ) (hθ : ContMDiff I₃ 𝓘(ℝ) 1 θ)
+    (hbounded : MemLp θ ⊤ μ) (hg : MemLp (frameGrad P θ) 3 μ) (x : ↥(energySpace μ P)) :
+    ∃ y : ↥(energySpace μ P), (∀ᵐ t ∂μ, d.values y t = θ t ^ 2 * d.values x t) ∧
+      (∀ᵐ t ∂μ, y.val t = (θ t)^2 • x.val t +
+        (2 * θ t * d.values x t) • frameGrad P θ t) := by
+  obtain ⟨z, hz, hdz⟩ := d.multiplier θ hθ hbounded hg x
+  obtain ⟨y, hy, hdy⟩ := d.multiplier θ hθ hbounded hg z
+  refine ⟨y, ?_, ?_⟩
+  · filter_upwards [hz, hy] with t h₁ h₂
+    rw [h₂, h₁, sq, mul_assoc]
+  · filter_upwards [hz, hdz, hdy] with t h₁ h₂ h₃
+    rw [h₃, h₂, h₁, smul_add, smul_smul, smul_smul, add_assoc, ← add_smul,
+      sq, ← two_mul, mul_assoc]
+
+
+end GradientGraph
+
+
+section Realization
+
+variable {M V X : Type} [TopologicalSpace M] [ChartedSpace Chart3 M]
+    [MeasurableSpace M] [NormedAddCommGroup V] [InnerProductSpace ℝ V]
+    {μ : Measure M} {P : CovectorFrame M V}
+
+/-- Coefficients and Riesz representations of a frozen scalar equation.
+The values and gradients are the canonical representatives in the closed
+graph. Truncation, the energy identity and the extended Sobolev bound
+are consequences of the construction of the underlying space. -/
+structure FrozenForms (d : CoreBound μ P)
+    (B K : X → ↥(energySpace μ P) →L[ℝ] ↥(energySpace μ P)) (ell : ℝ) where
+  diffusion : X → M → V →L[ℝ] V
+  drift : X → M → V
+  reaction : X → M → ℝ
+  upper : ℝ
+  lower : ℝ
+  costBound : ℝ
+  upperNonneg : 0 ≤ upper
+  lowerPos : 0 < lower
+  costNonneg : 0 ≤ costBound
+  elliptic : ∀ x, ∀ᵐ t ∂μ, ∀ v : V, ell * ‖v‖ ^ 2 ≤ inner ℝ (diffusion x t v) v
+  nonneg : ∀ x, ∀ᵐ t ∂μ, 0 ≤ reaction x t
+  driftBound : ∀ x, ∀ᵐ t ∂μ, ‖drift x t‖ ≤ upper
+  support : ∀ x, ∀ᵐ t ∂μ, ‖drift x t‖ = 0 ∨ lower ≤ reaction x t
+  measurable : ∀ x, AEStronglyMeasurable (drift x) μ
+  mass : ∀ x z, Integrable (fun t => reaction x t * |d.values z t|) μ
+  costInt : ∀ x, Integrable (fun t => reaction x t + ‖drift x t‖ ^ 2 / (2 * ell)) μ
+  cost : ∀ x, (∫ t, reaction x t + ‖drift x t‖ ^ 2 / (2 * ell) ∂μ) ≤ costBound
+  principalInt : ∀ x (z y : ↥(energySpace μ P)), Integrable (fun t =>
+    inner ℝ (diffusion x t (z.val t)) (y.val t) + reaction x t * d.values z t * d.values y t) μ
+  principal : ∀ x z y, inner ℝ (B x z) y =
+    ∫ t, inner ℝ (diffusion x t (z.val t)) (y.val t) + reaction x t * d.values z t * d.values y t ∂μ
+  driftInt : ∀ x (z y : ↥(energySpace μ P)), Integrable
+    (fun t => inner ℝ (d.values z t • drift x t) (y.val t)) μ
+  lowerOrder : ∀ x z y, inner ℝ (K x z) y =
+    ∫ t, inner ℝ (d.values z t • drift x t) (y.val t) ∂μ
+
+variable {d : CoreBound μ P}
+  {B K : X → ↥(energySpace μ P) →L[ℝ] ↥(energySpace μ P)} {ell : ℝ}
+
+def FrozenForms.fields (a : FrozenForms d B K ell) : ScalarFields V μ B K ell where
+  v z := d.values z
+  dv z := z.val
+  diffusion := a.diffusion
+  drift := a.drift
+  reaction := a.reaction
+  sob := d.C
+  upper := a.upper
+  lower := a.lower
+  C := a.costBound
+  sobNonneg := d.nonneg
+  upperNonneg := a.upperNonneg
+  lowerPos := a.lowerPos
+  costNonneg := a.costNonneg
+  vMeas z := (Lp.stronglyMeasurable (d.values z)).measurable
+  energyInt z := (CoreBound.energy_identity z).1
+  energy z := (CoreBound.energy_identity z).2
+  sixth z := (d.sixth_bound z).1
+  sobolev z := (d.sixth_bound z).2
+  elliptic x z := (a.elliptic x).mono fun t h => h (z.val t)
+  nonneg := a.nonneg
+  driftBound := a.driftBound
+  support := a.support
+  measurable x z := (a.measurable x).norm.mul
+    (Lp.stronglyMeasurable (d.values z)).aestronglyMeasurable
+  mass := a.mass
+  costInt := a.costInt
+  cost := a.cost
+  principalInt := a.principalInt
+  principal := a.principal
+  driftInt := a.driftInt
+  lowerOrder := a.lowerOrder
+  truncate := d.truncate
+
+theorem FrozenForms.solve [CompleteSpace V] [TopologicalSpace X]
+    (a : FrozenForms d B K ell) (f : X → ↥(energySpace μ P))
+    (hk : ∀ x, IsCompactOperator (K x))
+    (hc : ∀ z, Continuous (fun x => B x z + K x z))
+    (hf : Continuous f) {R : ℝ} (hb : ∀ x, ‖f x‖ ≤ R) (hell : 0 < ell) :
+    ∃ z : X → ↥(energySpace μ P), Continuous z ∧ (∀ x, B x (z x) + K x (z x) = f x) ∧
+      ∀ x, ‖z x‖ ≤ ((ell + 1 + (a.fields.estimates hell).constant) / ell)^5 * R :=
+  clippedScalarFamily B K f hk hc hf hb hell (a.fields.estimates hell)
+
+end Realization
+
+
+section CompletedSystem
+
+open Penrose.Rellich
+
+variable {M V : Type} [TopologicalSpace M] [ChartedSpace Chart3 M]
+  [MeasurableSpace M] [NormedAddCommGroup V] [InnerProductSpace ℝ V]
+  {μ : Measure M} {P : CovectorFrame M V}
+
+abbrev Heights (d : CoreBound μ P) := ↥(heightSpace d.values)
+local instance heightsInner (d : CoreBound μ P) : InnerProductSpace ℝ (Heights d) :=
+  @Submodule.innerProductSpace ℝ (WithLp 2 (↥(energySpace μ P) × Lp ℝ 2 μ))
+    _ _ (WithLp.instProdInnerProductSpace (𝕜 := ℝ)) (heightSpace d.values)
+
+abbrev Trials (d : CoreBound μ P) := Lp ℝ 2 μ × Heights d
+
+/-- The pointwise first jet of a height, using its L² representative. -/
+def heightJet (d : CoreBound μ P) (h : Heights d) (t : M) : WithLp 2 (ℝ × V) :=
+  jetPair (heightObservation d.values h t) ((heightScalar d.values h).val t)
+
+private theorem coreRepresentative (p : ↥(gradientGraph μ P)) :
+    ∃ f : M → ℝ, ContMDiff I₃ 𝓘(ℝ) 1 f ∧ HasCompactSupport f ∧
+    (p.val.1 : M → V) =ᵐ[μ] frameGrad P f ∧ (p.val.2 : M → ℝ) =ᵐ[μ] f := p.property
+
+def coreFunction (p : ↥(gradientGraph μ P)) := (coreRepresentative p).choose
+
+/-- The core bound is assumed only on compact differentiable functions.
+The manifold fields below specify volume and covector comparison in each
+chart, with a positive scalar weight. -/
+structure VolumeAtlas (μ : Measure M) (P : CovectorFrame M V) where
+  w : M → ℝ
+  continuous : Continuous w
+  positive : ∀ t, 0 < w t
+  weightInt : Integrable (fun t => w t ^ (3/2 : ℝ)) μ
+  σ : M → Chart3 → ℝ
+  volume : ∀ x, μ.restrict (chartAt Chart3 x).source =
+    Measure.map (chartAt Chart3 x).symm
+      ((MeasureTheory.volume.restrict (chartAt Chart3 x).target).withDensity
+        (fun y => ENNReal.ofReal (σ x y)))
+  meas : ∀ x, Measurable (σ x)
+  sign : ∀ x y, 0 ≤ σ x y
+  positiveDensity : ∀ x, ∀ y ∈ (chartAt Chart3 x).target, 0 < σ x y
+  densityCont : ∀ x, ContinuousOn (σ x) (chartAt Chart3 x).target
+  factor : M → Chart3 → ℝ
+  factorCont : ∀ x, ContinuousOn (factor x) (chartAt Chart3 x).target
+  metric : ∀ x, ∀ y ∈ (chartAt Chart3 x).target,
+    ∀ l : TangentSpace I₃ ((chartAt Chart3 x).symm y) →L[ℝ] ℝ,
+      ‖(show Chart3 →L[ℝ] ℝ from l.comp (mfderiv I₃ I₃ (chartAt Chart3 x).symm y))‖ ^ 2 ≤
+        factor x y * (σ x y * ‖P ((chartAt Chart3 x).symm y) l‖ ^ 2)
+
+abbrev CoreUnit (μ : Measure M) (P : CovectorFrame M V) :=
+  {i : ↥(gradientGraph μ P) // ‖energyCore μ P i‖ < 1}
+
+set_option backward.isDefEq.respectTransparency false in
+def VolumeAtlas.chart [IsManifold I₃ 1 M] (a : VolumeAtlas μ P) (x : M) :
+    CoordinateEnergy μ (fun i : CoreUnit μ P => coreFunction i.val)
+      (fun i t => ‖frameGrad P (coreFunction i.val) t‖^2) x := by
+  let e := chartAt Chart3 x
+  have hinv (y : Chart3) (hy : y ∈ e.target) : ContMDiffAt I₃ I₃ 1 e.symm y :=
+    (contMDiffOn_chart_symm (I := I₃) (x := x)).contMDiffAt (e.open_target.mem_nhds hy)
+  have hf (i : CoreUnit μ P) : ContMDiff I₃ 𝓘(ℝ) 1 (coreFunction i.val) :=
+    (coreRepresentative i.val).choose_spec.1
+  refine {
+    e := e, center := mem_chart_source _ _, σ := a.σ x, volumeChart := a.volume x,
+    meas := a.meas x, sign := a.sign x, positive := a.positiveDensity x, cont := a.densityCont x,
+    smooth := fun i y hy => contMDiffAt_iff_contDiffAt.mp (((hf i) _).comp y (hinv y hy))
+    factor := a.factor x, contFactor := a.factorCont x, controls := ?_ }
+  intro i y hy
+  have hc := (((hf i) (e.symm y)).mdifferentiableAt (by simp)).hasMFDerivAt.comp y
+    ((hinv y hy).mdifferentiableAt (by simp)).hasMFDerivAt
+  have he := hc.hasFDerivAt.fderiv
+  change ‖fderiv ℝ (coreFunction i.val ∘ e.symm) y‖ ^ 2 ≤ _
+  rw [he]
+  exact a.metric x y hy (mfderiv I₃ 𝓘(ℝ) (coreFunction i.val) (e.symm y))
+
+
+/-- End data on the completed spaces. These express support, smooth
+cutoff and forcing estimates. The core projection, its norm, the
+admissibility of the exterior test and its gradient are derived below. -/
+structure ExteriorData {d : CoreBound μ P}
+    {B K : Trials d → ↥(energySpace μ P) →L[ℝ] ↥(energySpace μ P)} {ell : ℝ}
+    (a : FrozenForms d B K ell) (f : Trials d → ↥(energySpace μ P))
+    (source : Trials d × ↥(energySpace μ P) → Lp ℝ 2 μ) where
+  bound : ℝ
+  boundNonneg : 0 ≤ bound
+  bounded : ∀ x z, ‖source (x, z)‖ ≤ bound * (1 + ‖z‖)
+  U : ℕ → Set M
+  measurable : ∀ j, MeasurableSet (U j)
+  nested : Antitone U
+  compact : ∀ j, IsCompact (U j)ᶜ
+  exhaust : ∀ᵐ t ∂μ, ∃ j, t ∉ U j
+  radius : ℕ → ℝ
+  radPos : ∀ j, 0 < radius j
+  volumeFactor : ℝ
+  volNonneg : 0 ≤ volumeFactor
+  finite : ∀ j, μ (U j \ U (j+1)) < ⊤
+  volumeGrowth : ∀ j, μ.real (U j \ U (j+1)) ≤ volumeFactor * radius j ^ 3
+  θ : ℕ → M → ℝ
+  smooth : ∀ j, ContMDiff I₃ 𝓘(ℝ) 1 (θ j)
+  boundedCutoff : ∀ j, MemLp (θ j) ⊤ μ
+  cutoffRange : ∀ j t, |θ j t| ≤ 1
+  off : ∀ j t, t ∉ U j → θ j t = 0
+  one : ∀ j t, t ∈ U (j+1) → θ j t = 1
+  slope : ℝ
+  derivative : ∀ j, MemLp (frameGrad P (θ j)) 3 μ
+  dθMeas : ∀ j, Measurable (fun t => ‖frameGrad P (θ j) t‖)
+  decay : ∀ j t, t ∈ U j \ U (j+1) → ‖frameGrad P (θ j) t‖ ≤ slope / radius j
+  support : ∀ j t, t ∉ U j \ U (j+1) → frameGrad P (θ j) t = 0
+  Λ : ℝ
+  upper : ∀ x, ∀ᵐ t ∂μ, ‖a.diffusion x t‖ ≤ Λ
+  error : ℕ → ℝ
+  errorNonneg : ∀ j, 0 ≤ error j
+  vanishes : Tendsto error atTop (𝓝 0)
+  coreSupport : ∀ x, ∀ᵐ t ∂μ, t ∈ U 0 → a.reaction x t = 0 ∧ a.drift x t = 0
+  exteriorLoad : ∀ x j (y : ↥(energySpace μ P)),
+    (∀ᵐ t ∂μ, t ∉ U j → d.values y t = 0 ∧ y.val t = 0) →
+      inner ℝ (f x) y ≤ error j * ‖d.values y‖
+  weight : ℝ
+  weightNonneg : 0 ≤ weight
+  tail : ∀ x z j, ∀ᵐ t ∂(μ.restrict (U j)),
+    (source (x, z) t)^2 ≤ weight * ‖z.val t‖^2
+
+variable {d : CoreBound μ P}
+  {B K : Trials d → ↥(energySpace μ P) →L[ℝ] ↥(energySpace μ P)} {ell : ℝ}
+  {a : FrozenForms d B K ell} {f : Trials d → ↥(energySpace μ P)}
+  {source : Trials d × ↥(energySpace μ P) → Lp ℝ 2 μ}
+
+set_option backward.isDefEq.respectTransparency false in
+def ExteriorData.geometry (p : ExteriorData a f source) :
+    EndGeometry (H := Heights d) (D := Lp ℝ 2 μ) a.fields f source (heightObservation d.values) where
+  projection j := coreProjection μ (p.U j)ᶜ (p.measurable j).compl
+  symmetric j := coreProjection_adjoint μ _ _
+  contraction := heightObservationNorm _
+  bound := p.bound
+  boundNonneg := p.boundNonneg
+  bounded := p.bounded
+  U := p.U
+  measurable := p.measurable
+  nested := p.nested
+  radius := p.radius
+  radPos := p.radPos
+  volumeFactor := p.volumeFactor
+  volNonneg := p.volNonneg
+  finite := p.finite
+  volumeGrowth := p.volumeGrowth
+  θ := p.θ
+  dθ j := frameGrad P (p.θ j)
+  slope := p.slope
+  dθMeas := p.dθMeas
+  decay := p.decay
+  support := p.support
+  one := p.one
+  Λ := p.Λ
+  upper := p.upper
+  cutoffEnergy z j := by
+    have ht : AEStronglyMeasurable (fun t => p.θ j t ^ 2) μ :=
+      (p.boundedCutoff j).aestronglyMeasurable.pow 2
+    have h := (lpEnergy z.val).1.bdd_mul (c := 1) ht (by
+      filter_upwards with t
+      rw [Real.norm_eq_abs, abs_pow]
+      exact pow_le_one₀ (abs_nonneg _) (p.cutoffRange j t))
+    simpa only [FrozenForms.fields, mul_pow] using h
+  error j := p.error j * d.C
+  errorNonneg j := mul_nonneg (p.errorNonneg j) d.nonneg
+  vanishes := by simpa only [zero_mul] using p.vanishes.mul_const d.C
+  disjoint x j := by
+    filter_upwards [p.coreSupport x] with t ht
+    by_cases h : t ∈ p.U j
+    · exact Or.inr (ht (p.nested (Nat.zero_le _) h))
+    · exact Or.inl ⟨p.off j t h, p.support j t (fun hh => h hh.1)⟩
+  test x z j := by
+    obtain ⟨y, hy, hg⟩ := d.squareCutoff (p.θ j) (p.smooth j)
+      (p.boundedCutoff j) (p.derivative j) z
+    refine ⟨y, hy, hg, ?_⟩
+    have hy0 : ∀ᵐ t ∂μ, t ∉ p.U j → d.values y t = 0 ∧ y.val t = 0 := by
+      filter_upwards [hy, hg] with t h₁ h₂
+      intro hn
+      simp [h₁, h₂, p.off j t hn]
+    have hnorm : ‖d.values y‖ ≤ ‖d.values z‖ := by
+      apply Lp.norm_le_norm_of_ae_le
+      filter_upwards [hy] with t he
+      rw [he, norm_mul, Real.norm_eq_abs (p.θ j t ^ 2), abs_pow]
+      exact mul_le_of_le_one_left (norm_nonneg _) (pow_le_one₀ (abs_nonneg _) (p.cutoffRange j t))
+    rw [mul_assoc]
+    exact (p.exteriorLoad x j y hy0).trans
+      (mul_le_mul_of_nonneg_left (hnorm.trans (d.value_bound z)) (p.errorNonneg j))
+  weight := p.weight
+  weightNonneg := p.weightNonneg
+  sourceTail x z j := by
+    rw [coreProjection_compl_sq, compl_compl, ← integral_const_mul]
+    exact setIntegral_mono_ae_restrict (Lp.memLp (source (x,z))).integrable_sq.integrableOn
+      (((lpEnergy z.val).1.const_mul p.weight).integrableOn) (p.tail x z j)
+
+
+set_option backward.isDefEq.respectTransparency false in
+/-- Assemble the actual scalar atlas. The core is the graph of compact
+C¹ functions, and each compact height observation is multiplication by
+the indicator of the corresponding core. -/
+def ExteriorData.atlas [BorelSpace M] [IsManifold I₃ 1 M]
+    (p : ExteriorData a f source) (geom : VolumeAtlas μ P)
+    (e : ↥(energySpace μ P) →L[ℝ] Lp ℝ 2 μ)
+    (he : ∀ x, ‖e x‖^2 = ∫ t, geom.w t * (d.values x t)^2 ∂μ) :
+    SobolevAtlas (H := Heights d) (D := Lp ℝ 2 μ) e p.geometry where
+  w := geom.w
+  continuous := geom.continuous
+  positive := geom.positive
+  tail := geom.weightInt
+  norm := he
+  sub z y := by
+    change (d.values (z - y) : M → ℝ) =ᵐ[μ] _
+    rw [map_sub]
+    exact Lp.coeFn_sub _ _
+  smooth := ↥(gradientGraph μ P)
+  core := energyCore μ P
+  dense := energyCore_dense μ P
+  value i := coreFunction i.val
+  measurable i := (coreRepresentative i.val).choose_spec.1.continuous.measurable
+  agrees i := by
+    change coreFunction i.val =ᵐ[μ] (d.values (energyCore μ P i.val) : M → ℝ)
+    rw [d.coreValue]
+    exact (coreRepresentative i.val).choose_spec.2.2.2.symm
+  pointEnergy i t := ‖frameGrad P (coreFunction i.val) t‖ ^ 2
+  energyNonneg _ _ := sq_nonneg _
+  energyAgrees i := by
+    apply ((coreRepresentative i.val).choose_spec.2.2.1).mono
+    intro t ht
+    exact congrArg (fun v : V => ‖v‖ ^ 2) ht.symm
+  charts := geom.chart
+  compact := p.compact
+  exhaust := p.exhaust
+  driftSupport x := (p.coreSupport x).mono fun _ ht hs => (ht hs).2
+  includeHeight := heightScalar d.values
+  restricted j h := by
+    rw [show p.geometry.projection j = coreProjection μ (p.U j)ᶜ (p.measurable j).compl from rfl,
+        coreProjection_norm_sq]
+    apply integral_congr_ae
+    filter_upwards [ae_restrict_of_ae (heightAgreement d.values h)] with t ht
+    exact congrArg (fun r : ℝ => r^2) ht
+  localIntegrable j h := by
+    have hi := (Lp.memLp (heightObservation d.values h)).integrable_sq
+    have hc : Integrable (fun t => d.values (heightScalar d.values h) t ^ 2) μ :=
+      hi.congr ((heightAgreement d.values h).mono fun _ heq => congrArg (fun r : ℝ => r^2) heq)
+    exact hc.integrableOn
+
+/-- The scalar value read by a chart is the unit shift of the unweighted
+L⁶ function, recovered from the weighted L² parameter. -/
+def readScalar (geom : VolumeAtlas μ P) (t : M) (r : ℝ) : ℝ :=
+  1 + r / Real.sqrt (geom.w t)
+
+theorem readScalar_eq (geom : VolumeAtlas μ P) (v : Lp ℝ 6 μ) (u : Lp ℝ 2 μ)
+    (he : (u : M → ℝ) =ᵐ[μ] fun t => Real.sqrt (geom.w t) * v t) :
+    ∀ᵐ t ∂μ, readScalar geom t (u t) = 1 + v t := by
+  filter_upwards [he] with t ht
+  unfold readScalar
+  rw [ht, mul_div_cancel_left₀ _ (Real.sqrt_pos.mpr (geom.positive t)).ne']
+
+
+set_option maxHeartbeats 1800000 in
+set_option backward.isDefEq.respectTransparency false in
+/-- Weak scalar and height equations on the completed spaces. The scalar
+unknown z is the correction Y - 1. The observable q represents sqrt(w) z
+in ordinary L². The height test is written with the actual value and
+gradient, so the auxiliary Riesz operator does not enter the conclusion. -/
+theorem coupledOnCompletion [CompleteSpace V] [T2Space M] [BorelSpace M] [IsManifold I₃ 1 M]
+    (geom : VolumeAtlas μ P) (hell : 0 < ell) (p : ExteriorData a f source)
+    (hc : ∀ z, Continuous (fun x => B x z + K x z))
+    (hf : Continuous f) {R : ℝ} (hb : ∀ x, ‖f x‖ ≤ R) (hs : Continuous source)
+    (W : M → ℝ → WithLp 2 (ℝ × V) → WithLp 2 (ℝ × V))
+    {m L : ℝ} (hm : 0 < m) (hL : 0 < L)
+    (hzero : ∀ t r, W t r 0 = 0)
+    (hmono : ∀ t r u v, m * ‖u - v‖ ^ 2 ≤ inner ℝ (W t r u - W t r v) (u - v))
+    (hlip : ∀ t r u v, ‖W t r u - W t r v‖ ≤ L * ‖u - v‖)
+    (hcont : ∀ t v, Continuous (fun r => W t r v))
+    (hmeas : ∀ (q : Lp ℝ 2 μ) (h : Heights d),
+      AEStronglyMeasurable (fun t => W t (readScalar geom t (q t)) (heightJet d h t)) μ) :
+    ∃ (q : Lp ℝ 2 μ) (z : ↥(energySpace μ P)) (h : Heights d),
+      ((q : M → ℝ) =ᵐ[μ] fun t => Real.sqrt (geom.w t) * d.values z t) ∧
+      (∀ y : ↥(energySpace μ P),
+        (∫ t, inner ℝ (a.diffusion (q,h) t (z.val t) + d.values z t • a.drift (q,h) t)
+          (y.val t) + a.reaction (q,h) t * d.values z t * d.values y t ∂μ) =
+        inner ℝ (f (q,h)) y) ∧
+      (∀ k : Heights d,
+        (∫ t, inner ℝ (W t (1 + d.values z t) (heightJet d h t)) (heightJet d k t) ∂μ) =
+        ∫ t, source ((q,h),z) t * heightObservation d.values k t ∂μ) ∧
+      ‖z‖ ≤ ((ell + 1 + (a.fields.estimates hell).constant) / ell)^5 * R := by
+  obtain ⟨e, he, hn⟩ := d.weightedValues geom.w geom.continuous.measurable
+    (fun t => (geom.positive t).le) geom.weightInt
+  obtain ⟨J, hJ, hjet⟩ := jetOperator d.values (energySpace μ P).subtypeL (fun _ => rfl)
+  let W₀ (t : M) (r : ℝ) := W t (readScalar geom t r)
+  have hW (t : M) (v : WithLp 2 (ℝ × V)) : Continuous (fun r => W₀ t r v) :=
+    (hcont t v).comp (continuous_const.add (continuous_id.div_const _))
+  have hme (q : Lp ℝ 2 μ) (h : Heights d) :
+      AEStronglyMeasurable (fun t => W₀ t (q t) (J h t)) μ := by
+    refine (hmeas q h).congr ?_
+    filter_upwards [hjet h] with t ht
+    exact congrArg (W₀ t (q t)) ht.symm
+  obtain ⟨A, ⟨form⟩⟩ := rieszHeight J hJ W₀ hm hL (fun t r => hzero t _)
+    (fun t r => hmono t _) (fun t r => hlip t _) hW hme
+  obtain ⟨z, h, hz, hh, hbound⟩ := coupledFromCharts e B K f hc hf hb hell a.fields
+    A form source hs (heightObservation d.values) p.geometry (p.atlas geom e hn)
+  refine ⟨e z, z, h, he z, ?_, ?_, hbound⟩
+  · intro y
+    rw [← hz, inner_add_left, a.principal, a.lowerOrder,
+      ← integral_add (a.principalInt (e z,h) z y) (a.driftInt (e z,h) z y)]
+    apply integral_congr_ae
+    filter_upwards with t
+    simp only [inner_add_left]
+    ring
+  · intro k
+    have hpair := form.represents (e z) h k
+    rw [hh, ContinuousLinearMap.adjoint_inner_left, L2.inner_def] at hpair
+    have hrep := readScalar_eq geom (d.values z) (e z) (he z)
+    calc
+      _ = ∫ t, inner ℝ (W t (readScalar geom t (e z t)) (J h t)) (J k t) ∂μ := by
+        apply integral_congr_ae
+        filter_upwards [hjet h, hjet k, hrep] with t hu hv ht
+        rw [hu, hv, ht]
+        rfl
+      _ = _ := by
+        rw [← hpair]
+        apply integral_congr_ae
+        filter_upwards with t
+        exact Real.inner_apply _ _
+
+
+end CompletedSystem
+
+
+end
+end Penrose.Sobolev
