@@ -6,6 +6,12 @@
 
 This working manuscript presents a proposed argument for the sharp invariant-mass bound and Schwarzschild rigidity. It uses one filling throughout the approximation, develops a coupled fixed-point construction and treats equality using minimizing enclosures. The final section lists the unverified geometric steps. The full proof remains open to review.
 
+## When two enclosures have the same area
+
+**[Minimum Enclosing Area on Schwarzschild Slices](schwarzschild-companion.pdf)** · [LaTeX](schwarzschild-companion.tex)
+
+A compact deformation leaves the horizon area and ADM charges fixed. At a critical parameter an interior minimal surface ties the horizon. After that point the least enclosing area decreases. The two one-sided derivatives differ, so differentiating the horizon alone misses the change. This example distinguishes cuts that allow contact from strictly exterior cuts. A separate calculation treats regular second-order perturbations with a fixed trapping sign.
+
 ## What Lean checks
 
 The main file now includes all the earlier Sobolev estimates. Its 236 public theorem and lemma declarations include the conditional existence theorem [`Penrose.Sobolev.coupledOnCompletion`](PenroseEstimates.lean#L9263). It constructs the scalar and height spaces from an assumed bound on a core of test functions, proves the clipping and multiplier rules, and gives the two weak equations in integral form. The height equation uses a map recording both the value and gradient of a function.
@@ -13,6 +19,30 @@ The main file now includes all the earlier Sobolev estimates. Its 236 public the
 The missing step is to supply all the required data and estimates for the particular filled metric. The remaining geometric questions include boundary barriers, comparison of enclosing areas, preservation of the sharp mass coefficient and the equality case. The source compiled with warnings treated as errors and passed kernel replay with the versions below. These checks apply to the formal statements under their listed hypotheses.
 
 [Revision 3 and its separate Sobolev development](https://github.com/cosmosgeek0/Penrose/tree/5e8f4bae4d7a267865a2bf160574078cb3470b61) remain available. [PenroseSobolev.lean](PenroseSobolev.lean) now imports the integrated development for compatibility.
+
+## Two useful calculations for boundary variations
+
+### Folding cuts across a mirror
+
+Let $M$ have one end and smooth compact boundary $S$. On the unsmoothed metric double, take a finite-perimeter separator which is constant on each end outside a compact set, with opposite values there. Let $a,b$ be its two characteristic functions pulled back to $M$. Its perimeter is
+
+$$
+|Da|(M^\circ)+|Db|(M^\circ)+\int_S |Ta-Tb|\,dA,
+$$
+
+where $T$ denotes the one-sided trace. In the original exterior define $u=1-|a-b|$ and take the value one inside the filled obstacle. This set vanishes near infinity. The BV contraction inequality gives $|Du|(M^\circ)\leq |Da|(M^\circ)+|Db|(M^\circ)$. The area charged at the obstacle is exactly $\int_S |1-Tu|\,dA=\int_S |Ta-Tb|\,dA$. Thus folding cannot increase the full perimeter, including contact. Conversely, any compactly supported exterior indicator $u$ gives a separator by taking $a=u$ and $b=1$ everywhere on the other copy, with identical full perimeter. The two infima therefore agree in these finite-perimeter classes.
+
+The trace calculation uses the [BV gluing formula](https://cvgmt.sns.it/media/doc/paper/6536/TV_phi_mu.pdf#page=7) in boundary charts. The identity alone makes no assertion about preserving the energy condition during smoothing.
+
+### Varying the second fundamental form at fixed area
+
+For smooth compactly supported $\chi$ put $k_t=k+t\chi g$ and keep the three-dimensional metric fixed. In the conventions of the working paper,
+
+$$
+\mu_t=\mu+2t\chi\,\mathrm{tr}_g k+3t^2\chi^2,\qquad J_t=J-2t\,d\chi.
+$$
+
+Indeed the trace increases by $3t\chi$, the squared norm increases by $2t\chi\,\mathrm{tr}_g k+3t^2\chi^2$, and the momentum tensor changes by $-2t\chi g$. The ADM charges and the areas of every fixed cut stay unchanged. On a fixed two-surface the tangential trace changes by $2t\chi$. A uniform strict dominant-energy margin on the support survives small $|t|$. These statements concern a fixed obstacle. Choosing a new outermost boundary requires a separate argument.
 
 ## Earlier supporting estimates
 

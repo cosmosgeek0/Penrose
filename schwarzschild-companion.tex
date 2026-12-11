@@ -1,0 +1,330 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,microtype}
+\usepackage[margin=26mm]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{xcolor}
+\usepackage[colorlinks=true,linkcolor=blue!45!black,citecolor=blue!45!black,urlcolor=blue!45!black]{hyperref}
+\usepackage{fancyhdr}
+\setlength{\headheight}{14pt}
+\pagestyle{fancy}\fancyhf{}
+\lhead{\small Schwarzschild enclosures and perturbations}\rhead{\small Mathematical relativity}\cfoot{\thepage}
+\hypersetup{pdftitle={Minimum Enclosing Area on Schwarzschild Slices},pdfauthor={admin@cosmosgeek.org; b321014@iiit-bh.ac.in},pdfsubject={An explicit nonunique enclosure and a conditional quadratic perturbation identity}}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\theoremstyle{remark}\newtheorem*{remark}{Remark}
+\newcommand{\R}{\mathbb R}
+\newcommand{\dd}{\,\mathrm d}
+\newcommand{\A}{\mathcal A}
+\newcommand{\tr}{\operatorname{tr}}
+\newcommand{\Div}{\operatorname{div}}
+\newcommand{\Ric}{\operatorname{Ric}}
+\newcommand{\Hess}{\operatorname{Hess}}
+\newcommand{\Per}{\operatorname{Per}}
+\newcommand{\vol}{\operatorname{vol}}
+\newcommand{\sym}{\operatorname{sym}}
+\newcommand{\supp}{\operatorname{supp}}
+\newcommand{\Scal}{\operatorname{Scal}}
+\allowdisplaybreaks[2]
+\setlength{\emergencystretch}{3em}
+\title{Minimum Enclosing Area on Schwarzschild Slices\\[4pt]\large A competing interior minimizer and a quadratic perturbation test}
+\author{\texttt{admin@cosmosgeek.org}\\\texttt{b321014@iiit-bh.ac.in}}
+\date{December 2026}
+\begin{document}
+\maketitle
+\begin{abstract}
+We give a compactly supported deformation of the static Schwarzschild slice for which the minimum enclosing area, with the bifurcation sphere held fixed, changes from a constant to a strictly smaller value. At the last equality parameter a smooth enclosing minimal surface disjoint from the horizon attains the same area as the horizon. The boundary remains outermost for either fixed null-expansion sign, and the ADM momentum is zero throughout. The minimum is not differentiable at this parameter. If contact is forbidden, the interior surface attains the infimum while the horizon is a limiting competitor, not a second admissible surface. We also give a separate second-order identity at the time-symmetric Schwarzschild exterior for smooth, fixed-sign marginal-surface perturbations with controlled ADM flux expansions. A static-lapse pairing accounts for both horizon displacement and ADM momentum. Neither result requires a general spacetime Penrose theorem, and neither establishes such a theorem or its global rigidity.
+\end{abstract}
+
+\section{Setting and conclusions}
+Use the sign convention $k(U,V)=\mathbf g(\mathbf\nabla_U n,V)$ for the second fundamental form of a spacelike hypersurface, with $n$ its future unit normal. For a closed two-sided surface $S$ in an initial data exterior, the normal $\nu$ points towards the chosen asymptotic end. Set
+\[
+ H=\Div_S\nu,\qquad \theta_\sigma=H+\sigma\tr_S k\quad(\sigma=\pm1).
+\]
+The energy and momentum constraints are normalized by
+\[
+ 2\mu=\Scal_g+(\tr_g k)^2-|k|_g^2,
+ \qquad J=\Div_g(k-(\tr_g k)g),\qquad \mu\ge |J|_g.
+\]
+We write $(E,P)$ for the ADM energy and momentum and $m=(E^2-|P|^2)^{1/2}$ for invariant mass. For definiteness, a full enclosing cut is the entire compact boundary of the side containing the inner boundary, after bounded complementary pockets have been filled. Equivalently it is the frontier of the connected end side. Its area counts all components. We take the infimum over smooth cuts, either allowing coincidence with the inner boundary or requiring disjointness from it. The equivalence of these two infimum values for the example below will be proved, not assumed. A fixed sign $\sigma$ on each connected boundary component is essential to the outermost condition in the spacetime mass--area formulation \cite{problem}; it differs from the pointwise absolute-value condition in \cite{cm}.
+
+\begin{theorem}[Equality with a competing enclosing minimizer]\label{thm:main}
+For each $M>0$ there is a smooth family $(g_a,k_a)$, $0\le a\le1$, of complete one-ended vacuum exteriors, realized by spacelike hypersurfaces of Schwarzschild spacetime of mass $M$, with inner boundary the bifurcation sphere $B$. All members have
+\[
+ E_a=M,\qquad P_a=0,\qquad |B|_{g_a}=16\pi M^2,
+ \qquad \theta_+(B)=\theta_-(B)=0.
+\]
+No wholly interior enclosing cut is weakly trapped with one sign on each of its components. Let $A(a)$ denote the minimum enclosing area (the infimum for strictly exterior cuts). There is a parameter $a_*\in(0,1)$ such that
+\[
+ A(a)=16\pi M^2\ (0\le a\le a_*),\qquad A(a)<16\pi M^2\ (a_*<a\le1).
+\]
+At $a_*$ a smooth full enclosing minimal surface $T$ disjoint from $B$ has $|T|_{g_{a_*}}=A(a_*)$. With contact allowed, $B$ and $T$ are distinct minimizers. The left derivative of $A$ at $a_*$ is zero and its right derivative exists and is strictly negative. In particular equality of invariant mass with $\sqrt{A(a_*)/(16\pi)}$ does not imply uniqueness of the contact-allowed minimizing frontier.
+\end{theorem}
+
+The example concerns exact vacuum data on a known spacetime. It is not a counterexample to the inequality or to the statement that equality data arise from Schwarzschild. Its purpose is to test assumptions about area minimization and differentiability in an original-data rigidity argument. Section~\ref{sec:quadratic} gives an independent local perturbation calculation for the fixed-sign marginal-boundary condition. It applies only under explicit Taylor and end-flux hypotheses.
+
+\section{An explicit spacelike graph}
+Write $R=2M$, $N=(1-R/r)^{1/2}$ and let $h$ be the static exterior metric. In Schwarzschild coordinates on the open right exterior,
+\[
+ \mathbf g=-N^2\dd t^2+h,\qquad h=N^{-2}\dd r^2+r^2\dd\omega^2,
+ \qquad r>R.
+\]
+Here $\dd\omega^2$ is the unit round metric on $\mathbb S^2$ and $\dd\omega$ its area form. Set $r_0=101R/100$, choose a smooth radial function $0\le\chi\le1$ supported in a compact annulus strictly outside $R$ with $\chi(r_0)=1$, and put
+\begin{equation}\label{eq:graph}
+ z=\cos\theta,\qquad
+ \psi(r,\theta)=\frac{r\chi(r)}{2N(r)}\frac{\sin(jz)}{j},\qquad
+ t=a\psi(r,\theta),\qquad
+ g_a=h-a^2N^2\dd\psi\otimes\dd\psi.
+\end{equation}
+The angular function is smooth at both poles because $z$ is a smooth height function on the round sphere. The graph is unchanged in a neighborhood of $B$ and at the asymptotic end. The angular and radial contributions to its tilt satisfy
+\begin{align}
+ N^2|\dd\psi|_h^2
+ &= \frac{\chi^2}{4}(1-z^2)\cos^2(jz)
+ +\frac{[N(\chi+r\chi')-r\chi N']^2}{4j^2}\sin^2(jz).
+ \label{eq:slope}
+\end{align}
+The first term is at most $1/4$ and the second is bounded by a constant times $j^{-2}$ for the fixed cutoff. Thus $j$ can be chosen so that the sum is at most $1/2$ everywhere. Here is one explicit choice of the free parameters in \eqref{eq:graph}:
+\[
+ s=\frac{r-r_0}{R/200},\qquad
+ \chi(r)=\begin{cases}\exp(1-1/(1-s^2)),&|s|<1,\\0,&|s|\ge1,\end{cases}
+ \qquad j=1000.
+\]
+Its support lies in $K=\{201R/200\le r\le203R/200\}$. Writing $b=1/(1-s^2)$, one has $|\partial_s\chi|\le 2b^2e^{1-b}\le8/e<3$. Consequently $r|\chi'|\le609$ and $rN'=R/(2rN)<8$ on $K$. The radial amplitude in \eqref{eq:slope} is at most $618/(2j)$ and the total is less than $1/2$. In particular
+\begin{equation}\label{eq:uniform}
+ \tfrac12 h\le g_a\le h\qquad(0\le a\le1).
+\end{equation}
+
+The graph is a global embedding over the entire right exterior, not merely a local coordinate surface. In proper distance from the bifurcation sphere, the static metric extends smoothly across that sphere, and the graph is exactly the static slice in this collar. In the maximally extended spacetime the graph can therefore be joined to the other half of the static slice across $B$. Only the right half, including $B$, is used as the one-ended data set. Its completeness as a manifold with boundary follows from completeness of $h$ and \eqref{eq:uniform}. The exterior graph is also a global spacelike section of the static Killing flow. For example, in the conformal optical metric $-\dd t^2+N^{-2}h$, its slope is bounded by $1/\sqrt2$ and its height is bounded. The optical spatial metric is complete on $r>R$: its radial length to $R$ and to infinity is infinite. Inextendible causal curves in the open exterior have $t$ tending to both infinite endpoints, since a bounded interval of $t$ bounds their optical length and would give an extendible endpoint. Such curves meet the graph exactly once by the strict slope bound and bounded height. This argument concerns the open exterior; no global assertion about arbitrary slices through the black-hole interior is needed.
+
+Let $k_a$ be the induced second fundamental form of the graph. The Schwarzschild metric is vacuum, so Gauss--Codazzi gives $\mu=J=0$ on this entire exterior. Since the data equal the static data near both ends of the radial interval, $k_a=0$ there, $E_a=M$ and $P_a=0$. In isotropic coordinates the end has $h=(1+M/(2\rho))^4\delta$, so it has the usual order-one asymptotic decay. Near $B$, $k_a=0$, $H_B=0$, and $B$ has the round area $4\pi R^2$.
+
+\section{Outermostness for the two fixed signs}\label{sec:barriers}
+A minimal surface in the deformed spatial metric need not be a marginally trapped surface. To verify the required outermostness independently of any minimization, use the tortoise coordinate $r_*$ with $\dd r_*/\dd r=N^{-2}$. For $\sigma\in\{+1,-1\}$ define on the graph
+\[
+ F_\sigma=r_*-\sigma a\psi.
+\]
+By \eqref{eq:slope}, $|aN^2\partial_r\psi|<1$, so $\partial_r F_\sigma>0$. Each $F_\sigma$ tends to $-\infty$ at the horizon and $+\infty$ at infinity, uniformly in the angles. Its levels are smooth radial graphs, and they are cuts of the spacetime null hypersurfaces $r_*-\sigma t=\mathrm{constant}$.
+
+The spacetime gradient of $r_*-\sigma t$ is the null vector
+\[
+ \ell_\sigma=\partial_r+\sigma N^{-2}\partial_t.
+\]
+It points to increasing $r$, is future-directed for $\sigma=+1$ and past-directed for $\sigma=-1$. Its null expansion on any spacelike cut of its null hypersurface is $2/r$. Indeed its flow keeps angular coordinates fixed, and the screen metric on that hypersurface is $r^2\dd\omega^2$ modulo the generator direction; the area expansion is $2\ell_\sigma(r)/r$. This also computes the expansion of angular-dependent cuts because the generator is null and orthogonal to all the cut tangents. If $\nu_L=\nabla^{g_a}F_\sigma/|\nabla^{g_a}F_\sigma|$, the decomposition of the null vector on the graph is
+\[
+ \ell_\sigma=|\nabla^{g_a}F_\sigma|(\nu_L+\sigma n).
+\]
+The factor is positive. Rescaling a null normal by a positive function rescales its expansion by the same factor, so $\theta_\sigma>0$ on each level cut.
+
+Now let $C$ be an embedded component of a wholly exterior full cut, and maximize $F_\sigma$ on $C$ at $x$. Since the region of larger values of $F_\sigma$ has radial paths to the end and no point on $C$, the normal of $C$ toward the end at $x$ is $\nu_L$. (One may work in a smooth filled exterior diffeomorphic to $\R^3$, where each closed embedded component separates. Full frontiers face the unbounded complementary region.) The two tangent planes coincide. With the convention $H=\Div_C\nu$,
+\[
+ 0\ge\Delta_C F_\sigma
+    =\tr_C\Hess_{g_a}F_\sigma-H_C|\nabla^{g_a}F_\sigma|.
+\]
+Thus $H_C\ge H_L$ at $x$, and the tangential traces of $k_a$ are equal there. It follows that $\theta_\sigma(C)(x)>0$. This applies separately to both signs, whether or not their maxima coincide. If redundant nested components were included in an enclosure, one can apply the test to an end-facing component. In particular no enclosure can have a single nonpositive sign on every end-facing component. This proves the outermost claim in Theorem~\ref{thm:main}. When a wholly interior enclosing component is minimal, the same argument with the two signs gives positive and negative values of $\tr_Ck_a$ on that component.
+
+\section{The change of minimum enclosing area}
+\subsection{Two area bounds and the transition parameter}
+Let $\Omega=R^2\dd\omega$ be the pullback of the closed round area form to the exterior. Any oriented full enclosing cut has $\int_C\Omega=4\pi R^2$ by Stokes' theorem; the orientation is the normal facing the end. In $h$, the comass of this two-form (its maximum absolute value on an orthonormal two-frame) is $(R/r)^2$. Outside $K$ the metric is unaltered. On $K$, the rank-one modification of $h$ in \eqref{eq:graph} implies
+\[
+ \|\Omega\|_{*,g_a}\le\frac{(R/r)^2}{\sqrt{1-a^2N^2|\dd\psi|_h^2}}.
+\]
+Indeed the relative area distortion on any two-plane is the square root of $1-a^2N^2|\dd_T\psi|_h^2$ for the restricted covector, which is bounded below by the denominator factor in this estimate. For $0\le a\le1/10$, this comass is less than one on $K$: $r\ge201R/200$ and $1-a^2N^2|\dd\psi|_h^2\ge199/200$. On the rest of the exterior it is at most one. The calibration bound therefore gives $|C|_{g_a}\ge4\pi R^2$ for every cut at these parameters. The horizon itself has that area; alternatively the round spheres approaching $B$ have areas tending to it. Hence $A(a)=4\pi R^2$ for $0\le a\le1/10$.
+
+At $a=1$, restrict the metric to the coordinate sphere $r=r_0$. The angular eigenvalues relative to the round metric are $1$ and $1-(1-z^2)\cos^2(jz)/4$. Using $\sqrt{1-s}\le1-s/2$ for $0\le s\le1$ yields
+\begin{align}
+ |\{r=r_0\}|_{g_1}&\le4\pi r_0^2(1-I_j/8),\\
+ I_j&=\frac12\int_{-1}^{1}(1-z^2)\cos^2(jz)\dd z
+ =\frac13+\frac{\sin(2j)-2j\cos(2j)}{(2j)^3}.
+ \label{eq:areaestimate}
+\end{align}
+For $j=1000$, $I_j\ge1/3-2001/2000^3> 33/100$. Thus the ratio in \eqref{eq:areaestimate} to $4\pi R^2$ is strictly less than $(101/100)^2(1-33/800)<1$. This is a strict area decrease in an actual enclosing sphere, not a statement about the area of a marginal boundary.
+
+Since $g_a$ decreases as a quadratic form for $a\ge0$, $A(a)$ is nonincreasing. The uniform comparison \eqref{eq:uniform} and smooth parameter dependence give uniform relative area comparison on every two-plane as $a$ varies. More explicitly, the area ratios at $a,b$ differ from one by at most $C|a-b|$, with $C$ independent of the plane and point. Taking infima in both directions proves continuity (in fact Lipschitz continuity) of $A$. It follows that
+\[
+ a_*:=\max\{a\in[0,1]:A(a)=4\pi R^2\}\in[1/10,1)
+\]
+exists and has the transition property in Theorem~\ref{thm:main}. We next prove attainment by a disjoint smooth surface at that parameter. The argument must exclude a limit in which all annular sheets disappear.
+
+\subsection{The obstacle problem and compactness}\label{sec:obstacle}
+Extend the static metric through $B$ in a short collar, attach a smooth compact cap behind the collar, and denote its filled open interior by $U$, with $\partial U=B$. One may choose a ball as the topological filling. All $g_a$ extend identically on the cap; no curvature condition is imposed there. Work with bounded sets $D$ of finite perimeter containing $U$ up to null sets and minimize $\Per_{g_a}(D)$, the perimeter measured in the full extended manifold. The artificial region is only a device for defining the obstacle. By discarding filled components not meeting the obstacle and filling bounded complementary pockets one can retain a full frontier without increasing perimeter. For regular minimizers, a removed component or filled pocket with positive boundary area would strictly improve perimeter; thus an optimal representative has no such redundant component.
+
+There is a fixed compact region sufficient for all the minimizations. Outside $K$ and sufficiently far out, the unit radial field $Y=N\partial_r$ is the same for every metric and $\Div_hY=2N/r>0$. For a bounded competitor and almost every radius $L$ in a fixed interval beyond $K$, apply Gauss--Green to its part with $r>L$. The area of its trace on $r=L$ is bounded by the area of the removed exterior frontier, since the normal on the inner spherical trace is $-Y$ and $|Y|=1$. The divergence integral is strictly positive if the removed part has positive volume. Thus clipping does not increase perimeter, and it strictly decreases perimeter in that case. Every minimizing representative is confined up to null sets to the same fixed outer bound. The same argument for a smooth cut follows from ordinary divergence and corner approximation. Consequently minimizing sequences can be restricted to a fixed larger compact region. Uniform metric equivalence and the bound $\Per_{g_a}(U)=4\pi R^2$ yield a uniform perimeter bound. Compactness for bounded-variation indicators and lower semicontinuity of perimeter give an attaining set at each $a$ \cite{afp}. It is a minimizer among all bounded sets containing the obstacle, not just within an artificial outer wall, because clipping showed equality of the restricted and unrestricted infima.
+
+The obstacle has a smooth boundary, the ambient metric is smooth, the bulk term is zero, and the ambient dimension is three. Huisken--Ilmanen's Regularity Theorem 1.3(iii) \cite{hi} therefore gives an embedded $C^{1,1}$ frontier, smooth and minimal on its free portion. In this example $B$ itself is minimal. In any contact chart, the two ordered graph functions agree to second order almost everywhere on their coincidence set: the gradient of a differentiable nonnegative difference vanishes at its zeros, and the weak derivative of a Lipschitz function vanishes almost everywhere on its zero set. Thus the weak mean curvature of the minimizing graph vanishes on the contact set as well as off it. This is also the mean-curvature contact rule (1.15) in \cite{hi}. The uniformly elliptic minimal graph equation now gives smoothness through the contact set by local elliptic regularity \cite{gt}. The strong comparison principle for the two ordered minimal graphs implies local coincidence wherever they touch. The touched subset of $B$ is both open and closed in $B$, which is connected. A minimizer either contains $B$ as an entire frontier component or is disjoint from $B$. If it contains $B$, no other component is possible, since its perimeter is at most $4\pi R^2$ and that component alone accounts for this total.
+
+This proves equivalence of the three minimization values: the finite-perimeter minimum, the smooth contact-allowed infimum, and the strictly exterior smooth infimum. In fact a free minimizer is a smooth admissible full cut for all three classes. If the minimizer is $B$, the round spheres in the unchanged collar give strictly exterior cuts with area tending to $|B|$. The finite-perimeter class is a relaxation of each smooth class, giving the opposite inequalities. In particular the transition parameter defined above is also the transition of the finite-perimeter minima.
+
+\subsection{A nonvanishing free frontier at equality}
+Take parameters $a_i\downarrow a_*$ with $a_i>a_*$ and minimizing filled sets $D_i$ for these parameters, and write $T_i=\partial D_i$ for their regular frontiers. Since $A(a_i)<4\pi R^2$, the preceding contact argument makes each $T_i$ wholly free. Each must meet the fixed annulus $K$: if it missed $K$, its area would equal its $h$-area, at least $4\pi R^2$ by the closed two-form bound. Choose $x_i\in T_i\cap K$. After a subsequence $x_i\to x_\infty\in K$ and the indicators converge in $L^1$ on the fixed compact region to a filled set $D_*$. Uniform area comparison and continuity of $A$ give
+\[
+ \Per_{g_{a_*}}(D_i)\longrightarrow4\pi R^2.
+\]
+Lower semicontinuity and the definition of $A(a_*)$ give equality of this limit with $\Per_{g_{a_*}}(D_*)$. In particular convergence is strict in $BV$ for the fixed metric $g_{a_*}$: both the $L^1$ values and total perimeters converge. The perimeter measures then converge weakly, by local lower semicontinuity and convergence of their total masses (all supports lie in a common compact set).
+
+To see that the limit still has frontier near $K$, take a fixed small coordinate neighborhood of $x_\infty$ with closure disjoint from $B$. There the surfaces $T_i$ are local perimeter minimizers for the smoothly converging metrics. There is a uniform positive lower area bound on a sufficiently small fixed ball about $x_i$. One direct justification is the perimeter density estimate: in uniform coordinate balls, testing with the set obtained by filling or deleting the ball bounds the interior perimeter by a constant times the derivative in radius of either phase volume. Euclidean isoperimetry for each phase truncated to the ball, including its spherical trace, gives $V^{2/3}\le C V'$ for almost every radius, for either phase. Both phases have positive volume at a frontier point. Integrating gives $V(r)\ge c r^3$ for each phase; relative isoperimetry in the ball then bounds perimeter below by $c' r^2$. The constants are uniform here by smooth metric comparison and the positive distance to the obstacle. These tests are admissible because the balls are wholly outside the obstacle. Equivalently the usual local density bound for smooth minimal surfaces applies. Choose a small ball of fixed radius about $x_\infty$ containing those balls for all large $i$ and still disjoint from $B$. The perimeter measures assign a uniformly positive mass to a compact subset there. Weak convergence forces positive limiting perimeter there as well.
+
+By the regularity and contact analysis of Section~\ref{sec:obstacle}, $T=\partial D_*$ cannot contain $B$: in that event its entire area budget would be spent on $B$, contradicting positive perimeter away from $B$. Nor can it touch only part of $B$. Thus $T$ is smooth, wholly interior and minimal, and
+\[
+ |T|_{g_{a_*}}=4\pi R^2=|B|_{g_{a_*}}.
+\]
+The limiting surface $T$ need not be exhibited by a closed formula; the graph is explicit and the transition parameter is defined by the variational threshold (not a computed numerical value). The argument proves the existence of this minimizer without assuming smooth dependence of any minimizer on $a$. Under strict enclosure, the equality is an attained interior infimum and a boundary limiting value, not a proof of two distinct strictly exterior minimizers.
+
+\section{The two one-sided area variations}\label{sec:variation}
+For a fixed smooth surface $C$, differentiating its induced metric gives
+\begin{equation}\label{eq:derivative}
+ L_C(a):=\frac{\dd}{\dd a}|C|_{g_a}
+       =-a\int_C N^2|\dd_C\psi|_{g_a}^2\dd A_{g_a}.
+\end{equation}
+This formula is for a fixed surface; no derivative of its position is taken. At $a_*$ the horizon has $L_B(a_*)=0$. For the interior minimizer $T$, one has $L_T(a_*)<0$. Otherwise $\dd_T\psi=0$ everywhere, since $a_*>0$, $N>0$ on $T$ and the integrand is continuous. The two induced metrics on $T$ would then coincide with those of $h$. But the closed form $\Omega$ has strictly smaller comass than one at every point of the compact surface $T$ in $h$. Its flux is $4\pi R^2$, so $|T|_h>4\pi R^2$, contradicting its minimizing area in $g_{a_*}$.
+
+In particular the fixed competitor $T$ yields
+\[
+ \limsup_{b\downarrow a_*}\frac{A(b)-A(a_*)}{b-a_*}
+ \le L_T(a_*)<0,
+\]
+whereas the left derivative is zero. For completeness, the actual one-sided derivative formula follows from the same compactness argument, with the contact-allowed class used as a relaxation even when the infimum is strict. Let $\mathcal M_a$ be the family of minimizing filled sets at an interior parameter $a$. It is compact in $L^1$ after the common clipping, and convergence within it is strict in $BV$ for $g_a$. The metric area integrand and its first parameter derivative are continuous functions of position and the unoriented tangent plane on a compact region. Strict $BV$ convergence gives convergence of the corresponding tangent-plane area integrals, by the continuity theorem for integrals of continuous one-homogeneous functions of vector measures (Reshetnyak; see \cite{afp}). In charts this is applied to the distributional gradient of the indicators with the metric density; the integrand depends on its unit normal only through the tangent plane. Thus $C\mapsto L_C(a)$ is continuous on $\mathcal M_a$, where $C$ denotes its regular frontier.
+
+There is a uniform expansion on this compact bundle of planes:
+\[
+ |C|_{g_{a+s}}=|C|_{g_a}+sL_C(a)+O(s^2)|C|_{g_a}.
+\]
+Testing each old minimizer bounds the right difference quotient from above by its derivative, up to $O(s)$. For the lower bound with $s>0$, take an attaining frontier $C_s$ at $a+s$. Its $g_a$-perimeter tends to $A(a)$ by metric comparison. A subsequence converges strictly in $BV$ to a member of $\mathcal M_a$, with its first variation converging. The inequality $|C_s|_{g_a}\ge A(a)$ then gives the opposite bound on the lower right difference quotient. The analogous argument for negative $s$ reverses the extrema because division is by a negative number. Therefore
+\begin{equation}\label{eq:envelope}
+ A'_+(a)=\min_{C\in\mathcal M_a}L_C(a),\qquad
+ A'_-(a)=\max_{C\in\mathcal M_a}L_C(a).
+\end{equation}
+Here $A'_-(a)$ means the limit of $(A(a+s)-A(a))/s$ for $s<0$. All the derivatives in \eqref{eq:derivative} are nonpositive, and at $a_*$ one equals zero and another is strictly negative. This proves the remaining derivative assertions in Theorem~\ref{thm:main}.
+
+The distinction between the signs of $s$ matters in variational arguments at an equality datum. For the family considered here the ADM mass is constant, so both nearby feasible sides obey $A(a)\le16\pi M^2$ by construction. There is no contradiction to equality being a local maximum; that maximum can have unequal one-sided slopes. Treating the area functional as differentiable, or differentiating only the horizon's area, would erase the variation of $T$. Further, $T$ has $H=0$ but its tangential trace of $k$ is not identically zero, by Section~\ref{sec:barriers}. Thus a selection rule requiring the vanishing of the free tangential trace is a substantive restriction on the minimizing family. This example supplies neither a general multiplier theorem nor a proof of such a selection rule for arbitrary data.
+
+\section{A separate quadratic test at the static slice}\label{sec:quadratic}
+We give a second-order result in a different perturbation regime. It does not assert strict positivity for every nontrivial family or produce a constraint-solving family from a proposed sign reversal. Let $g_0=h$ be the static exterior of mass $M$ with inner sphere $B$. Use proper distance $s$ near $B$ (positive outward), and write the metric $g_0=\dd s^2+r(s)^2\dd\omega^2$, with $r'(s)=N$, $r''=M/r^2$. The static equations and the horizon identities are
+\begin{equation}\label{eq:static}
+ \begin{gathered}
+ \Scal_{g_0}=0,\quad \Delta N=0,\quad \Hess N=N\Ric,\\
+ N|_B=0,\quad \partial_\nu N=\kappa=1/(4M),\quad
+ \Ric(\nu,\nu)|_B=-1/(2M)^2.
+ \end{gathered}
+\end{equation}
+They follow by differentiating $r'(s)^2=1-2M/r$ and the warped-product curvature formulas. In particular $B$ is totally geodesic. Define
+\[
+ \pi(p)=p-(\tr p)g_0,\qquad
+ D u=\Hess u-u\Ric,\qquad L=-\Delta_B+(2M)^{-2}.
+\]
+All traces, derivatives and integrations in this section are with respect to $g_0$ unless indicated otherwise. $L$ is the positive, invertible linearization of the mean curvature at $B$ for outward normal motion. Its positivity follows from the integrated Laplacian identity and its positive constant term.
+
+\begin{proposition}[Static pairing with ADM momentum]\label{prop:pairing}
+Suppose a smooth symmetric tensor $p$ on the exterior up to $B$ satisfies $\Div\pi(p)=0$, and in isotropic end coordinates $p=O_1(\rho^{-1-q})$ for some $q>1/2$. Assume its ADM momentum flux converges to
+\[
+ P_1=\frac1{8\pi}\lim_{\rho\to\infty}\int_{|x|=\rho}\pi(p)_{ij}n_\delta^j\dd A_\delta\,e_i.
+\]
+There exists a smooth function $u$ solving, for any fixed $1/2<q'<\min(q,1)$,
+\begin{equation}\label{eq:u}
+ \Delta u=\tr p,\qquad u|_B=-L^{-1}\tr_B p,
+ \qquad u(x)=v\cdot x+O_2(\rho^{1-q'}),\qquad v=P_1/M.
+\end{equation}
+For such a function the exact identity is
+\begin{equation}\label{eq:staticpair}
+ \boxed{\begin{aligned}
+ \int N\bigl(|p|^2-(\tr p)^2\bigr)\dd V
+ &=\int N|p-Du|^2\dd V\ +\kappa\int_B uLu\dd A\\
+ &\quad+\frac{8\pi}{M}|P_1|^2.
+ \end{aligned}}
+\end{equation}
+In particular no symmetry, trace-free assumption or sign condition on $p$ is imposed besides its linear momentum constraint and decay.
+\end{proposition}
+
+\begin{proof}
+In isotropic coordinates $g_0=\varphi^4\delta$ on $\rho\ge M/2$, with $\varphi=1+M/(2\rho)$. Since $\Delta_\delta\varphi=0$, the conformal Laplacian formula gives $\Delta_{g_0}u=\varphi^{-5}\Delta_\delta(\varphi u)$. Subtract the function $\varphi(v\cdot x)$ in the Euclidean Poisson equation. The remaining source
+\[
+ G=\varphi^5\tr p-\Delta_\delta(\varphi v\cdot x)
+\]
+is $O_1(\rho^{-1-q'})$. Extend it smoothly across the finite inner coordinate sphere. An exterior solution with sublinear growth can be constructed by the Newton potential with the large-$y$ constant kernel subtracted:
+\[
+ w(x)=-\frac1{4\pi}\int_{\R^3}\left(\frac1{|x-y|}-\frac{\zeta(y)}{|y|}\right)G(y)\dd y,
+\]
+where $\zeta$ is smooth, zero near zero and one outside a large ball. The integral converges: for $|y|>2|x|$ the kernel difference is $O(|x|/|y|^2)$. Splitting at $|y|=2|x|$, and using the local integrability of the Newton kernel and its first derivative, gives $w=O(\rho^{1-q'})$ and $\partial w=O(\rho^{-q'})$. Rescaled local Poisson estimates \cite{gt} give $\partial^2w=O(\rho^{-1-q'})$; the source has the stated first derivative bound. The Laplacian of $w$ is $G$. Add a decaying exterior harmonic function (the Kelvin transform of a ball Dirichlet solution) to prescribe the boundary value of $\varphi u-\varphi v\cdot x$. Dividing by $\varphi$ proves \eqref{eq:u}. This construction uses the ordinary Poisson equation, not a solution of the nonlinear constraint equations.
+
+The contracted Bianchi identity and \eqref{eq:static} give $\tr Du=\Delta u$ and $\Div\pi(Du)=0$. At $B$, $\tr_B\Ric=(2M)^{-2}$ and the second fundamental form of $B$ vanishes, so $\tr_B Du=\Delta_Bu-u/(2M)^2=-Lu=\tr_B p$. For any divergence-free trace-reversal tensor $\pi(p)$, the identity
+\[
+ NDu=\sym\nabla(N\dd u-u\dd N)
+\]
+(where symmetrization is averaged) implies on a truncated exterior $\mathcal O_\rho$
+\begin{equation}\label{eq:boundarypair}
+ \int_{\mathcal O_\rho}N\pi(p):Du\dd V
+ =\int_{\partial\mathcal O_\rho}\bigl[N\pi(p)(\nabla u,n)-u\pi(p)(\nabla N,n)\bigr]\dd A.
+\end{equation}
+Here $n$ is the outward integration normal, equal to $-\nu$ at the inner boundary. The inner term is $-\kappa\int_Bu\tr_Bp\dd A=\kappa\int_BuLu\dd A$. The outer term tends to $8\pi P_1\cdot v$: the correction to the gradient of $v\cdot x$ is $O(\rho^{-q'})+O(\rho^{-1})$, whose product with $p$ has integrated error $O(\rho^{1-q-q'})+O(\rho^{-q})=o(1)$; the term with $\nabla N$ is $O(\rho^{-q})$. The $g_0$ normal and area, and the factor $N$, may be replaced by their Euclidean leading values with the same vanishing error.
+
+It remains to compare the pairing with $Du$ in the first slot. The linear potential $v\cdot x$ has leading isotropic tensor
+\begin{align*}
+ D(v\cdot x)_{ij}
+ &=\frac{M}{\rho^2}\{v_i n_j+v_j n_i+3(v\cdot n)n_i n_j\\
+ &\qquad -2(v\cdot n)\delta_{ij}\}+O(\rho^{-3}),\\
+ \pi(D(v\cdot x))_{ij}n^j
+ &=\frac{M}{\rho^2}\{v_i+3(v\cdot n)n_i\}+O(\rho^{-3}),
+\end{align*}
+where $n=x/\rho$ on the Euclidean sphere. These follow from the leading Christoffel symbols of $\varphi^4\delta$ and $\Ric_{ij}=-M(3n_i n_j-\delta_{ij})/\rho^3+O(\rho^{-4})$. The integral of $n_i n_j$ on the unit sphere is $4\pi\delta_{ij}/3$, so the momentum of this potential is $Mv$. For the sublinear remainder $u-v\cdot x$, its leading Euclidean trace-reversed Hessian has exactly zero total flux on any enclosing Euclidean sphere: its Euclidean divergence vanishes, and the function can be extended smoothly inside that sphere for this computation. Corrections from $g_0-\delta$, its first derivatives and its Ricci tensor are $O(\rho^{-2-q'})$, hence have vanishing flux. Thus $P(Du)=Mv=P_1$.
+
+The two boundary pairings \eqref{eq:boundarypair} with $p$ and $Du$ in the first slot consequently have equal limits, since both the tangential trace at $B$ and the momentum at infinity match. All the bilinear bulk integrals converge absolutely by $q,q'>1/2$. Denote their symmetric bilinear form by $\mathcal B(p_1,p_2)=\int N(p_1:p_2-\tr p_1\tr p_2)\dd V$. Then $\mathcal B(p,Du)=\mathcal B(Du,Du)=\kappa\int_B uLu+8\pi P_1\cdot v$. Since $\tr(p-Du)=0$, expanding $\mathcal B(p-Du,p-Du)$ gives \eqref{eq:staticpair}.
+\end{proof}
+
+\begin{theorem}[Quadratic mass--area coefficient]\label{thm:quadratic}
+Consider a regular family of asymptotically flat initial data and marginal boundaries $B_\varepsilon$ with a common smooth collar about the static sphere and fixed asymptotic chart. Assume
+\begin{align*}
+ g_\varepsilon&=g_0+\varepsilon^2 h_2+o(\varepsilon^2),&
+ k_\varepsilon&=\varepsilon p+o(\varepsilon),\\
+ E_\varepsilon&=M+\varepsilon^2 E_2+o(\varepsilon^2),&
+ P_\varepsilon&=\varepsilon P_1+o(\varepsilon).
+\end{align*}
+Assume the first expansions in local $C^2\times C^1$ and differentiated end asymptotics of order $q>1/2$, with $h_2=O_2(\rho^{-q})$ and $p=O_1(\rho^{-1-q})$. In addition assume the ADM coefficient expansions are valid with $E_2$ the linear metric flux of $h_2$ and $P_1$ the momentum flux of $p$. These last assumptions explicitly control differentiation of the limits at infinity. Suppose the dominant energy condition holds on the perturbed exterior, and $B_\varepsilon$ is a normal graph with displacement $\varepsilon f+o(\varepsilon)$ in $C^2$ over $B$, satisfying $\theta_\sigma=0$ for one fixed sign $\sigma$. The data are smooth on the common collar so all expansions can be evaluated at the moving boundary. Then, writing $[\cdot]_2$ for the quadratic Taylor coefficient (without a factorial),
+\begin{equation}\label{eq:massarea}
+ \bigl[16\pi m_\varepsilon^2-|B_\varepsilon|_{g_\varepsilon}\bigr]_2
+ \ge 2M\int N|p-Du|^2\dd V\ge0,
+\end{equation}
+where $u$ is the solution from Proposition~\ref{prop:pairing}. The corresponding lower limit after dividing the deficit with $A_{\min}(\varepsilon)$ by $\varepsilon^2$ obeys the same bound. A strictly positive right hand side gives the inequality for sufficiently small nonzero parameters in this family; a zero right hand side does not decide the higher-order deficit.
+\end{theorem}
+\begin{proof}
+At every fixed interior point, the energy constraint has no first-order term and $J_\varepsilon=\varepsilon\Div\pi(p)+o(\varepsilon)$. Dominance implies $\Div\pi(p)=0$ and, at second order,
+\[
+ D\Scal_{g_0}[h_2]\ge |p|^2-(\tr p)^2.
+\]
+The notation $D\Scal_{g_0}[h_2]$ denotes the scalar curvature linearization, not the tensor operator $D$ applied to a function. These conclusions extend up to the static boundary by smoothness. Let $A_h=\tfrac12\int_B\tr_Bh_2\dd A$. The static scalar curvature adjoint annihilates $N$ by \eqref{eq:static}. Integrating $N D\Scal[h_2]$ twice by parts on the truncated exterior gives the boundary integrand
+\[
+ N(\Div h_2-\dd\tr h_2)(n)-h_2(\nabla N,n)+(\tr h_2)\partial_nN.
+\]
+Its inner integral is $-2\kappa A_h$; its outer limit is $16\pi E_2$, with errors $O(\rho^{-q})$ from the static metric and lapse. Integrate the pointwise scalar inequality first at finite radius and pass to the limit, using the integrability of $|p|^2$. Thus
+\begin{equation}\label{eq:massflux}
+ 16\pi E_2-2\kappa A_h\ge\int N(|p|^2-(\tr p)^2)\dd V.
+\end{equation}
+The linearization of the fixed-sign marginal boundary condition is $Lf=-\sigma\tr_Bp$, hence $f=\sigma u|_B$. The first variation of the static sphere's area vanishes, and its Jacobi form is $\int_B fLf$. Therefore the ordinary area expansion along the normal graph is
+\[
+ |B_\varepsilon|_{g_\varepsilon}=4\pi(2M)^2+
+ \varepsilon^2\left(A_h+\tfrac12\int_BuLu\dd A\right)+o(\varepsilon^2).
+\]
+The invariant mass squared has quadratic coefficient $2ME_2-|P_1|^2$. Multiply \eqref{eq:massflux} by $2M$, use $4M\kappa=1$ and substitute \eqref{eq:staticpair}. The two terms that cancel the area displacement and the invariant momentum correction are, respectively, $2M\kappa\int_BuLu=\tfrac12\int_BuLu$ and $2M(8\pi/M)|P_1|^2=16\pi|P_1|^2$. This gives \eqref{eq:massarea}. Since $A_{\min}(\varepsilon)\le |B_\varepsilon|$ (also for strictly exterior cuts by the boundary collar approximation), the lower-limit assertion follows without assuming differentiability of the minimum.
+\end{proof}
+
+\section{Relation to other mass--area arguments and limitations}
+The quadratic test above belongs to the perturbative use of the static equations. Kopi\'nski and Tafel \cite{kt1,kt2} study axially symmetric conformally flat perturbations, including nonmaximal data in their second paper, and also take momentum into account. Their work is relevant precedent; the present calculation uses a different restricted Taylor regime, with no first-order metric variation and an explicitly moving fixed-sign boundary. We claim no priority and do not infer any higher-order or all-data conclusion from the quadratic coefficient.
+
+Carrasco and Mars \cite[Theorem 1 and Appendix A]{cm} construct Kruskal slices with a generalized apparent horizon of area greater than $16\pi M^2$. Their condition is $H=|\tr_Sk|$, not a fixed-sign marginal equation on each component. In their small-parameter construction the tangential trace changes sign across the equator (its first coefficient is proportional to the signed axial coordinate, as computed in Appendix A). Consequently the boundary equation used in Theorem~\ref{thm:quadratic} is not satisfied by that generalized horizon with a single sign. If a modification of such data is proposed by reversing the second fundamental form in one region, the momentum constraint and smooth matching have to be checked. Theorem~\ref{thm:quadratic} tests a modification only after the regular family, fixed-sign boundary equation, dominant energy condition and end-flux expansions have been supplied. It gives no exclusion for a singular smoothing limit or a quadratic null direction, and no existence theorem for any modified data. The example of Theorem~\ref{thm:main} instead has a bifurcation-sphere boundary, obeys the fixed-sign outermost condition, and attains equality with an already known Schwarzschild embedding.
+
+Area-envelope arguments also arise in proposed general spacetime Penrose proofs \cite{openai}. Formula \eqref{eq:envelope} is justified here by an explicit compact family of metrics and an actual smooth obstacle, including all contact-allowed minimizers. The formal scalar and flux estimates in \cite{lean} have a separate scope; they do not construct these geometric minimizers, supply a general constrained variation or prove a global rigidity theorem. The conclusions of this note use the Schwarzschild geometry directly. In arbitrary initial data, existence and compactness of the geometric comparison solutions, identification of the correct minimizing frontier under constrained variations, and recovery of a stationary or static exterior require their own proofs. No general spacetime Penrose claim is made here.
+
+\paragraph{AI assistance and verification scope.}
+This manuscript was prepared and checked with substantial AI assistance, including algebraic derivations, literature comparison, proof organization and LaTeX preparation. The geometric arguments and the quadratic coefficient calculation are mathematical proofs under their stated hypotheses, not a new machine-checked formalization. No claim of priority is made. The contacts above are the correspondence byline.
+
+\begin{thebibliography}{9}
+\bibitem{problem} MathDB, \emph{Spacetime Penrose inequality}, problem 405787, \url{https://mathdb.com/p/405787/spacetime-penrose-inequality}. Used only to specify the boundary and minimum-area conventions.
+\bibitem{cm} A. Carrasco and M. Mars, A counter-example to a recent version of the Penrose conjecture, \emph{Classical and Quantum Gravity} \textbf{27} (2010), 062001. \href{https://arxiv.org/abs/0911.0883}{arXiv:0911.0883v2}, Theorem 1 and Appendix A.
+\bibitem{hi} G. Huisken and T. Ilmanen, The inverse mean curvature flow and the Riemannian Penrose inequality, \emph{J. Differential Geom.} \textbf{59} (2001), 353--437. \href{https://doi.org/10.4310/jdg/1090349447}{DOI:10.4310/jdg/1090349447}. Regularity Theorem 1.3(ii)--(iii), pp.~369--370; contact mean curvature, Eq.~(1.15), p.~372.
+\bibitem{afp} L. Ambrosio, N. Fusco and D. Pallara, \emph{Functions of Bounded Variation and Free Discontinuity Problems}, Oxford University Press, 2000. Measure continuity for one-homogeneous integrands and compactness, lower semicontinuity and Gauss--Green for sets of finite perimeter.
+\bibitem{gt} D. Gilbarg and N. S. Trudinger, \emph{Elliptic Partial Differential Equations of Second Order}, Springer, 2001. Local regularity and comparison for elliptic graph equations and Poisson estimates.
+\bibitem{kt1} J. Kopi\'nski and J. Tafel, The Penrose inequality for perturbations of the Schwarzschild initial data, \emph{Classical and Quantum Gravity} \textbf{37} (2020), 015012. \href{https://arxiv.org/abs/1912.01301}{arXiv:1912.01301}.
+\bibitem{kt2} J. Kopi\'nski and J. Tafel, The Penrose inequality for nonmaximal perturbations of the Schwarzschild initial data, 2019 preprint, \href{https://arxiv.org/abs/1912.12890}{arXiv:1912.12890}.
+\bibitem{openai} OpenAI, \emph{The spacetime Penrose inequality with charge and original-data rigidity}, preprint, 5 October 2026. \href{https://github.com/openai/math/tree/main/preprints/The-spacetime-Penrose-inequality-with-charge-and-original-data-rigidity-October-5-2026}{Public manuscript and TeX sources}, especially the sections on enclosing cuts and equality variations. Its global theorem is not used here.
+\bibitem{lean} \emph{Penrose}, supporting-estimates Lean module and README, \url{https://github.com/cosmosgeek0/Penrose}. In particular the public declarations \texttt{compactFrontierPenalty}, \texttt{noncompactAreaEnvelope} and the conditional stationary-twist criteria. No formal verification of the examples in this note is claimed.
+\end{thebibliography}
+\end{document}
