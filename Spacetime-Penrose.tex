@@ -69,7 +69,7 @@ A fixed-filling approach to the\\[2pt] spacetime Penrose inequality\par}
 \vspace{3mm}
 \noindent{\large\color{dim}Invariant mass, minimum enclosing area and original-data rigidity\par}
 \vspace{5mm}
-\noindent{\color{teal}Proof candidate\quad$\cdot$\quad Revision 9\quad$\cdot$\quad 12 December 2026}\\[5pt]
+\noindent{\color{teal}Proof candidate\quad$\cdot$\quad Revision 10\quad$\cdot$\quad 12 December 2026}\\[5pt]
 {\small\color{dim}\texttt{admin@cosmosgeek.org}\qquad\texttt{b321014@iiit-bh.ac.in}}
 \vspace{0mm}
 
@@ -1239,14 +1239,35 @@ of the constant lower plateau. Direct differentiation of the flux gives
                   &+\tr(AP^2)+\angles{k,P}-k(w,w)\tr P .
  \label{eq:flooridentity}
 \end{align}
-For the computation use $2d\log Y=2dt+P(w,\cdot)$ on this plateau,
-$\D_iw^j=P_{ia}A^{aj}$ and
-$u_0^{-1}\Div(u_0 A)=-(\tr_A P)w$ at the minimum. Differentiate
-$\tr_A(P+k)=h$ along $w$ and commute the third derivatives of $h$.
-Equivalently subtract the stationary scalar identity in
-\cite[section on the filled system]{oainum} from \eqref{eq:curv} below.
-The identity $h-\tau=\tr_A P-k(w,w)$ reduces the quadratic remainder
-to the second line of \eqref{eq:flooridentity}.
+Here is a direct derivation at the minimum. Put $C_0=P+k$.
+On this plateau $2d\log Y=2dt+P(w,\cdot)$ and
+$\D_iw^j=P_{ib}A^{bj}$. The product rule gives
+$u_0^{-1}\Div(u_0 A)=-(\tr_A P)w$ at the critical point.
+Thus differentiating $V=u_0A(2\D t+C_0w)$ gives
+\[
+ \frac{\Div V}{u_0}
+ =2\tr_A\Hess t-(\tr_A P)C_0(w,w)
+  +\tr(A P A C_0)+A^{ij}w^b\D_i(C_0)_{jb}.
+\]
+Because $w^iw^jw^b$ is symmetric, the rank-one correction in $A$
+drops out of the commutator in $i,b$. The $k$ contribution is $J(w)$.
+For $P$, commuting the Hessian of $h$ before dividing by $S_h$
+gives $\Ric_g(w,w)$. The derivative of the denominator contributes
+$P(w,w)\tr P-|Pw|^2$, since $d\log S_h=P(w,\cdot)$. Hence
+\begin{align*}
+ A^{ij}w^b\D_i(C_0)_{jb}
+  ={}& A^{ij}\D_w(C_0)_{ij}+\Ric_g(w,w)+J(w)\\
+     &+P(w,w)\tr P-|Pw|^2 .
+\end{align*}
+Differentiating $\tr_A C_0=h$ along $w$ identifies the first term
+as $|dh|^2/S_h+2\angles{A P w,C_0w}$. The remaining cancellation is
+\[
+ \tr(A P A C_0)+2\angles{A P w,C_0w}
+      =\angles{P,C_0}-P(w,w)C_0(w,w).
+\]
+Inserting $\tr_A P=\tr P-P(w,w)$ now gives
+\eqref{eq:flooridentity}. No division by $|w|$ occurs, so the
+calculation includes a critical point of $h$.
 
 Put $B_P=P-(\tr P)w\otimes w$, and let $L_wx=w\times x$ in a local
 orthonormal frame. The following square completion is independent of
@@ -2066,6 +2087,7 @@ round sphere. Setting $r=2m/(1-N^2)$ and undoing the conformal change gives
                  N^2=1-2m/r .
 \end{equation}
 
+\clearpage
 \subsection{The original differentiable structure}
 The open base is simply connected. There is a global function $B_0$
 with $dB_0=-\alpha/W$. The change $T=z+B_0$ gives the Schwarzschild

@@ -202,6 +202,13 @@ original-data rigidity*.
   variation bounds, height decay and the subcritical trace equation
   in `PairFrame` as inputs. It does not infer these from weak regularity.
 
+* `Penrose.Plateau.Jet.divergence` derives the critical-point
+  cancellation from the differentiated height law and curvature
+  commutator in an adapted frame. `Penrose.Plateau.lowerBound`
+  excludes the full lower plateau, using compactness of its sublevel
+  set and the local hypotheses of `MinimumData`. The area comparison
+  `planeArea` uses the rank-one determinant ratios.
+
 Application to the prize requires the comparison exterior, the derivation
 of the stationary data at equality, the geometric realization of these
 hypotheses, and the Schwarzschild identification of the original slice.
@@ -14609,3 +14616,249 @@ theorem uniformUncapping [ProperSpace X] (C B R : ℝ) (hc : 1 ≤ C)
 
 end
 end Penrose.TwoPoint
+
+namespace Penrose.Plateau
+open Set Filter
+open scoped Topology
+noncomputable section
+
+/-- A symmetric spatial tensor in a frame whose third axis follows w. -/
+structure Form where
+  xx : ℝ
+  yy : ℝ
+  zz : ℝ
+  xy : ℝ
+  xz : ℝ
+  yz : ℝ
+
+namespace Form
+
+def pairing (P K : Form) :=
+  P.xx*K.xx + P.yy*K.yy + P.zz*K.zz + 2*(P.xy*K.xy + P.xz*K.xz + P.yz*K.yz)
+def normSq (P : Form) := pairing P P
+def tr (P : Form) := P.xx + P.yy + P.zz
+def trA (P : Form) (v : ℝ) := P.xx + P.yy + (1-v)*P.zz
+def energy (P : Form) (v : ℝ) :=
+  P.xx^2 + P.yy^2 + 2*P.xy^2 + (2-v)*(P.xz^2+P.yz^2) + (1-v)*P.zz^2
+def remainder (P K : Form) (v : ℝ) := P.energy v + P.pairing K - v*K.zz*P.tr
+
+theorem normSq_nonneg (P : Form) : 0 ≤ P.normSq := by
+  unfold normSq pairing
+  nlinarith only [sq_nonneg P.xx, sq_nonneg P.yy, sq_nonneg P.zz, sq_nonneg P.xy,
+    sq_nonneg P.xz, sq_nonneg P.yz]
+
+def shifted (P K : Form) (v : ℝ) : Form :=
+  ⟨P.xx+3/2*K.xx, P.yy+3/2*K.yy, P.zz-v*P.tr+3/2*K.zz,
+   P.xy+3/2*K.xy, P.xz+3/2*K.xz, P.yz+3/2*K.yz⟩
+
+theorem floorSquare (P K : Form) (v : ℝ) :
+    3 * (P.remainder K v + 3/4*K.normSq) =
+    (shifted P K v).normSq + 2*(1-v)*P.normSq +
+    v*((P.xx-P.yy)^2 + 4*P.xy^2 + P.xz^2 + P.yz^2) + (1-v)*v*P.tr^2 := by
+  unfold remainder energy normSq pairing shifted tr
+  ring
+
+theorem remainder_lower (P K : Form) (v : ℝ) (hv : v ∈ Icc 0 1) :
+    -(3/4)*K.normSq ≤ P.remainder K v := by
+  have hd := sub_nonneg.mpr hv.2
+  have h := (shifted P K v).normSq_nonneg
+  have hg := P.normSq_nonneg
+  have h₀ := hv.1
+  have hc : 0 ≤ 3 * (P.remainder K v + 3/4*K.normSq) := by
+    rw [floorSquare]
+    positivity
+  linarith
+
+def csum (P K : Form) : Form :=
+  ⟨P.xx+K.xx, P.yy+K.yy, P.zz+K.zz, P.xy+K.xy, P.xz+K.xz, P.yz+K.yz⟩
+
+/-- Diagonal contraction of the product-rule term A^{ij} C_{jℓ} ∇ᵢ w^ℓ. -/
+def cross (P C : Form) (v : ℝ) :=
+  P.xx*C.xx + P.yy*C.yy + 2*P.xy*C.xy +
+  2*(1-v)*(P.xz*C.xz+P.yz*C.yz) + (1-v)^2*P.zz*C.zz
+
+/-- The term subtracted when differentiating the inverse graph metric. -/
+def variation (P C : Form) (v : ℝ) :=
+  2*v*(P.xz*C.xz + P.yz*C.yz + (1-v)*P.zz*C.zz)
+
+def normalizeError (P : Form) (v : ℝ) :=
+  v*(P.zz*(P.xx+P.yy)-P.xz^2-P.yz^2)
+
+theorem productCancellation (P K : Form) (v : ℝ) :
+    let C := csum P K
+    P.cross C v - P.trA v * v * C.zz + P.variation C v + P.normalizeError v =
+      P.remainder K v := by
+  dsimp only [cross, trA, variation, normalizeError, csum, remainder, energy, pairing, tr]
+  ring
+
+end Form
+
+/-- The required normal-coordinate derivatives at a critical point
+of t. The letters h1,h2 are the two transverse derivatives of
+Hess(h)_{i3}, divided by S after differentiating. The form h3
+is the axial derivative of the Hessian with the same normalization.
+The letters k1,k2,k3 denote the analogous derivatives of k. -/
+structure Jet where
+  P : Form
+  K : Form
+  T : Form
+  h1 : ℝ
+  h2 : ℝ
+  h3 : Form
+  k1 : ℝ
+  k2 : ℝ
+  k3 : Form
+  a : ℝ
+  S : ℝ
+
+namespace Jet
+variable (j : Jet)
+
+def total := j.P.csum j.K
+
+def along := j.h3.trA (j.a^2) + j.k3.trA (j.a^2) -
+  j.a*j.P.zz*j.P.trA (j.a^2)
+
+def momentum := j.k1+j.k2-j.k3.xx-j.k3.yy
+
+def through := j.h1 + j.k1 - j.a*j.P.xz^2 + j.h2 + j.k2 - j.a*j.P.yz^2 +
+  (1-j.a^2)*(j.h3.zz+j.k3.zz-j.a*j.P.zz^2)
+
+/-- Components of div V divided by HY, including the terms from
+differentiating H Y and A before their cancellation. -/
+def normalizedFlux :=
+  let d := 1-j.a^2
+  let C := j.total
+  let P := j.P
+  2*j.T.trA (j.a^2) + j.a*j.through + P.cross C (j.a^2) +
+    j.a^2*(P.xz*C.xz+P.yz*C.yz+d*P.zz*C.zz) -
+    j.a^2*(P.xx+P.yy+d*P.zz)*C.zz -
+    j.a^2*(C.xz*P.xz+C.yz*P.yz+d*C.zz*P.zz)
+
+theorem commuted (ric : ℝ) (hr : j.h1+j.h2-j.h3.xx-j.h3.yy = j.a*ric) :
+    j.a*j.through = j.a*j.along + j.a^2*ric + j.a*j.momentum +
+      j.P.normalizeError (j.a^2) := by
+  unfold through along momentum Form.trA Form.normalizeError
+  linarith only [congrArg (fun t => j.a * t) hr]
+
+theorem divergence (ric : ℝ) (hr : j.h1+j.h2-j.h3.xx-j.h3.yy = j.a*ric)
+    (hh : j.a*j.along - j.P.variation j.total (j.a^2) = j.S*j.a^2) :
+    j.normalizedFlux = 2*j.T.trA (j.a^2) + j.S*j.a^2 + j.a^2*ric + j.a*j.momentum +
+      j.P.remainder j.K (j.a^2) := by
+  have hp : j.P.cross j.total (j.a^2) - j.P.trA (j.a^2) * j.a^2 * j.total.zz +
+      j.P.variation j.total (j.a^2) + j.P.normalizeError (j.a^2) = j.P.remainder j.K (j.a^2) :=
+    j.P.productCancellation j.K (j.a^2)
+  unfold normalizedFlux
+  rw [j.commuted ric hr, ← hp]
+  simp only [Form.trA]
+  linarith only [hh]
+
+def loss (ρ : ℝ) := ρ + 3/4*j.K.normSq
+def cost (ρ ric : ℝ) := j.loss ρ + |j.momentum| + |ric|
+
+theorem floorEstimate (ρ ric f ε : ℝ) (hρ : 0 ≤ ρ)
+    (ha : j.a ∈ Icc 0 1) (hS : 0 < j.S) (hε : 0 ≤ ε)
+    (hsq : j.S^2 = ε^2+(j.S*j.a)^2)
+    (ht : 0 ≤ j.T.trA (j.a^2))
+    (hr : j.h1+j.h2-j.h3.xx-j.h3.yy = j.a*ric)
+    (hh : j.a*j.along - j.P.variation j.total (j.a^2) = j.S*j.a^2)
+    (hf : j.S*(ρ-j.normalizedFlux) = f) :
+    f + (j.S*j.a)^2 / 2 ≤ ε*j.loss ρ + (j.cost ρ ric)^2 / 2 := by
+  obtain ⟨h₀,h₁⟩ := ha
+  have h₂ : j.a^2 ≤ 1 := by nlinarith
+  have ha₂ : j.a^2 ≤ j.a := by nlinarith
+  have hq := j.P.remainder_lower j.K (j.a^2) ⟨sq_nonneg _,h₂⟩
+  have hl : 0 ≤ j.loss ρ := add_nonneg hρ (mul_nonneg (by norm_num) j.K.normSq_nonneg)
+  have hw : j.S ≤ ε + j.S*j.a := by
+    apply (sq_le_sq₀ hS.le (by positivity)).mp
+    nlinarith only [hsq,mul_nonneg hε (mul_nonneg hS.le h₀)]
+  have hc : j.S*j.a^2 - j.a*(|j.momentum|+|ric|) - 3/4*j.K.normSq ≤ j.normalizedFlux := by
+    rw [j.divergence ric hr hh]
+    linarith only [ht,hq,mul_le_mul_of_nonneg_left (neg_abs_le j.momentum) h₀,
+      mul_le_mul_of_nonneg_left (neg_abs_le ric) (sq_nonneg j.a),
+      mul_le_mul_of_nonneg_right ha₂ (abs_nonneg ric)]
+  have hy := sq_nonneg (j.S*j.a-j.cost ρ ric)
+  have hb := mul_le_mul_of_nonneg_right hw hl
+  unfold cost loss at *
+  linarith only [hf,hy,hb,mul_le_mul_of_nonneg_left hc hS.le]
+
+end Jet
+variable {X : Type} [TopologicalSpace X]
+
+/-- The three paths realize the diagonal Hessian entries of t.
+The trace derivative, curvature commutation and scalar equation
+are the local geometric input, prior to taking any trace estimate. -/
+structure MinimumData (t : X → ℝ) (x : X) (κ : ℝ) where
+  j : Jet
+  ε : ℝ
+  s : ℝ
+  ρ : ℝ
+  ric : ℝ
+  eRange : ε ∈ Icc 0 1
+  source : 0 < s
+  density : 0 ≤ ρ
+  tilt : j.a ∈ Icc 0 1
+  width : 0 < j.S
+  slope : j.S^2 = ε^2+(j.S*j.a)^2
+  commute : j.h1+j.h2-j.h3.xx-j.h3.yy = j.a*ric
+  height : j.a*j.along - j.P.variation j.total (j.a^2) = j.S*j.a^2
+  scalar : j.S * (ρ-j.normalizedFlux) = κ * Real.exp (-t x) * s
+  strict : j.loss ρ + (j.cost ρ ric)^2/2 < κ*s
+  axes : ∀ b ∈ ({j.T.xx,j.T.yy,j.T.zz} : Set ℝ), ∃ γ : ℝ → X,
+    γ 0 = x ∧ ContDiffAt ℝ 2 (t ∘ γ) 0 ∧ deriv (deriv (t ∘ γ)) 0 = b
+
+private theorem secondLower {f : ℝ → ℝ} (h : IsMinOn f univ 0) (hf : ContDiffAt ℝ 2 f 0) :
+    0 ≤ deriv (deriv f) 0 := by
+  have hl : IsLocalMax (fun a => (0 : ℝ) - f a) 0 := by
+    change ∀ᶠ a in 𝓝 (0:ℝ), 0 - f a ≤ 0 - f 0
+    exact Eventually.of_forall fun a => sub_le_sub_left (h (mem_univ a)) _
+  have he := (Penrose.TwoPoint.jet_compare (fun _ => 0) f hl contDiffAt_const hf).2
+  simpa using he
+
+theorem lowerBound (t : X → ℝ) (κ b : ℝ) (hb : b ≤ 0) (hκ : 0 ≤ κ)
+    (hc : Continuous t) (hk : IsCompact {x | t x ≤ b})
+    (hj : ∀ x, t x ≤ b → IsMinOn t univ x → Nonempty (MinimumData t x κ)) :
+    ∀ x, b < t x := by
+  intro y
+  by_contra! hy
+  obtain ⟨x,hx,hmin⟩ := hk.exists_isMinOn ⟨y,hy⟩ hc.continuousOn
+  change t x ≤ b at hx
+  have ho : IsMinOn t univ x := by
+    intro z _
+    by_cases hz : t z ≤ b
+    · exact hmin hz
+    · exact hx.trans (le_of_not_ge hz)
+  obtain ⟨p⟩ := hj x hx ho
+  have hn (a : ℝ) (ha : a ∈ ({p.j.T.xx,p.j.T.yy,p.j.T.zz} : Set ℝ)) : 0 ≤ a := by
+    obtain ⟨γ,hγ,hs,he⟩ := p.axes a ha
+    rw [← he]
+    refine secondLower ?_ hs
+    intro r _
+    simp only [Function.comp_apply,hγ]
+    exact ho (mem_univ _)
+  have ha := p.tilt
+  have hd : 0 ≤ 1-p.j.a^2 := by nlinarith [ha.1,ha.2]
+  have hT : 0 ≤ p.j.T.trA (p.j.a^2) :=
+    add_nonneg (add_nonneg (hn _ (by simp)) (hn _ (by simp))) (mul_nonneg hd (hn _ (by simp)))
+  have he := p.j.floorEstimate p.ρ p.ric _ p.ε p.density ha p.width p.eRange.1
+    p.slope hT p.commute p.height p.scalar
+  have hl : 0 ≤ p.j.loss p.ρ :=
+    add_nonneg p.density (mul_nonneg (by norm_num) p.j.K.normSq_nonneg)
+  have hm := mul_le_of_le_one_left hl p.eRange.2
+  have hf := mul_le_mul_of_nonneg_right (le_mul_of_one_le_right hκ
+    (Real.one_le_exp_iff.mpr (neg_nonneg.mpr (hx.trans hb)))) p.source.le
+  linarith only [he, p.strict, hm, hf, sq_nonneg (p.j.S*p.j.a)]
+
+theorem planeArea (t b Y D Z : ℝ) (ht : b ≤ t) (hD : 1 ≤ D)
+    (hZ : 1 ≤ Z) (hZD : Z ≤ D) (hy : Y^2 = Real.exp (2*t)*Real.sqrt D) :
+    Real.exp (2*b) ≤ Y^2 * Real.sqrt (Z/D) ∧ Y^2 * Real.sqrt (Z/D) ≤ Y^2 := by
+  have hd := zero_lt_one.trans_le hD
+  constructor
+  · rw [hy, mul_assoc, ← Real.sqrt_mul hd.le, mul_div_cancel₀ _ hd.ne']
+    exact (Real.exp_le_exp.mpr (mul_le_mul_of_nonneg_left ht (by norm_num : (0:ℝ) ≤ 2))).trans
+      (le_mul_of_one_le_right (Real.exp_pos _).le (Real.one_le_sqrt.mpr hZ))
+  · exact mul_le_of_le_one_right (sq_nonneg Y)
+      (Real.sqrt_le_one.mpr ((div_le_one hd).mpr hZD))
+
+end
+end Penrose.Plateau
