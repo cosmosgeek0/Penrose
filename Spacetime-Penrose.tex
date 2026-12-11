@@ -69,7 +69,7 @@ A fixed-filling approach to the\\[2pt] spacetime Penrose inequality\par}
 \vspace{3mm}
 \noindent{\large\color{dim}Invariant mass, minimum enclosing area and original-data rigidity\par}
 \vspace{5mm}
-\noindent{\color{teal}Proof candidate\quad$\cdot$\quad Revision 6\quad$\cdot$\quad 12 December 2026}\\[5pt]
+\noindent{\color{teal}Proof candidate\quad$\cdot$\quad Revision 8\quad$\cdot$\quad 12 December 2026}\\[5pt]
 {\small\color{dim}\texttt{admin@cosmosgeek.org}\qquad\texttt{b321014@iiit-bh.ac.in}}
 \vspace{0mm}
 
@@ -649,34 +649,107 @@ Lemma~\ref{lem:oneembedding} below. The preceding bound gives injectivity, and t
 alternative gives surjectivity. Apply it to $z=Y-1$ with right side
 $f_n+\Div b_0-c_0$.
 
-Test \eqref{eq:linear} by $-\min(Y_-/\delta,1)$ and repeat
-\eqref{eq:clip}. The forcing term is nonpositive in this test, so
-$\int c_0Y_-=0$. Hence $b_0Y_-=0$. Testing by $-Y_-$ gives $Y\ge0$.
+\begin{lemma}[Sign before regularity]\label{lem:weak-sign}
+Suppose the external forcing is nonnegative, $c_0\ge0$, and the
+drift vanishes wherever $c_0=0$. Every weak solution of
+\eqref{eq:linear} with $Y-1\in\dot H^1$ satisfies $Y\ge0$ almost
+everywhere.
+\end{lemma}
+\begin{proof}
+Put $m=Y_-=\max(-Y,0)$ and, for $0<\delta\le1$, test with
+\[
+ N_\delta(Y)=-\left(\frac m{\delta+m}\right)^2,\qquad
+ N_\delta'(Y)=\frac{2\delta m}{(\delta+m)^3}.
+\]
+The function of $z=Y-1$ is $C^1$, vanishes at zero and has derivative
+bounded by $2/\delta$. It is admissible by the chain rule in
+Section~\ref{sec:completion}. We have $Y^2N_\delta'\le2\delta$ and
+$N_\delta\le N_1\le0$. Young's inequality gives
+\[
+ N_\delta'\angles{B\D Y+b_0Y,\D Y}\ge
+ -\frac{Y^2 N_\delta'}{2\lambda_*}|b_0|^2
+ \ge-\frac{\delta}{\lambda_*}|b_0|^2 .
+\]
+On the negative set, $(c_0Y-f_n)N_\delta\ge c_0YN_1\ge0$,
+and off it both tests vanish. Hence the fixed density
+$U=c_0YN_1$ is integrable by the unit test and satisfies
+$0\le\int U\dd V\le\delta\norm{b_0}_2^2/\lambda_*$ for every
+$\delta$. It vanishes almost everywhere. Both $c_0$ and $b_0$
+therefore vanish almost everywhere on $\{Y<0\}$.
+
+Apply the unit test again. This time the integrand dominates
+$\lambda_* N_1'|dY|^2\ge(\lambda_*/2)|dN_1|^2$ since
+$0\le N_1'\le2$. The energy of $N_1$ is zero. The homogeneous
+Sobolev inequality forces $N_1=0$ almost everywhere, proving the
+assertion without a strict lower bound on $f_n$.
+\end{proof}
 
 \paragraph{Polynomial supremum bound.}
-For $a\ge2$ set $E_a=\{Y>a\}$. Testing by $(Y-a)_+$ and using
-$Y\le2|z|$ on $E_a$ gives
+Here is an estimate using only $C^1$ tests with bounded derivative.
+Write $B_*'=\norm{b_0}_\infty$, $L=\norm{f_n}_\infty$,
+$S_6=(C_S\norm{dz}_2)^6$, $E_a=\{z>a\}$, and $V(a)=|E_a|$.
+For $a\ge1$ and $s_1>0$ let $q=(z-a)_+$ and test with
 \[
- \norm{d(Y-a)_+}_2\le\lambda_*^{-1}
- \left(C_S\norm{f_n}_\infty |E_a|^{5/6}
-              +2\norm{b_0}_\infty\norm z_6 |E_a|^{1/3}\right).
+ T=s_1\left(\frac{q}{s_1+q}\right)^2,\qquad
+ T'=\frac{2s_1^2 q}{(s_1+q)^3}.
 \]
-Here $C_S$ is the fixed Sobolev constant. For $a'>a$ it follows that
-$(a'-a)|E_{a'}|^{1/6}\le D_n|E_a|^{1/3}$ with $D_n$ polynomial,
-since $|E_2|\le\norm z_6^6$. For
-$a_j=2+4D_n|E_2|^{1/6}(1-2^{-j})$, induction gives
-$|E_{a_j}|\le2^{-6j}|E_2|$. Thus for some fixed exponent $B_*$,
+Thus $0\le T'\le2$, both $T,T'$ vanish off $E_a$, and
+$T\ge s_1/4$ on $E_{a+s_1}$. On $E_a$ one has
+$0\le T\le z\le z^2$ and $Y\le2z$. Absorb the drift with half the
+principal energy using Young's inequality. Since $(T')^2\le2T'$,
+\[
+ \frac{\lambda_*}{4}\int |dT|^2\dd V
+ \le \left(L+\frac{4(B_*')^2}{\lambda_*}\right)\int_{E_a} z^2\dd V .
+\]
+Let $D_*$ be the coefficient on the right divided by $\lambda_*/4$.
+H\"older gives $(\int_{E_a}z^2\dd V)^3\le S_6 V(a)^2$, also valid
+if $V(a)=0$. By \eqref{eq:core-bound} we have, with a harmless
+enlargement of the constant,
+\[
+ s_1^6 V(a+s_1)\le C_* V(a)^2,\qquad
+ C_*=8\cdot4^6 C_S^6 D_*^3 S_6 .
+\]
+Set $D_1=4(1+C_* S_6)$ and $a_j=1+D_1(1-2^{-j})$.
+Since $V(1)\le S_6$ and $D_1^6\ge2^{12}C_* S_6$, induction with
+$s_1=D_1 2^{-j-1}$ gives $V(a_j)\le S_6 2^{-6j}$.
+Monotonicity yields $V(1+D_1)=0$, with no assumption of continuity
+of the distribution function. The inverse estimate above bounds
+$\norm{dz}_2$ uniformly over trials. All constants grow at most
+polynomially in $n$ at fixed cap, so for some fixed $B_*$,
 \begin{equation}\label{eq:sup}
-                    \norm Y_\infty\le Cn^{B_*}.
+                    \norm Y_\infty\le 2+D_1\le Cn^{B_*}.
 \end{equation}
 
 \subsection{The frozen height equation}
-Use the newly solved scalar $Y$ in
+Let $\xi_0=P_K(dh_0)$ and use the newly solved scalar $Y$. We take
+the scalar derivative of the \emph{original} flux at the truncated
+slope on the right side. Write $r=|\xi_0|$ and evaluate $p,\epsilon$
+at $(\widehat Y,r)$. Put
+\begin{gather*}
+ D_r=2\epsilon^2+(2+p)r^2,\qquad
+ B_Y(Y,\xi_0)=\frac{2p\epsilon^2\,\xi_0^\sharp}
+   {\widehat Y D_r\sqrt{\epsilon^2+r^2}},\\
+ R_0=\tr_{A(Y,\xi_0)} k-\angles{B_Y(Y,\xi_0),dY}.
+\end{gather*}
+To derive the formula, differentiate $\mathcal R_Y(t)=r^2$ at fixed
+$r$ for $Y>Y_0$. This gives $t_Y=2(\epsilon^2+r^2)/(Y D_r)$.
+Since $\epsilon_Y=-p\epsilon t_Y$, one obtains
+$B_Y=\partial_Y(\xi_0^\sharp/S_{\xi_0})$. The extension is zero
+below $Y_0$, where $p=0$. It is smooth through the threshold and
+satisfies $|B_Y|\le P_*/Y_0$. For $|\xi_0|\le K$ it agrees with
+$W_Y$. This is the only range in which we need equality of the two
+derivatives.
+
+For clarity, the trace and ellipticity bounds use the same field.
+Set $b_*=(2+p)/D_r$. In an orthonormal frame,
 \[
- R_0=\tr_{A(Y,P_K(dh_0))}k
-       -\angles{W_Y(Y,P_K(dh_0)),dY}.
+ A=I-b_*\xi_0\otimes\xi_0,\qquad
+ \tr_A k=\tau-b_*k(\xi_0^\sharp,\xi_0^\sharp),\qquad
+ 1-b_*r^2=\frac{2\epsilon^2}{D_r}>0 .
 \]
-This function has a uniform $L^2$ bound for fixed $n,K$. Minimize on
+In particular $\norm A_{\rm op}\le1$ and the trace is supported on
+the fixed support of $k$. Thus $R_0$ has a uniform $L^2$ bound for
+fixed $n,K$. Minimize on
 $H^1$ the strictly convex functional
 \[
  \int_{M_f}\bigl[\Psi(Y,|dh|)+h^2/2-R_0h\bigr]\dd V.
@@ -1070,7 +1143,8 @@ the forcing is strictly positive. Hence $Y>0$.
 Uniform local estimates on the end and the global integrability bounds
 give $Y\to1$ and $h,dh\to0$. At a point with $|dh|<K$, expansion of
 the divergence in \eqref{eq:capped} cancels $W_Y(Y,dh)\cdot dY$
-against the forcing correction. Formula \eqref{eq:convex} then gives
+against the forcing correction, since $P_K(dh)=dh$ and
+$B_Y(Y,dh)=W_Y(Y,dh)$ there. Formula \eqref{eq:convex} then gives
 \eqref{eq:height}. At height extrema $dh=0$, so
 $\norm h_\infty\le\norm{\tr k}_\infty$.
 

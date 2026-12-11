@@ -1,4 +1,7 @@
 
+
+
+
 import Mathlib.Topology.Connected.Clopen
 import Mathlib.Topology.Compactness.Compact
 import Mathlib.Analysis.FunctionalSpaces.SobolevInequality
@@ -164,6 +167,32 @@ original-data rigidity*.
   This identification is pointwise, not a bound on the solution gradient.
   The scalar and graph source fields remain subject to the hypotheses
   of the preceding construction.
+
+* `Penrose.Sobolev.FilledFields.cappedPair` proves existence of a
+  simultaneous weak pair with the actual coefficient formulas on a
+  filled manifold. The right side of the height equation evaluates
+  the row of the original flux at the truncated trial slope. The slope
+  cutoff and the radial cutoff agree with their unmodified formulas
+  on the inner ball. See `Compression.rowFactor_hasDerivAt` and
+  `Compression.uncut_flux` for the scalar derivative and flux there.
+  `FilledFields` takes a measurable representation of the second form
+  and its trace, the fixed reaction and load, their support and size
+  bounds, and the switch. The geometric hypotheses on the filling,
+  the construction of these inputs, regularity, and removal of the
+  slope cap are separate from this weak existence result.
+
+* `Penrose.Sobolev.FilledFields.nonnegativeCappedPair` proves
+  nonnegativity of the unit-shifted scalar before regularity.
+  The sign argument uses two smooth saturating tests, the reaction
+  margin on the drift support, and nonnegativity of the forcing.
+
+* `Penrose.Sobolev.FilledFields.boundedCappedPair` proves an essential
+  upper bound for the scalar as well as nonnegativity and both weak
+  equations. `FilledFields.uniformScalar` obtains a bound common to
+  all weak scalar solutions at fixed data and slope cap, using the
+  Riesz residual identity and an explicit superlevel iteration.
+  Uniformity across changing fillings or compression parameters is
+  not asserted by these declarations.
 
 Application to the prize requires the comparison exterior, the derivation
 of the stationary data at equality, the geometric realization of these
@@ -12391,5 +12420,1602 @@ theorem coupledWithRadialFlux [CompleteSpace V] [T2Space M] [BorelSpace M] [IsMa
     (c.jetMeas (geom₀.bound r₀) (geom₀.atlas r₀))
 
 end Compression
+end
+end Penrose.Sobolev
+
+namespace Penrose.Sobolev
+
+variable {V : Type} [NormedAddCommGroup V] [InnerProductSpace ℝ V]
+
+/-- The identity minus a scalar multiple of the rank-one map in the direction of z. -/
+noncomputable def axialBlock (z : V) (b : ℝ) : V →L[ℝ] V :=
+  ContinuousLinearMap.id ℝ V - b • InnerProductSpace.rankOne ℝ z z
+
+@[simp] theorem axialBlock_apply (z : V) (b : ℝ) (v : V) :
+    axialBlock z b v = v - (b * inner ℝ z v) • z := by
+  simp [axialBlock, smul_smul]
+
+theorem continuous_axialBlock :
+    Continuous (fun p : V × ℝ => axialBlock p.1 p.2) := by
+  unfold axialBlock
+  apply continuous_const.sub
+  apply continuous_snd.smul
+  exact ((InnerProductSpace.rankOne ℝ (E := V) (F := V)).continuous.comp continuous_fst).clm_apply
+    continuous_fst
+
+/-- Contraction and coercivity bounds for the rank-one correction. -/
+theorem axialBlock_estimates (z : V) (b : ℝ) (hb : 0 ≤ b) (hz : b * ‖z‖ ^ 2 ≤ 1) :
+    ‖axialBlock z b‖ ≤ 1 ∧
+      ∀ v, (1 - b * ‖z‖ ^ 2) * ‖v‖ ^ 2 ≤ inner ℝ (axialBlock z b v) v := by
+  constructor
+  · apply ContinuousLinearMap.opNorm_le_bound _ zero_le_one
+    intro v
+    rw [one_mul, axialBlock_apply, ← sq_le_sq₀ (norm_nonneg _) (norm_nonneg _)]
+    rw [norm_sub_sq_real, real_inner_smul_right, real_inner_comm z v, norm_smul,
+      mul_pow, Real.norm_eq_abs, sq_abs]
+    have hw : b * (inner ℝ z v) ^ 2 ≥ 0 := mul_nonneg hb (sq_nonneg _)
+    nlinarith only [mul_nonneg hw (show 0 ≤ 2 - b * ‖z‖ ^ 2 by linarith)]
+  · intro v
+    rw [axialBlock_apply, inner_sub_left, real_inner_self_eq_norm_sq, real_inner_smul_left]
+    have hCS := real_inner_mul_inner_self_le z v
+    simp only [real_inner_self_eq_norm_sq] at hCS
+    nlinarith only [mul_le_mul_of_nonneg_left hCS hb]
+
+end Penrose.Sobolev
+
+namespace Penrose.Sobolev.Compression
+
+variable (c : Compression)
+
+noncomputable def warp (y r : ℝ) : ℝ :=
+  c.l (c.time y r) * Real.sqrt (Real.sqrt (1 + (r * c.l (c.time y r) / c.η) ^ 2))
+
+noncomputable def warpMax : ℝ :=
+  Real.sqrt (Real.sqrt (1 + (2 * c.K / c.η) ^ 2))
+
+theorem continuous_warp : Continuous (Function.uncurry c.warp) := by
+  have h : Continuous (fun z : ℝ × ℝ => c.l (c.time z.1 z.2)) :=
+    c.cl.comp c.continuous_time
+  exact h.mul ((continuous_const.add (((continuous_snd.mul h).div_const c.η).pow 2)).sqrt.sqrt)
+
+theorem one_le_warpMax : 1 ≤ c.warpMax := by
+  unfold warpMax
+  rw [Real.one_le_sqrt, Real.one_le_sqrt]
+  linarith [sq_nonneg (2 * c.K / c.η)]
+
+theorem warp_bounds (y r : ℝ) (hr : 0 ≤ r) (hk : r ≤ 2 * c.K) :
+    c.δ ≤ c.warp y r ∧ c.warp y r ≤ c.warpMax := by
+  set a := c.l (c.time y r)
+  obtain ⟨ha, ha'⟩ := c.hl (c.time y r)
+  have ha₀ : 0 ≤ a := c.hδ.le.trans ha
+  have h₀ : 0 ≤ r * a / c.η := div_nonneg (mul_nonneg hr ha₀) c.hη.le
+  have h₁ : r * a / c.η ≤ 2 * c.K / c.η :=
+    div_le_div_of_nonneg_right ((mul_le_of_le_one_right hr ha').trans hk) c.hη.le
+  let q := Real.sqrt (Real.sqrt (1 + (r * a / c.η) ^ 2))
+  have hq : 1 ≤ q := by
+    unfold q
+    rw [Real.one_le_sqrt, Real.one_le_sqrt]
+    linarith [sq_nonneg (r * a / c.η)]
+  have hq' : q ≤ c.warpMax :=
+    Real.sqrt_le_sqrt (Real.sqrt_le_sqrt (add_le_add_right (pow_le_pow_left₀ h₀ h₁ 2) 1))
+  exact ⟨ha.trans (le_mul_of_one_le_right ha₀ hq),
+    (mul_le_of_le_one_left (zero_le_one.trans hq) ha').trans hq'⟩
+
+end Penrose.Sobolev.Compression
+
+open MeasureTheory
+
+namespace Penrose.Sobolev
+
+variable {M V : Type} [MeasurableSpace M] [NormedAddCommGroup V] [InnerProductSpace ℝ V]
+    {μ : Measure M} [TopologicalSpace M] [ChartedSpace Chart3 M] {P : CovectorFrame M V}
+
+theorem oldFields_meas [BorelSpace M] (d : CoreBound μ P) (geom : VolumeAtlas μ P)
+    (x : Trials d) : StronglyMeasurable (oldFields d geom x) := by
+  have hw : StronglyMeasurable (fun t => Real.sqrt (geom.w t)) :=
+    (Real.continuous_sqrt.comp geom.continuous).stronglyMeasurable
+  exact ((stronglyMeasurable_const (b := (1 : ℝ))).add ((Lp.stronglyMeasurable x.1).div hw)).prodMk
+    (Lp.stronglyMeasurable (heightScalar d.values x.2).val)
+
+theorem updatedFields_meas (d : CoreBound μ P) (x : Trials d × ↥(energySpace μ P)) :
+    StronglyMeasurable (updatedFields d x) := by
+  exact ((stronglyMeasurable_const (b := (1 : ℝ))).add (Lp.stronglyMeasurable (d.values x.2))).prodMk
+    (Lp.stronglyMeasurable (heightScalar d.values x.1.2).val)
+
+section Composition
+
+variable {A B D E : Type} [NormedAddCommGroup B] [TopologicalSpace E]
+
+theorem localEvaluation_comp {read : D → A → ℝ × B} {f : D → A → E}
+    (F : A → ℝ × B → E) (hcont : ∀ t, Continuous (F t))
+    (heq : ∀ x t, f x t = F t (read x t)) : LocalEvaluation read f :=
+  fun t => ⟨F t, hcont t, fun x => heq x t⟩
+
+end Composition
+
+end Penrose.Sobolev
+
+namespace Penrose.Sobolev.Compression
+
+noncomputable section
+
+variable (c : Compression)
+
+/-- The axial rank-one coefficient before multiplication by the gradient twice. -/
+def beta (y r : ℝ) : ℝ := (2 + c.p (c.time y r)) / c.denom y r
+
+/-- Uniform lower bound for the axial eigenvalue on the active cutoff region. -/
+def gap : ℝ := 2 * c.η ^ 2 / (2 * (c.η / c.δ) ^ 2 + (2 + c.P) * (2 * c.K) ^ 2)
+
+theorem continuous_beta : Continuous (Function.uncurry c.beta) := by
+  have hp : Continuous (fun x : ℝ × ℝ => 2 + c.p (c.time x.1 x.2)) :=
+    continuous_const.add (c.cp.comp c.continuous_time)
+  have hd : Continuous (fun x : ℝ × ℝ => c.denom x.1 x.2) :=
+    (continuous_const.mul (c.continuous_eps.pow 2)).add (hp.mul (continuous_snd.pow 2))
+  exact hp.div hd (fun x => (c.denom_pos x.1 x.2).ne')
+
+theorem gap_pos : 0 < c.gap := by
+  have hP : 0 ≤ c.P := (c.hp 0).1.trans (c.hp 0).2
+  have hη := c.hη
+  have hδ := c.hδ
+  unfold gap
+  positivity
+
+theorem beta_bounds (y r : ℝ) (hr : 0 ≤ r) (hk : r ≤ 2 * c.K) :
+    0 ≤ c.beta y r ∧ c.beta y r * r ^ 2 ≤ 1 ∧
+      c.gap ≤ 1 - c.beta y r * r ^ 2 := by
+  have hd := c.denom_pos y r
+  have he := c.eps_pos y r
+  obtain ⟨hl, hu⟩ := c.eps_bounds y r
+  obtain ⟨hp, hp'⟩ := c.hp (c.time y r)
+  have htop : c.denom y r ≤ 2 * (c.η / c.δ) ^ 2 + (2 + c.P) * (2 * c.K) ^ 2 := by
+    unfold denom
+    have h₁ := pow_le_pow_left₀ he.le hu 2
+    have h₂ := pow_le_pow_left₀ hr hk 2
+    gcongr
+    linarith
+  have hid : 1 - c.beta y r * r ^ 2 = 2 * c.eps y r ^ 2 / c.denom y r := by
+    unfold beta
+    field_simp [hd.ne']
+    unfold denom
+    ring
+  have hgap : c.gap ≤ 1 - c.beta y r * r ^ 2 := by
+    rw [hid]
+    unfold gap
+    apply div_le_div₀ (by positivity) _ hd htop
+    exact mul_le_mul_of_nonneg_left (pow_le_pow_left₀ c.hη.le hl 2) (by norm_num)
+  refine ⟨div_nonneg (by linarith) hd.le, ?_, hgap⟩
+  linarith [c.gap_pos]
+
+/-- Reciprocal regularized gradient length. -/
+def speed (y r : ℝ) : ℝ := (Real.sqrt (c.eps y r ^ 2 + r ^ 2))⁻¹
+
+theorem continuous_speed : Continuous (Function.uncurry c.speed) := by
+  have hs : Continuous (fun x : ℝ × ℝ => Real.sqrt (c.eps x.1 x.2 ^ 2 + x.2 ^ 2)) :=
+    Real.continuous_sqrt.comp ((c.continuous_eps.pow 2).add (continuous_snd.pow 2))
+  apply hs.inv₀
+  intro x
+  have he := c.eps_pos x.1 x.2
+  positivity
+
+theorem speed_bound (y r : ℝ) (hr : 0 ≤ r) : |c.speed y r| * r ≤ 1 := by
+  have he := c.eps_pos y r
+  have hs : 0 < Real.sqrt (c.eps y r ^ 2 + r ^ 2) := by positivity
+  rw [speed, abs_inv, abs_of_pos hs, inv_mul_le_one₀ hs]
+  calc
+    r = Real.sqrt (r ^ 2) := (Real.sqrt_sq hr).symm
+    _ ≤ _ := Real.sqrt_le_sqrt (le_add_of_nonneg_left (sq_nonneg _))
+
+end
+
+end Penrose.Sobolev.Compression
+
+namespace Penrose.Sobolev.Compression
+
+variable (c : Compression)
+
+/-- Coefficient multiplying the old gradient in the scalar row. -/
+noncomputable def rowFactor (y r : ℝ) : ℝ :=
+  2 * c.p (c.time y r) * c.eps y r ^ 2 /
+    (max y c.y₀ * c.denom y r * Real.sqrt (c.eps y r ^ 2 + r ^ 2))
+
+theorem continuous_rowFactor : Continuous (Function.uncurry c.rowFactor) := by
+  have hp : Continuous (fun v : ℝ × ℝ => c.p (c.time v.1 v.2)) :=
+    c.cp.comp c.continuous_time
+  have he : Continuous (fun v : ℝ × ℝ => c.eps v.1 v.2 ^ 2) := c.continuous_eps.pow 2
+  have hd : Continuous (fun v : ℝ × ℝ => c.denom v.1 v.2) :=
+    (continuous_const.mul he).add ((continuous_const.add hp).mul (continuous_snd.pow 2))
+  refine (((continuous_const.mul hp).mul he).div
+    (((continuous_fst.max continuous_const).mul hd).mul
+      (Real.continuous_sqrt.comp (he.add (continuous_snd.pow 2)))) ?_)
+  intro v
+  have hm := lt_of_lt_of_le c.hy (le_max_right v.1 c.y₀)
+  have he' := c.eps_pos v.1 v.2
+  have hd' := c.denom_pos v.1 v.2
+  change max v.1 c.y₀ * c.denom v.1 v.2 * Real.sqrt (c.eps v.1 v.2 ^ 2 + v.2 ^ 2) ≠ 0
+  positivity
+
+theorem rowFactor_bound (y r : ℝ) (hr : 0 ≤ r) :
+    |c.rowFactor y r| * r ≤ c.P / c.y₀ := by
+  have hm := lt_of_lt_of_le c.hy (le_max_right y c.y₀)
+  have he := c.eps_pos y r
+  have hd := c.denom_pos y r
+  have hs : 0 < Real.sqrt (c.eps y r ^ 2 + r ^ 2) := by positivity
+  have hp := c.hp (c.time y r)
+  have hD : 2 * c.eps y r ^ 2 ≤ c.denom y r := by
+    unfold denom
+    have hk : 0 ≤ 2 + c.p (c.time y r) := by linarith [hp.1]
+    exact le_add_of_nonneg_right (mul_nonneg hk (sq_nonneg _))
+  have hrs : r ≤ Real.sqrt (c.eps y r ^ 2 + r ^ 2) :=
+    Real.le_sqrt_of_sq_le (le_add_of_nonneg_left (sq_nonneg _))
+  have hb : 0 ≤ c.rowFactor y r := by
+    unfold rowFactor
+    exact div_nonneg (mul_nonneg (mul_nonneg (by norm_num) hp.1) (sq_nonneg _))
+      (mul_pos (mul_pos hm hd) hs).le
+  rw [abs_of_nonneg hb, rowFactor, div_mul_eq_mul_div,
+    div_le_div_iff₀ (mul_pos (mul_pos hm hd) hs) c.hy]
+  calc
+    _ = c.p (c.time y r) * (2 * c.eps y r ^ 2) * r * c.y₀ := by ring
+    _ ≤ c.P * c.denom y r * Real.sqrt (c.eps y r ^ 2 + r ^ 2) * max y c.y₀ := by
+      have hP := hp.1.trans hp.2
+      have hy₀ := c.hy.le
+      gcongr <;> first | exact hp.2 | exact le_max_right _ _
+    _ = _ := by ring
+
+/-- Differentiate the defining time equation in its first argument above the floor. -/
+theorem time_height_deriv (hc : c.LogSlope) (y r : ℝ) (hy : c.y₀ < y) :
+    HasDerivAt (fun u => c.time u r)
+      (2 * (c.eps y r ^ 2 + r ^ 2) / (y * c.denom y r)) y := by
+  let t := c.time y r
+  have he := c.eps_pos y r
+  have hs : 0 < c.eps y r ^ 2 + r ^ 2 := by positivity
+  have hden := c.denom_pos y r
+  have hy' := c.hy.trans hy
+  have heq : Real.exp (4 * t) * (1 + (|r| * c.l t / c.η) ^ 2) = y ^ 4 := by
+    simpa only [t, max_eq_left hy.le, lhs] using c.time_eq y r
+  have htime : ContinuousAt (fun u => c.time u r) y :=
+    (c.continuous_time.comp (continuous_id.prodMk continuous_const)).continuousAt
+  have hLhs : HasDerivAt (c.lhs r)
+      (2 * y ^ 4 * c.denom y r / (c.eps y r ^ 2 + r ^ 2)) t := by
+    have hExp := ((hasDerivAt_id t).const_mul 4).exp
+    have hSum := ((((hc t).const_mul |r|).div_const c.η).fun_pow 2).const_add 1
+    apply (hExp.mul hSum).congr_deriv
+    dsimp only [id_eq]
+    rw [← heq]
+    have hl := c.hδ.trans_le (c.hl t).1
+    unfold denom eps
+    rw [show c.time y r = t from rfl]
+    have hη := c.hη
+    simp only [Nat.reduceSub, pow_one, Nat.cast_ofNat, mul_one]
+    rcases le_total 0 r with hr | hr
+    · rw [abs_of_nonneg hr]
+      field_simp
+      ring
+    · rw [abs_of_nonpos hr]
+      field_simp
+      ring
+  have hFourth : HasDerivAt (fun u : ℝ => u ^ 4) (4 * y ^ 3) y := by
+    simpa using (hasDerivAt_id y).fun_pow 4
+  have hder := HasDerivAt.of_comp_left htime hLhs hFourth
+    (by positivity : 2 * y ^ 4 * c.denom y r / (c.eps y r ^ 2 + r ^ 2) ≠ 0)
+    (by
+      filter_upwards [lt_mem_nhds hy] with u hu
+      exact (c.time_eq u r).trans (by rw [max_eq_left hu.le]))
+  apply hder.congr_deriv
+  field_simp
+  ring
+
+/-- Above the floor the scalar coefficient is the derivative in the height variable. -/
+theorem rowFactor_hasDerivAt (hc : c.LogSlope) (y r : ℝ) (hy : c.y₀ < y) :
+    HasDerivAt (fun u => (Real.sqrt (c.eps u r ^ 2 + r ^ 2))⁻¹) (c.rowFactor y r) y := by
+  have he := c.eps_pos y r
+  have hden := c.denom_pos y r
+  have hy' := c.hy.trans hy
+  have hs : 0 < c.eps y r ^ 2 + r ^ 2 := by positivity
+  have hroot := Real.sqrt_pos.mpr hs
+  have hEps := (c.warpRatio_deriv hc (c.time y r)).comp y (c.time_height_deriv hc y r hy)
+  change HasDerivAt (fun u => c.eps u r)
+    (-c.p (c.time y r) * c.eps y r * (2 * (c.eps y r ^ 2 + r ^ 2) / (y * c.denom y r))) y at hEps
+  have hRoot := (((hEps.fun_pow 2).add_const (r ^ 2)).sqrt hs.ne').inv hroot.ne'
+  apply hRoot.congr_deriv
+  dsimp
+  rw [rowFactor, max_eq_left hy.le]
+  field_simp
+  rw [Real.sq_sqrt hs.le]
+
+end Penrose.Sobolev.Compression
+namespace Penrose.Sobolev
+open MeasureTheory Filter Function Set Penrose.Rellich
+open scoped Topology ENNReal Manifold ContDiff
+noncomputable section
+
+variable {V : Type} [NormedAddCommGroup V] [InnerProductSpace ℝ V]
+
+/-- A bounded continuous truncation of the input slope. Only the
+agreement on the smaller ball is used when the cap is removed. -/
+structure SlopeCap (c : Compression) (V : Type) [NormedAddCommGroup V] where
+  cut : V → V
+  cont : Continuous cut
+  bounded : ∀ v, ‖cut v‖ ≤ 2*c.K
+  agrees : ∀ v, ‖v‖ ≤ c.K → cut v = v
+
+namespace SlopeCap
+variable {c : Compression} (f : SlopeCap c V)
+
+def coord (z : ℝ × V) := (z.1, ‖f.cut z.2‖)
+
+def axis (z : ℝ × V) := axialBlock (f.cut z.2) (uncurry c.beta (f.coord z))
+
+def tilt (z : ℝ × V) := uncurry c.speed (f.coord z) • f.cut z.2
+
+def H (z : ℝ × V) := uncurry c.warp (f.coord z)
+
+def diffusion (z : ℝ × V) := (2 * f.H z) • f.axis z
+
+def drift (k : V →L[ℝ] V) (z : ℝ × V) := f.H z • f.axis z (k (f.tilt z))
+
+def traceLoss (k : V →L[ℝ] V) (z : ℝ × V) :=
+  uncurry c.beta (f.coord z) * inner ℝ (f.cut z.2) (k (f.cut z.2))
+
+def row (z : ℝ × V) : V →L[ℝ] ℝ :=
+  innerSL ℝ (uncurry c.rowFactor (f.coord z) • f.cut z.2)
+
+omit [InnerProductSpace ℝ V] in
+theorem coord_cont : Continuous f.coord :=
+  continuous_fst.prodMk (f.cont.comp continuous_snd).norm
+
+theorem axis_cont : Continuous f.axis :=
+  continuous_axialBlock.comp
+    ((f.cont.comp continuous_snd).prodMk (c.continuous_beta.comp f.coord_cont))
+
+omit [InnerProductSpace ℝ V] in
+theorem H_cont : Continuous f.H := c.continuous_warp.comp f.coord_cont
+
+theorem tilt_cont : Continuous f.tilt :=
+  (c.continuous_speed.comp f.coord_cont).smul (f.cont.comp continuous_snd)
+
+theorem diffusion_cont : Continuous f.diffusion :=
+  (continuous_const.mul f.H_cont).smul f.axis_cont
+
+theorem drift_cont : Continuous (uncurry f.drift) :=
+  (f.H_cont.comp continuous_snd).smul ((f.axis_cont.comp continuous_snd).clm_apply
+    (continuous_fst.clm_apply (f.tilt_cont.comp continuous_snd)))
+
+theorem traceLoss_cont : Continuous (uncurry f.traceLoss) := by
+  have hz : Continuous (fun x : (V →L[ℝ] V) × (ℝ × V) => f.cut x.2.2) :=
+    f.cont.comp continuous_snd.snd
+  exact (c.continuous_beta.comp (f.coord_cont.comp continuous_snd)).mul
+    (hz.inner (continuous_fst.clm_apply hz))
+
+theorem row_cont : Continuous f.row :=
+  (innerSL ℝ).continuous.comp
+    ((c.continuous_rowFactor.comp f.coord_cont).smul (f.cont.comp continuous_snd))
+
+omit [InnerProductSpace ℝ V] in
+theorem H_bounds (z : ℝ × V) : c.δ ≤ f.H z ∧ f.H z ≤ c.warpMax :=
+  c.warp_bounds _ _ (norm_nonneg _) (f.bounded _)
+
+theorem row_bound (z : ℝ × V) : ‖f.row z‖ ≤ c.P / c.y₀ := by
+  rw [row, innerSL_apply_norm, norm_smul, Real.norm_eq_abs]
+  exact c.rowFactor_bound _ _ (norm_nonneg _)
+
+theorem axis_bounds (z : ℝ × V) :
+    ‖f.axis z‖ ≤ 1 ∧ ∀ v, c.gap * ‖v‖^2 ≤ inner ℝ (f.axis z v) v := by
+  obtain ⟨h₁,h₂,h₃⟩ := c.beta_bounds z.1 _ (norm_nonneg _) (f.bounded z.2)
+  obtain ⟨ha,hb⟩ := axialBlock_estimates _ _ h₁ h₂
+  exact ⟨ha, fun v => (mul_le_mul_of_nonneg_right h₃ (sq_nonneg ‖v‖)).trans (hb v)⟩
+
+theorem diffusion_bound (z : ℝ × V) : ‖f.diffusion z‖ ≤ 2 * c.warpMax := by
+  have h := c.hδ.trans_le (f.H_bounds z).1
+  rw [diffusion, norm_smul, Real.norm_eq_abs, abs_of_pos (by positivity)]
+  exact (mul_le_of_le_one_right (by positivity) (f.axis_bounds z).1).trans
+    (mul_le_mul_of_nonneg_left (f.H_bounds z).2 (by norm_num))
+
+theorem ellipticity (z : ℝ × V) (v : V) :
+    2 * c.δ * c.gap * ‖v‖^2 ≤ inner ℝ (f.diffusion z v) v := by
+  have h := c.hδ
+  have hg := c.gap_pos
+  rw [diffusion, smul_apply, real_inner_smul_left, mul_assoc]
+  exact mul_le_mul (mul_le_mul_of_nonneg_left (f.H_bounds z).1 (by norm_num))
+    ((f.axis_bounds z).2 v) (by positivity)
+    (mul_nonneg (by norm_num) (h.le.trans (f.H_bounds z).1))
+
+theorem drift_bound (k : V →L[ℝ] V) (z : ℝ × V) :
+    ‖f.drift k z‖ ≤ c.warpMax * ‖k‖ := by
+  have hv : ‖f.tilt z‖ ≤ 1 := by
+    rw [tilt, norm_smul, Real.norm_eq_abs]
+    exact c.speed_bound _ _ (norm_nonneg _)
+  have hh := c.hδ.trans_le (f.H_bounds z).1
+  rw [drift, norm_smul, Real.norm_eq_abs, abs_of_pos hh]
+  apply mul_le_mul (f.H_bounds z).2 _ (norm_nonneg _) (hh.le.trans (f.H_bounds z).2)
+  refine ((f.axis z).le_opNorm _).trans ?_
+  refine (mul_le_of_le_one_left (norm_nonneg _) (f.axis_bounds z).1).trans ?_
+  exact (k.le_opNorm _).trans (mul_le_of_le_one_right (norm_nonneg _) hv)
+
+theorem traceLoss_bound (k : V →L[ℝ] V) (z : ℝ × V) :
+    |f.traceLoss k z| ≤ ‖k‖ := by
+  obtain ⟨h,h',_⟩ := c.beta_bounds z.1 _ (norm_nonneg _) (f.bounded z.2)
+  unfold traceLoss coord uncurry
+  rw [abs_mul,abs_of_nonneg h]
+  refine (mul_le_mul_of_nonneg_left ((abs_real_inner_le_norm _ _).trans
+    (mul_le_mul_of_nonneg_left (k.le_opNorm _) (norm_nonneg _))) h).trans ?_
+  convert mul_le_of_le_one_right (norm_nonneg k) h' using 1
+  ring
+end SlopeCap
+variable {M : Type} [TopologicalSpace M] [ChartedSpace Chart3 M]
+  [MeasurableSpace M] {μ : Measure M} {P : CovectorFrame M V}
+  {c : Compression} {u : EndCutoffs μ P}
+
+/-- Physical fields in a measurable orthonormal frame. The data
+include an envelope on the fixed core and the decaying source on
+the end, independent of the trial. No frozen operator is specified. -/
+structure FilledFields (u : EndCutoffs μ P) where
+  k : M → V →L[ℝ] V
+  τ : M → ℝ
+  ρ : M → ℝ
+  forcing : M → ℝ
+  ζ : ℝ → ℝ
+  a : M → ℝ
+  T : M → ℝ
+  C : ℝ
+  lower : ℝ
+  kMeas : StronglyMeasurable k
+  τMeas : StronglyMeasurable τ
+  ρMeas : StronglyMeasurable ρ
+  fMeas : StronglyMeasurable forcing
+  ζcont : Continuous ζ
+  switch : ∀ t, |ζ t| ≤ 1
+  aPos : ∀ t, 0 < a t
+  aMeas : Measurable a
+  aInt : Integrable (fun t => (a t ^ 2) ^ (3/2 : ℝ)) μ
+  TLp : MemLp T 2 μ
+  Tpos : ∀ t, 0 ≤ T t
+  Cpos : 1 ≤ C
+  lowerPos : 0 < lower
+  onEnd : ∀ t, t ∈ u.U 0 → ρ t = 0 ∧ k t = 0 ∧ τ t = 0
+  ρpos : ∀ t, 0 ≤ ρ t
+  margin : ∀ t, k t ≠ 0 → lower ≤ ρ t
+  kBound : ∀ t, ‖k t‖ ≤ C
+  kScale : ∀ t, ‖k t‖ ≤ C * a t
+  ρScale : ∀ t, ρ t ≤ C * a t ^ 2
+  kDom : ∀ t, ‖k t‖ ≤ T t
+  τDom : ∀ t, |τ t| ≤ T t
+  ρDom : ∀ t, ρ t ≤ T t ^ 2
+  ρLin : ∀ t, ρ t ≤ T t * a t
+  fDom : ∀ t, |forcing t| ≤ T t * a t
+
+namespace FilledFields
+
+variable (g : FilledFields u) (f : SlopeCap c V)
+
+def trace (t : M) (z : ℝ × V) := g.τ t - f.traceLoss (g.k t) z
+def drift (t : M) (z : ℝ × V) := f.drift (g.k t) z
+def reaction (t : M) (z : ℝ × V) := f.H z * g.ρ t
+def load (t : M) (z : ℝ × V) := g.forcing t * g.ζ (uncurry c.time (f.coord z))
+def major (c : Compression) (t : M) := (c.warpMax + 1) * g.T t
+def ceiling (c : Compression) := 2 * c.warpMax * g.C
+
+omit [InnerProductSpace ℝ V] in
+theorem H_pos (z : ℝ × V) : 0 < f.H z := c.hδ.trans_le (f.H_bounds z).1
+
+theorem trace_bound (t) (z) : |g.trace f t z| ≤ 2 * g.T t := by
+  unfold trace
+  rw [two_mul]
+  exact (abs_sub _ _).trans (add_le_add (g.τDom t) ((f.traceLoss_bound _ _).trans (g.kDom t)))
+
+theorem zero_on_end (t : M) (ht : t ∈ u.U 0) (z : ℝ × V) :
+    g.reaction f t z = 0 ∧ g.drift f t z = 0 ∧ g.trace f t z = 0 := by
+  obtain ⟨hρ, hk, hτ⟩ := g.onEnd t ht
+  simp [reaction,drift,trace,SlopeCap.drift,SlopeCap.traceLoss,hρ,hk,hτ]
+
+theorem drift_support (t) (z) :
+    ‖g.drift f t z‖ = 0 ∨ c.δ * g.lower ≤ g.reaction f t z := by
+  by_cases h : g.k t = 0
+  · left
+    simp [drift, SlopeCap.drift, h]
+  · exact Or.inr (mul_le_mul (f.H_bounds z).1 (g.margin _ h) g.lowerPos.le (H_pos f z).le)
+
+theorem upper_warp (c : Compression) : c.warpMax ≤ g.ceiling c := by
+  have h := c.one_le_warpMax
+  unfold ceiling
+  nlinarith [g.Cpos]
+
+theorem upper_scaled (c : Compression) : c.warpMax * g.C ≤ g.ceiling c := by
+  have h := c.one_le_warpMax
+  have h' := g.Cpos
+  unfold ceiling
+  nlinarith
+
+theorem reaction_major (t) (z) : |g.reaction f t z| ≤ g.major c t ^ 2 := by
+  have hw := c.one_le_warpMax
+  have h := H_pos f z
+  have hρ := g.ρpos t
+  rw [reaction, abs_of_nonneg (mul_nonneg h.le hρ), major, mul_pow]
+  exact mul_le_mul ((f.H_bounds z).2.trans (by nlinarith)) (g.ρDom t) hρ (sq_nonneg _)
+
+theorem reaction_linear (t) (z) :
+    |g.reaction f t z| ≤ c.warpMax * (g.T t * g.a t) := by
+  have h := H_pos f z
+  have hρ := g.ρpos t
+  rw [reaction, abs_of_nonneg (mul_nonneg h.le hρ)]
+  exact mul_le_mul (f.H_bounds z).2 (g.ρLin t) hρ (zero_le_one.trans c.one_le_warpMax)
+
+theorem load_major (t) (z) :
+    |g.load f t z - g.reaction f t z| ≤ g.major c t * g.a t := by
+  refine (abs_sub _ _).trans ((add_le_add (b := g.T t * g.a t) ?_ (g.reaction_linear f t z)).trans ?_)
+  · rw [load, abs_mul]
+    exact (mul_le_of_le_one_right (abs_nonneg _) (g.switch _)).trans (g.fDom t)
+  · unfold major
+    exact le_of_eq (by ring)
+
+variable [BorelSpace M] (d : CoreBound μ P) (geom : VolumeAtlas μ P)
+
+set_option maxHeartbeats 1100000 in
+def scalar : ScalarSymbols μ V (Trials d) (2 * c.δ * c.gap) where
+  a := g.a
+  apos := g.aPos
+  ameas := g.aMeas
+  aint := g.aInt
+  A x t := f.diffusion (oldFields d geom x t)
+  b x t := g.drift f t (oldFields d geom x t)
+  c x t := g.reaction f t (oldFields d geom x t)
+  F x t := g.load f t (oldFields d geom x t)
+  L := g.ceiling c
+  Lpos := zero_le_one.trans (c.one_le_warpMax.trans (g.upper_warp c))
+  low := c.δ * g.lower
+  lowPos := mul_pos c.hδ g.lowerPos
+  elliptic _ := Eventually.of_forall fun _ => f.ellipticity _
+  driftBound _ := Eventually.of_forall fun t =>
+    (f.drift_bound _ _).trans ((mul_le_mul_of_nonneg_left (g.kBound t)
+      (zero_le_one.trans c.one_le_warpMax)).trans (g.upper_scaled c))
+  support _ := Eventually.of_forall fun t => g.drift_support f t _
+  sign _ := Eventually.of_forall fun t => mul_nonneg (H_pos f _).le (g.ρpos t)
+  Abound _ := Eventually.of_forall fun _ =>
+    (f.diffusion_bound _).trans (le_mul_of_one_le_right
+      (mul_nonneg (by norm_num) (zero_le_one.trans c.one_le_warpMax)) g.Cpos)
+  bbound x := by
+    filter_upwards with t
+    refine (f.drift_bound (g.k t) _).trans ?_
+    apply (mul_le_mul_of_nonneg_left (g.kScale t) (zero_le_one.trans c.one_le_warpMax)).trans
+    rw [← mul_assoc]
+    exact mul_le_mul_of_nonneg_right (g.upper_scaled c) (g.aPos t).le
+  cbound x := by
+    filter_upwards with t
+    have h := H_pos f (oldFields d geom x t)
+    rw [reaction, abs_of_nonneg (mul_nonneg h.le (g.ρpos t))]
+    refine (mul_le_mul (f.H_bounds _).2 (g.ρScale t)
+      (g.ρpos t) (zero_le_one.trans c.one_le_warpMax)).trans ?_
+    rw [← mul_assoc]
+    exact mul_le_mul_of_nonneg_right (g.upper_scaled c) (sq_nonneg _)
+  dom := g.major c
+  domLp := g.TLp.const_mul _
+  bdom x := by
+    filter_upwards with t
+    exact (f.drift_bound (g.k t) _).trans (mul_le_mul (le_add_of_nonneg_right zero_le_one)
+      (g.kDom t) (norm_nonneg _) (by linarith [c.one_le_warpMax]))
+  cdom _ := Eventually.of_forall fun t => g.reaction_major f t _
+  cscaled x := by
+    filter_upwards with t
+    refine (g.reaction_linear f t _).trans ?_
+    rw [major, mul_assoc]
+    exact mul_le_mul_of_nonneg_right (le_add_of_nonneg_right zero_le_one)
+      (mul_nonneg (g.Tpos t) (g.aPos t).le)
+  fdom _ := Eventually.of_forall fun t => g.load_major f t _
+  measA x v := by
+    have h : Continuous (fun z : (ℝ × V) × V => f.diffusion z.1 z.2) :=
+      (f.diffusion_cont.comp continuous_fst).clm_apply continuous_snd
+    exact (h.comp_stronglyMeasurable ((oldFields_meas d geom x).prodMk
+      (Lp.stronglyMeasurable v))).aestronglyMeasurable
+  measb x := (f.drift_cont.comp_stronglyMeasurable
+    (g.kMeas.prodMk (oldFields_meas d geom x))).aestronglyMeasurable
+  measc x := ((f.H_cont.comp_stronglyMeasurable
+    (oldFields_meas d geom x)).mul g.ρMeas).aestronglyMeasurable
+  measf x := (g.fMeas.mul ((g.ζcont.comp
+    (c.continuous_time.comp f.coord_cont)).comp_stronglyMeasurable
+    (oldFields_meas d geom x))).aestronglyMeasurable
+
+def graph : GraphSymbols d u where
+  trace x t := g.trace f t (updatedFields d x t)
+  row x t := f.row (updatedFields d x t)
+  dom t := 2 * g.T t
+  domLp := g.TLp.const_mul _
+  L := c.P / c.y₀
+  nonneg := div_nonneg ((c.hp 0).1.trans (c.hp 0).2) c.hy.le
+  traceBound _ := Eventually.of_forall fun t => by
+    rw [Real.norm_eq_abs]
+    exact g.trace_bound f t _
+  traceMeas x := (g.τMeas.sub (f.traceLoss_cont.comp_stronglyMeasurable
+    (g.kMeas.prodMk (updatedFields_meas d x)))).aestronglyMeasurable
+  traceEnd _ := Eventually.of_forall fun t ht => (g.zero_on_end f t ht _).2.2
+  rowBound _ := Eventually.of_forall fun _ => f.row_bound _
+  rowMeas x v := by
+    have h : Continuous (fun z : (ℝ × V) × V => f.row z.1 z.2) :=
+      (f.row_cont.comp continuous_fst).clm_apply continuous_snd
+    exact (h.comp_stronglyMeasurable ((updatedFields_meas d x).prodMk
+      (Lp.stronglyMeasurable v))).aestronglyMeasurable
+
+def argument (z : ↥(energySpace μ P)) (h : Heights d) (t : M) : ℝ × V :=
+  (1 + d.values z t, (heightScalar d.values h).val t)
+
+def firstEq (z : ↥(energySpace μ P)) (h : Heights d) (y : ↥(energySpace μ P)) (t : M) : ℝ :=
+  let x := argument d z h t
+  inner ℝ (f.diffusion x (z.val t) + x.1 • g.drift f t x) (y.val t) +
+    (g.reaction f t x * x.1 - g.load f t x) * d.values y t
+
+def secondEq (z : ↥(energySpace μ P)) (h k : Heights d) (t : M) : ℝ :=
+  let x := argument d z h t
+  inner ℝ (c.profile.jet x.1 (heightJet d h t)) (heightJet d k t) -
+    (g.trace f t x - f.row x (z.val t)) * heightObservation d.values k t
+
+omit [BorelSpace M] in
+theorem fluxInt (c : Compression) (z : ↥(energySpace μ P)) (h k : Heights d) :
+    Integrable (fun t => inner ℝ (c.profile.jet (1 + d.values z t) (heightJet d h t))
+      (heightJet d k t)) μ := by
+  obtain ⟨J, _, hJ⟩ := jetOperator d.values (energySpace μ P).subtypeL (fun _ => rfl)
+  let j := fun t => c.profile.jet (1 + d.values z t) (J h t)
+  have hm : AEStronglyMeasurable j μ :=
+    (c.profile.continuous_jet.comp_stronglyMeasurable
+      (((Lp.stronglyMeasurable (d.values z)).const_add 1).prodMk
+        (Lp.stronglyMeasurable (J h)))).aestronglyMeasurable
+  have hj : MemLp j 2 μ := by
+    apply (Lp.memLp (J h)).of_le_mul (c := c.profile.L) hm
+    filter_upwards with t
+    simpa only [j, c.profile.jetZero, sub_zero] using
+      (c.profile.jetBounds (1 + d.values z t) (J h t) 0).2
+  refine (L2.integrable_inner (𝕜 := ℝ) (hj.toLp j) (J k)).congr ?_
+  filter_upwards [hj.coeFn_toLp, hJ h, hJ k] with t ht hh hk
+  rw [ht]
+  unfold j
+  rw [hh,hk]
+  rfl
+
+omit [BorelSpace M] in
+set_option backward.isDefEq.respectTransparency false in
+theorem graphLocal :
+    LocalEvaluation (updatedFields d) (g.graph f d).trace ∧
+    ∀ v, LocalEvaluation (updatedFields d) (fun x t => (g.graph f d).row x t v) := by
+  constructor
+  · intro t
+    refine ⟨g.trace f t, ?_, fun _ => rfl⟩
+    have hh : Continuous (fun z : ℝ × V => (g.k t, z)) :=
+      continuous_const.prodMk continuous_id
+    unfold trace
+    have hc := f.traceLoss_cont.comp hh
+    simp only [Function.comp_def, Function.uncurry] at hc
+    exact continuous_const.sub hc
+  · intro v t
+    exact ⟨fun w => f.row w v, f.row_cont.clm_apply continuous_const, fun _ => rfl⟩
+
+omit [BorelSpace M] in
+theorem sourceInt (z : ↥(energySpace μ P)) (h k : Heights d) :
+    Integrable (fun t => (g.trace f t (argument d z h t) -
+      f.row (argument d z h t) (z.val t)) * heightObservation d.values k t) μ := by
+  obtain ⟨hT, hD⟩ := g.graphLocal f d
+  obtain ⟨b, _, _, hb, _⟩ := (g.graph f d).source ((g.graph f d).stableOfLocal hT hD)
+  refine (L2.integrable_inner (𝕜 := ℝ) (b ((0,h),z)) (heightObservation d.values k)).congr ?_
+  filter_upwards [hb (0,h) z] with t ht
+  rw [ht, Real.inner_apply]
+  rfl
+
+set_option maxHeartbeats 850000 in
+theorem scalarLocal :
+    let s := g.scalar f d geom
+    (∀ v, LocalEvaluation (oldFields d geom) (fun x t => s.A x t v)) ∧
+    LocalEvaluation (oldFields d geom) s.b ∧
+    LocalEvaluation (oldFields d geom) s.c ∧
+    LocalEvaluation (oldFields d geom) s.F := by
+  intro s
+  refine ⟨?_,?_,?_,?_⟩
+  · intro v t
+    exact ⟨fun z => f.diffusion z v, f.diffusion_cont.clm_apply continuous_const, fun _ => rfl⟩
+  · intro t
+    refine ⟨g.drift f t, ?_, fun _ => rfl⟩
+    have hh : Continuous (fun z : ℝ × V => (g.k t, z)) :=
+      continuous_const.prodMk continuous_id
+    have hc := f.drift_cont.comp hh
+    simp only [Function.comp_def, Function.uncurry] at hc
+    exact hc
+  · intro t
+    exact ⟨g.reaction f t, f.H_cont.mul continuous_const, fun _ => rfl⟩
+  · intro t
+    refine ⟨g.load f t, ?_, fun _ => rfl⟩
+    have hc := g.ζcont.comp (c.continuous_time.comp f.coord_cont)
+    simp only [Function.comp_def] at hc
+    exact continuous_const.mul hc
+
+set_option maxHeartbeats 1000000 in
+theorem first_congr (q : Lp ℝ 2 μ) (z : ↥(energySpace μ P)) (h : Heights d)
+    (hq : (q : M → ℝ) =ᵐ[μ] fun t => Real.sqrt (geom.w t) * d.values z t)
+    (y : ↥(energySpace μ P)) :
+    scalarResidual d (g.scalar f d geom) (q,h) z y =ᵐ[μ] g.firstEq f d z h y := by
+  filter_upwards [readScalar_eq geom (d.values z) q hq] with t ht
+  have he : oldFields d geom (q,h) t = argument d z h t := by
+    exact Prod.ext ht rfl
+  simp only [scalarResidual, scalar, firstEq, he, argument]
+
+set_option maxHeartbeats 1500000 in
+/-- Existence for the capped equations on a connected end with the
+actual diffusion, tilt drift, reaction, forcing switch, trace and
+gradient correction. Both residuals are integrable and vanish after
+integration. All data bounds are independent of the trial. -/
+theorem cappedPair [CompleteSpace V] [T2Space M] [IsManifold 𝓘(ℝ, Chart3) 1 M]
+    [PreconnectedSpace M] (a : LocalGeometry μ P) (r : EuclideanEnd μ P) :
+    ∃ (z : ↥(energySpace μ P)) (h : Heights (a.bound r)),
+      (∀ y, Integrable (g.firstEq f (a.bound r) z h y) μ ∧
+        (∫ t, g.firstEq f (a.bound r) z h y t ∂μ) = 0) ∧
+      (∀ k, Integrable (g.secondEq f (a.bound r) z h k) μ ∧
+        (∫ t, g.secondEq f (a.bound r) z h k t ∂μ) = 0) := by
+  let d := a.bound r
+  let geom := a.atlas r
+  obtain ⟨hA, hb, hc, hf⟩ := g.scalarLocal f d geom
+  obtain ⟨hT, hD⟩ := g.graphLocal f d
+  have hel : 0 < 2 * c.δ * c.gap := mul_pos (mul_pos (by norm_num) c.hδ) c.gap_pos
+  obtain ⟨q, z, h, hq, hz, hh⟩ := c.coupledWithRadialFlux a r u
+    (g.scalar f d geom) (g.graph f d) hel hA hb hc hf hT hD (by
+      intro x
+      filter_upwards with t
+      intro ht
+      have ht' := g.zero_on_end f t ht (oldFields d geom x t)
+      exact ⟨ht'.1, ht'.2.1⟩)
+  refine ⟨z, h, ?_, ?_⟩
+  · intro y
+    have he := g.first_congr f d geom q z h hq y
+    exact ⟨(hz y).1.congr he, (integral_congr_ae he.symm).trans (hz y).2⟩
+  · intro k
+    have hi := fluxInt d c z h k
+    have hj := g.sourceInt f d z h k
+    refine ⟨hi.sub hj, ?_⟩
+    exact (integral_sub hi hj).trans (sub_eq_zero.mpr (hh k))
+
+end FilledFields
+end
+end Penrose.Sobolev
+
+open Set
+namespace Penrose.Sobolev
+
+noncomputable def negProfile (δ z : ℝ) : ℝ := -(max (-(1 + z)) 0 / (δ + max (-(1 + z)) 0)) ^ 2
+
+theorem negProfile_zero (δ : ℝ) : negProfile δ 0 = 0 := by norm_num [negProfile]
+
+private theorem negProfile_hasDerivAt (δ : ℝ) (hδ : 0 < δ) (z : ℝ) :
+    HasDerivAt (negProfile δ) (2 * δ * max (-(1 + z)) 0 / (δ + max (-(1 + z)) 0)^3) z := by
+  let a (u : ℝ) := -(1 + u)
+  let g (u : ℝ) := 2 * δ * max (a u) 0 / (δ + max (a u) 0)^3
+  change HasDerivAt (negProfile δ) (g z) z
+  have leftEq (u : ℝ) (hu : u ∈ Iic (-1 : ℝ)) : negProfile δ u = -(a u / (δ + a u)) ^ 2 := by
+    have : 0 ≤ a u := by dsimp [a]; linarith [mem_Iic.mp hu]
+    change -(max (a u) 0 / (δ + max (a u) 0)) ^ 2 = _
+    rw [max_eq_left this]
+  have rightEq (u : ℝ) (hu : u ∈ Ici (-1 : ℝ)) : negProfile δ u = 0 := by
+    have : -(1 + u) ≤ 0 := by linarith [mem_Ici.mp hu]
+    rw [negProfile, max_eq_right this]
+    simp
+  have leftH (hz : z ≤ -1) : HasDerivWithinAt (negProfile δ) (g z) (Iic (-1)) z := by
+    have ha : 0 ≤ a z := by dsimp [a]; linarith
+    have hden : δ + a z ≠ 0 := ne_of_gt (add_pos_of_pos_of_nonneg hδ ha)
+    have da : HasDerivAt a (-1) z := ((hasDerivAt_id z).const_add 1).neg
+    have dq := (((da.div (da.const_add δ) hden).pow 2).neg)
+    have dg : HasDerivAt (fun u => -(a u / (δ + a u)) ^ 2) (g z) z := by
+      convert dq using 1
+      dsimp [g]
+      rw [max_eq_left ha]
+      field_simp
+      ring
+    exact dg.hasDerivWithinAt.congr leftEq (leftEq z hz)
+  have rightH (hz : -1 ≤ z) : HasDerivWithinAt (negProfile δ) (g z) (Ici (-1)) z := by
+    have ha : a z ≤ 0 := by dsimp [a]; linarith
+    have dg : g z = 0 := by simp [g, max_eq_right ha]
+    rw [dg]
+    exact (hasDerivAt_const z (0 : ℝ)).hasDerivWithinAt.congr rightEq (rightEq z hz)
+  rcases lt_trichotomy z (-1) with h | h | h
+  · exact (leftH h.le).hasDerivAt (Iic_mem_nhds h)
+  · simpa only [Iic_union_Ici, hasDerivWithinAt_univ] using (leftH h.le).union (rightH h.ge)
+  · exact (rightH h.le).hasDerivAt (Ici_mem_nhds h)
+
+theorem negProfile_deriv (δ : ℝ) (hδ : 0 < δ) (z : ℝ) :
+    deriv (negProfile δ) z = 2 * δ * max (-(1 + z)) 0 / (δ + max (-(1 + z)) 0)^3 :=
+  (negProfile_hasDerivAt δ hδ z).deriv
+
+theorem negProfile_smooth (δ : ℝ) (hδ : 0 < δ) : ContDiff ℝ 1 (negProfile δ) := by
+  apply contDiff_one_iff_deriv.mpr
+  refine ⟨fun z => (negProfile_hasDerivAt δ hδ z).differentiableAt, ?_⟩
+  rw [show deriv (negProfile δ) = _ from funext (negProfile_deriv δ hδ)]
+  exact Continuous.div (by fun_prop) (by fun_prop) (fun z => by positivity)
+
+end Penrose.Sobolev
+
+namespace Penrose.Sobolev
+
+/-- Absorb a possibly negative mixed inner product into the coercive term and the source. -/
+theorem signAbsorb {V : Type*} [SeminormedAddCommGroup V] [InnerProductSpace ℝ V]
+    (A : V →L[ℝ] V) (b v : V) (ell δ Y d B : ℝ)
+    (hell : 0 < ell) (hδ : 0 < δ) (hd : 0 ≤ d) (hdY : Y ^ 2 * d ≤ 2 * δ)
+    (hB : ‖b‖ ≤ B) (ha : ell * ‖v‖ ^ 2 ≤ inner ℝ (A v) v) :
+    0 ≤ inner ℝ (A v + Y • b) (d • v) + δ * (B ^ 2 / ell) := by
+  have hcross : -(|Y| * (B * ‖v‖)) ≤ Y * inner ℝ b v := calc
+    _ ≤ -|Y * inner ℝ b v| := by
+      rw [abs_mul]
+      apply neg_le_neg
+      exact mul_le_mul_of_nonneg_left ((abs_real_inner_le_norm b v).trans
+        (mul_le_mul_of_nonneg_right hB (norm_nonneg _))) (abs_nonneg _)
+    _ ≤ _ := neg_abs_le _
+  have hmain := mul_le_mul_of_nonneg_left (add_le_add ha hcross) hd
+  have hbudget := mul_le_mul_of_nonneg_right hdY (sq_nonneg B)
+  have hsquare := mul_nonneg hd (sq_nonneg (2 * ell * ‖v‖ - |Y| * B))
+  rw [real_inner_smul_right, inner_add_left, real_inner_smul_left]
+  apply nonneg_of_mul_nonneg_left (b := ell) _ hell
+  rw [add_mul, mul_assoc δ, div_mul_cancel₀ _ hell.ne']
+  have habs : |Y| ^ 2 * d * B ^ 2 = Y ^ 2 * d * B ^ 2 := by rw [sq_abs]
+  nlinarith only [mul_le_mul_of_nonneg_right hmain hell.le, hsquare, hbudget, habs,
+    mul_nonneg hδ.le (sq_nonneg B)]
+
+end Penrose.Sobolev
+
+open MeasureTheory Filter Topology
+
+namespace Penrose.Sobolev
+
+/-- A nonnegative density vanishes if tests of zero integral dominate it up to
+arbitrarily small multiples of a single integrable error. -/
+theorem zeroByTests {M : Type*} [MeasurableSpace M] {μ : Measure M}
+    (U E : M → ℝ) (hU : AEStronglyMeasurable U μ) (hn : ∀ᵐ t ∂μ, 0 ≤ U t)
+    (hE : Integrable E μ)
+    (htest : ∀ δ : ℝ, 0 < δ → δ ≤ 1 → ∃ F : M → ℝ,
+      Integrable F μ ∧ (∫ t, F t ∂μ) = 0 ∧ ∀ᵐ t ∂μ, U t ≤ F t + δ * E t) :
+    ∀ᵐ t ∂μ, U t = 0 := by
+  obtain ⟨F, hF, _, hbound⟩ := htest 1 zero_lt_one le_rfl
+  have hint : Integrable U μ :=
+    (hF.add hE).mono_nonneg hU hn (by simpa only [one_mul, Pi.add_apply] using hbound)
+  have hδ (δ : ℝ) (hpos : 0 < δ) (hone : δ ≤ 1) :
+      (∫ t, U t ∂μ) ≤ δ * ∫ t, E t ∂μ := by
+    obtain ⟨G, hG, hzero, hdom⟩ := htest δ hpos hone
+    calc
+      (∫ t, U t ∂μ) ≤ ∫ t, G t + δ * E t ∂μ :=
+        integral_mono_ae hint (hG.add (hE.const_mul δ)) hdom
+      _ = _ := by rw [integral_add hG (hE.const_mul δ), hzero, zero_add, integral_const_mul]
+  apply (integral_eq_zero_iff_of_nonneg_ae hn hint).mp
+  apply le_antisymm _ (integral_nonneg_of_ae hn)
+  have hlim : Tendsto (fun n : ℕ => (1 / ((n : ℝ) + 1)) * ∫ t, E t ∂μ) atTop (𝓝 0) := by
+    simpa only [zero_mul] using
+      (tendsto_one_div_add_atTop_nhds_zero_nat (𝕜 := ℝ)).mul_const (∫ t, E t ∂μ)
+  apply ge_of_tendsto hlim
+  apply Eventually.of_forall
+  intro n
+  apply hδ _ (by positivity)
+  rw [div_le_one (by positivity)]
+  exact le_add_of_nonneg_left (Nat.cast_nonneg n)
+
+end Penrose.Sobolev
+namespace Penrose.Sobolev
+open MeasureTheory Filter Function Set Penrose.Rellich
+open scoped Topology ENNReal Manifold ContDiff
+noncomputable section
+
+theorem negProfile_sign {δ : ℝ} (hδ : 0 < δ) (z : ℝ) : negProfile δ z ≤ 0 ∧
+    (negProfile δ z = 0 ↔ 0 ≤ 1 + z) := by
+  unfold negProfile
+  have h : 0 < δ + max (-(1+z)) 0 := add_pos_of_pos_of_nonneg hδ (le_max_right _ _)
+  refine ⟨neg_nonpos.mpr (sq_nonneg _), ?_⟩
+  rw [neg_eq_zero, sq_eq_zero_iff, div_eq_zero_iff, or_iff_left h.ne']
+  exact ⟨fun he => neg_nonpos.mp ((le_max_left _ _).trans he.le),
+    fun hz => max_eq_right (neg_nonpos.mpr hz)⟩
+
+theorem negProfile_order {δ : ℝ} (hδ : 0 < δ) (h₁ : δ ≤ 1) (z : ℝ) :
+    negProfile δ z ≤ negProfile 1 z := by
+  let a := max (-(1+z)) 0
+  have ha : 0 ≤ a := le_max_right _ _
+  apply neg_le_neg
+  exact pow_le_pow_left₀ (show 0 ≤ a / (1+a) by positivity)
+    (div_le_div_of_nonneg_left ha (by positivity) (add_le_add_left h₁ _)) _
+
+theorem negProfile_slopes {δ : ℝ} (hδ : 0 < δ) (z : ℝ) :
+    0 ≤ deriv (negProfile δ) z ∧ |deriv (negProfile δ) z| ≤ 2 / δ ∧
+    (1+z)^2 * deriv (negProfile δ) z ≤ 2*δ ∧
+    (0 ≤ 1+z → deriv (negProfile δ) z = 0) := by
+  rw [negProfile_deriv δ hδ z]
+  let a := max (-(1+z)) 0
+  have ha : 0 ≤ a := le_max_right _ _
+  have h : 0 < δ+a := by positivity
+  have hp : 0 ≤ 2*δ*a/(δ+a)^3 := by positivity
+  refine ⟨hp,?_,?_,?_⟩
+  · rw [abs_of_nonneg hp, div_le_div_iff₀ (pow_pos h 3) hδ]
+    change 2*δ*a*δ ≤ 2*(δ+a)^3
+    calc
+      _ ≤ 2 * (δ+a) * (δ+a) * (δ+a) := by gcongr <;> linarith
+      _ = _ := by ring
+  · by_cases hz : 0 ≤ 1+z
+    · simp only [max_eq_right (neg_nonpos.mpr hz), mul_zero, zero_div]
+      positivity
+    · change _ * (2*δ*a/(δ+a)^3) ≤ 2*δ
+      have he : (1+z)^2 = a^2 := by
+        simp only [a, max_eq_left (neg_nonneg.mpr (le_of_not_ge hz)), neg_sq]
+      rw [he, ← mul_div_assoc, div_le_iff₀ (pow_pos h 3)]
+      exact le_trans (le_of_eq (show a^2*(2*δ*a) = 2*δ*a^3 by ring))
+        (mul_le_mul_of_nonneg_left (pow_le_pow_left₀ ha (le_add_of_nonneg_left hδ.le) 3)
+          (by positivity))
+  · intro hz
+    rw [max_eq_right (neg_nonpos.mpr hz),mul_zero,zero_div]
+
+variable {V : Type} [NormedAddCommGroup V] [InnerProductSpace ℝ V]
+
+private theorem negReaction {C : ℝ} (hC : 0 ≤ C) (z : ℝ) :
+    0 ≤ C * (1+z) * negProfile 1 z := by
+  rcases le_total 0 (1+z) with h|h
+  · rw [(negProfile_sign zero_lt_one z).2.mpr h, mul_zero]
+  · exact mul_nonneg_of_nonpos_of_nonpos (mul_nonpos_of_nonneg_of_nonpos hC h)
+      (negProfile_sign zero_lt_one z).1
+
+private theorem negCompare (A : V →L[ℝ] V) (b v : V) (ell δ z C F B : ℝ)
+    (hell : 0 < ell) (hδ : 0 < δ) (h₁ : δ ≤ 1) (hB : ‖b‖ ≤ B)
+    (hC : 0 ≤ C) (hF : 0 ≤ F)
+    (ha : ell * ‖v‖^2 ≤ inner ℝ (A v) v) :
+    C * (1+z) * negProfile 1 z ≤
+    inner ℝ (A v + (1+z) • b) (deriv (negProfile δ) z • v) +
+      (C*(1+z)-F) * negProfile δ z + δ * (B^2 / ell) := by
+  obtain ⟨hd,_,hdY,_⟩ := negProfile_slopes hδ z
+  have h := signAbsorb A b v ell δ (1+z) _ B hell hδ hd hdY hB ha
+  have hc : C * (1 + z) * negProfile 1 z ≤ C * (1 + z) * negProfile δ z := by
+    rcases le_total 0 (1+z) with hz|hz
+    · rw [(negProfile_sign zero_lt_one z).2.mpr hz, (negProfile_sign hδ z).2.mpr hz]
+    exact mul_le_mul_of_nonpos_left (negProfile_order hδ h₁ z)
+      (mul_nonpos_of_nonneg_of_nonpos hC hz)
+  linarith only [h,hc,mul_nonpos_of_nonneg_of_nonpos hF (negProfile_sign hδ z).1]
+
+private theorem negFinal (A : V →L[ℝ] V) (b v : V) (ell z C F : ℝ)
+    (hell : 0 < ell) (hC : 0 ≤ C) (hF : 0 ≤ F)
+    (ha : ell * ‖v‖^2 ≤ inner ℝ (A v) v)
+    (hs : ‖b‖ = 0 ∨ 0 < C)
+    (hu : C * (1+z) * negProfile 1 z = 0) :
+    ell/2 * ‖deriv (negProfile 1) z • v‖^2 ≤
+    inner ℝ (A v + (1+z) • b) (deriv (negProfile 1) z • v) +
+      (C*(1+z)-F) * negProfile 1 z := by
+  obtain ⟨hd, hdb, _, hd₀⟩ := negProfile_slopes zero_lt_one z
+  rcases le_or_gt 0 (1+z) with hz|hz
+  · rw [hd₀ hz, (negProfile_sign zero_lt_one z).2.mpr hz]
+    simp
+  have hb : b = 0 := by
+    rcases hs with h|h
+    · exact norm_eq_zero.mp h
+    have hn := mt (negProfile_sign zero_lt_one z).2.mp hz.not_ge
+    exact False.elim ((mul_ne_zero (mul_ne_zero h.ne' hz.ne) hn) hu)
+  rw [hb,smul_zero,add_zero,real_inner_smul_right,norm_smul,Real.norm_eq_abs,abs_of_nonneg hd,
+    mul_pow]
+  rw [abs_of_nonneg hd, div_one] at hdb
+  have h₀ := mul_nonneg_of_nonpos_of_nonpos
+    (sub_nonpos.mpr ((mul_nonpos_of_nonneg_of_nonpos hC hz.le).trans hF))
+    (negProfile_sign zero_lt_one z).1
+  have h₁ := mul_le_mul_of_nonneg_left ha hd
+  have h₂ := mul_nonneg (mul_nonneg hell.le (sq_nonneg ‖v‖))
+    (mul_nonneg hd (sub_nonneg.mpr hdb))
+  linarith only [h₀,h₁,h₂]
+
+variable {M : Type} [TopologicalSpace M] [ChartedSpace Chart3 M]
+  [MeasurableSpace M] {μ : Measure M} {P : CovectorFrame M V}
+
+theorem CoreBound.negativeTest (d : CoreBound μ P) (z : ↥(energySpace μ P))
+    {δ : ℝ} (hδ : 0 < δ) :
+    ∃ y : ↥(energySpace μ P), (∀ᵐ t ∂μ, d.values y t = negProfile δ (d.values z t)) ∧
+      ∀ᵐ t ∂μ, y.val t = deriv (negProfile δ) (d.values z t) • z.val t := by
+  obtain ⟨a,b,hab,ha,hb⟩ := closedGradient_comp (d.value_mem z) (negProfile δ)
+    (show 0 ≤ 2/δ by positivity) (negProfile_smooth δ hδ) (negProfile_zero δ)
+    (fun t => (negProfile_slopes hδ t).2.1)
+  let y : ↥(energySpace μ P) := ⟨a, memEnergyOfPair hab⟩
+  have h : d.values y = b := d.value_eq _ _ hab
+  exact ⟨y, by rw [h]; exact hb, ha⟩
+
+set_option maxHeartbeats 1000000 in
+/-- Positivity in the weak, shifted scalar equation. The drift may
+be large. A unit profile survives every small-scale test, first
+annihilating the reaction on the negative set, then the energy of
+the unit test. No lower bound on the external forcing is used. -/
+theorem nonnegativeShift (d : CoreBound μ P) (z : ↥(energySpace μ P))
+    (A : M → V →L[ℝ] V) (b : M → V) (C F B : M → ℝ)
+    {ell : ℝ} (hell : 0 < ell) (hB : MemLp B 2 μ) (hb : ∀ t, ‖b t‖ ≤ B t)
+    (hc : StronglyMeasurable C) (hC : ∀ t, 0 ≤ C t) (hF : ∀ t, 0 ≤ F t)
+    (hs : ∀ t, ‖b t‖ = 0 ∨ 0 < C t)
+    (ha : ∀ t v, ell * ‖v‖^2 ≤ inner ℝ (A t v) v)
+    (hsol : ∀ y : ↥(energySpace μ P),
+      let R := fun t => inner ℝ (A t (z.val t) + (1 + d.values z t) • b t) (y.val t) +
+        (C t * (1 + d.values z t) - F t) * d.values y t
+      Integrable R μ ∧ (∫ t, R t ∂μ) = 0) :
+    ∀ᵐ t ∂μ, 0 ≤ 1 + d.values z t := by
+  let U := fun t => C t * (1 + d.values z t) * negProfile 1 (d.values z t)
+  have hm : AEStronglyMeasurable U μ := by
+    have hv := Lp.stronglyMeasurable (d.values z)
+    have hp := (negProfile_smooth 1 zero_lt_one).continuous.comp_stronglyMeasurable hv
+    exact ((hc.mul (hv.const_add 1)).mul hp).aestronglyMeasurable
+  have hz : ∀ᵐ t ∂μ, U t = 0 := by
+    refine zeroByTests U (fun t => B t ^ 2 / ell) hm
+      (Eventually.of_forall fun t => negReaction (hC t) _)
+      (hB.integrable_sq.div_const ell) ?_
+    intro δ hδ h₁
+    obtain ⟨y,hy,hdy⟩ := d.negativeTest z hδ
+    refine ⟨_, (hsol y).1, (hsol y).2, ?_⟩
+    filter_upwards [hy,hdy] with t ht hd
+    rw [ht,hd]
+    exact negCompare _ _ _ ell δ _ _ _ _ hell hδ h₁ (hb t) (hC t) (hF t) (ha t _)
+  obtain ⟨y,hy,hdy⟩ := d.negativeTest z zero_lt_one
+  obtain ⟨hint, heq⟩ := CoreBound.energy_identity y
+  have hi : (∫ t, ell/2 * ‖y.val t‖^2 ∂μ) ≤ 0 := by
+    refine (integral_mono_ae (hint.const_mul _) (hsol y).1 ?_).trans_eq (hsol y).2
+    filter_upwards [hz, hy, hdy] with t h₀ ht hd
+    rw [ht,hd]
+    exact negFinal _ _ _ ell _ _ _ hell (hC t) (hF t) (ha t _) (hs t) h₀
+  rw [integral_const_mul, heq] at hi
+  have hy₀ : y = 0 := by
+    by_contra hne
+    exact (mul_pos (by positivity : 0 < ell/2) (pow_pos (norm_pos_iff.mpr hne) 2)).not_ge hi
+  rw [hy₀,map_zero] at hy
+  filter_upwards [hy,Lp.coeFn_zero ℝ 6 μ] with t ht h₀
+  exact (negProfile_sign zero_lt_one _).2.mp (ht.symm.trans h₀)
+
+namespace FilledFields
+variable {c : Compression} {u : EndCutoffs μ P} (g : FilledFields u) (f : SlopeCap c V)
+
+set_option maxHeartbeats 850000 in
+/-- Every weak pair has nonnegative scalar when the prepared load
+and switch are nonnegative. This holds before local regularity. -/
+theorem sign (d : CoreBound μ P) (z : ↥(energySpace μ P)) (h : Heights d)
+    (hf : ∀ t, 0 ≤ g.forcing t) (hζ : ∀ t, 0 ≤ g.ζ t)
+    (hz : ∀ y, Integrable (g.firstEq f d z h y) μ ∧
+      (∫ t, g.firstEq f d z h y t ∂μ) = 0) :
+    ∀ᵐ t ∂μ, 0 ≤ 1 + d.values z t := by
+  let x := argument d z h
+  have hx : StronglyMeasurable x := updatedFields_meas d ((0,h),z)
+  have hel : 0 < 2 * c.δ * c.gap := mul_pos (mul_pos (by norm_num) c.hδ) c.gap_pos
+  refine nonnegativeShift d z (fun t => f.diffusion (x t))
+    (fun t => g.drift f t (x t)) (fun t => g.reaction f t (x t))
+    (fun t => g.load f t (x t)) (fun t => c.warpMax * g.T t) hel (g.TLp.const_mul _)
+    ?_ ?_ ?_ ?_ ?_ (fun t => f.ellipticity (x t)) hz
+  · intro t
+    exact (f.drift_bound _ _).trans (mul_le_mul_of_nonneg_left (g.kDom t)
+      (zero_le_one.trans c.one_le_warpMax))
+  · exact (f.H_cont.comp_stronglyMeasurable hx).mul g.ρMeas
+  · exact fun t => mul_nonneg (H_pos f _).le (g.ρpos t)
+  · exact fun t => mul_nonneg (hf t) (hζ _)
+  · intro t
+    exact (g.drift_support f t (x t)).imp_right
+      ((mul_pos c.hδ g.lowerPos).trans_le)
+
+theorem nonnegativeCappedPair [BorelSpace M] [CompleteSpace V] [T2Space M]
+    [IsManifold 𝓘(ℝ, Chart3) 1 M] [PreconnectedSpace M]
+    (a : LocalGeometry μ P) (r : EuclideanEnd μ P)
+    (hf : ∀ t, 0 ≤ g.forcing t) (hζ : ∀ t, 0 ≤ g.ζ t) :
+    ∃ (z : ↥(energySpace μ P)) (h : Heights (a.bound r)),
+      (∀ᵐ t ∂μ, 0 ≤ 1 + (a.bound r).values z t) ∧
+      (∀ y, Integrable (g.firstEq f (a.bound r) z h y) μ ∧
+        (∫ t, g.firstEq f (a.bound r) z h y t ∂μ) = 0) ∧
+      (∀ k, Integrable (g.secondEq f (a.bound r) z h k) μ ∧
+        (∫ t, g.secondEq f (a.bound r) z h k t ∂μ) = 0) := by
+  obtain ⟨z,h,hz,hh⟩ := g.cappedPair f a r
+  exact ⟨z,h,g.sign f _ z h hf hζ hz,hz,hh⟩
+
+end FilledFields
+end
+end Penrose.Sobolev
+
+namespace Penrose.Sobolev
+
+noncomputable def levelProfile (a s z : ℝ) : ℝ := -s * negProfile (s / a) (-z / a)
+
+theorem levelProfile_data (a s : ℝ) (ha : 1 ≤ a) (hs : 0 < s) :
+    ContDiff ℝ 1 (levelProfile a s) ∧ levelProfile a s 0 = 0 ∧ ∀ z : ℝ,
+    (0 ≤ deriv (levelProfile a s) z ∧ deriv (levelProfile a s) z ≤ 2) ∧
+    (z ≤ a → levelProfile a s z = 0 ∧ deriv (levelProfile a s) z = 0) ∧
+    (a < z → 0 ≤ levelProfile a s z ∧ levelProfile a s z ≤ z) ∧
+    (a + s < z → s / 4 ≤ levelProfile a s z) := by
+  have ha' : 0 < a := by linarith
+  have hδ := div_pos hs ha'
+  have smooth := negProfile_smooth (s / a) hδ
+  have inner : ContDiff ℝ 1 (fun z : ℝ => -z / a) := contDiff_id.neg.div_const a
+  refine ⟨contDiff_const.mul (smooth.comp inner), ?_, ?_⟩
+  · simp [levelProfile, negProfile_zero]
+  intro z
+  let r := max (z - a) 0
+  have hr : 0 ≤ r := le_max_right _ _
+  have hden : 0 < s + r := by linarith
+  have harg : max (-(1 + -z / a)) 0 = r / a := by
+    rw [show -(1 + -z / a) = (z - a) / a by field_simp; ring]
+    rcases le_total z a with hz | hz
+    · simp [r, max_eq_right (sub_nonpos.mpr hz), max_eq_right (div_nonpos_of_nonpos_of_nonneg (sub_nonpos.mpr hz) ha'.le)]
+    · simp [r, max_eq_left (sub_nonneg.mpr hz), max_eq_left (div_nonneg (sub_nonneg.mpr hz) ha'.le)]
+  have hv : levelProfile a s z = s * (r / (s + r)) ^ 2 := by
+    rw [levelProfile, negProfile, harg, ← add_div]
+    field_simp
+  have dh : HasDerivAt (fun u : ℝ => -u / a) (-1 / a) z := (hasDerivAt_id z).neg.div_const a
+  have dn := (smooth.differentiable (by norm_num) (-z / a)).hasDerivAt
+  have hd : deriv (levelProfile a s) z = 2 * s ^ 2 * r / (s + r) ^ 3 := by
+    rw [show deriv (levelProfile a s) z = _ from ((dn.comp z dh).const_mul (-s)).deriv,
+      negProfile_deriv _ hδ, harg, ← add_div]
+    field_simp
+  rw [hd, hv]
+  constructor
+  · refine ⟨by positivity, (div_le_iff₀ (pow_pos hden 3)).mpr ?_⟩
+    nlinarith [mul_nonneg (sq_nonneg s) hr, mul_nonneg (sq_nonneg r) hs.le,
+      pow_nonneg hs.le 3, pow_nonneg hr 3]
+  constructor
+  · intro hz
+    simp [r, max_eq_right (sub_nonpos.mpr hz)]
+  constructor
+  · intro hz
+    have hrz : r = z - a := max_eq_left (sub_nonneg.mpr hz.le)
+    refine ⟨by positivity, ?_⟩
+    rw [div_pow, ← mul_div_assoc]
+    apply (div_le_iff₀ (sq_pos_of_pos hden)).mpr
+    have he : r * (s + r)^2 - s * r^2 = r * s^2 + s * r^2 + r^3 := by ring
+    have hle : s * r ^ 2 ≤ r * (s + r)^2 := by linarith [show 0 ≤ r * s^2 + s * r^2 + r^3 by positivity]
+    exact hle.trans (mul_le_mul_of_nonneg_right (by linarith) (sq_nonneg _))
+  · intro hz
+    have hrz : r = z - a := max_eq_left (by linarith)
+    have hratio : (1 / 2 : ℝ) ≤ r / (s + r) := (le_div_iff₀ hden).mpr (by linarith)
+    have hsq := pow_le_pow_left₀ (by norm_num : (0 : ℝ) ≤ 1 / 2) hratio 2
+    linarith [mul_le_mul_of_nonneg_left hsq hs.le]
+
+end Penrose.Sobolev
+
+namespace Penrose.Sobolev
+
+/-- Coercivity after testing above level one, including the drift and source contributions. -/
+theorem levelAbsorb {V : Type*} [SeminormedAddCommGroup V] [InnerProductSpace ℝ V]
+    (A : V →L[ℝ] V) (b v : V) (ell z d T C F B L : ℝ)
+    (hell : 0 < ell) (hz : 1 ≤ z) (hd : 0 ≤ d) (hd' : d ≤ 2)
+    (hT : 0 ≤ T) (hT' : T ≤ z) (hC : 0 ≤ C) (hF : F ≤ L) (hL : 0 ≤ L)
+    (hB : ‖b‖ ≤ B) (ha : ell * ‖v‖ ^ 2 ≤ inner ℝ (A v) v) :
+    ell / 4 * ‖d • v‖ ^ 2 ≤ inner ℝ (A v + (1 + z) • b) (d • v) +
+      (C * (1 + z) - F) * T + (L + 4 * B ^ 2 / ell) * z ^ 2 := by
+  have hz₀ : 0 ≤ z := zero_le_one.trans hz
+  have hz₁ : 0 ≤ 1 + z := by positivity
+  have hBn := (norm_nonneg b).trans hB
+  have hinner : -(B * ‖v‖) ≤ inner ℝ b v := by
+    apply le_trans _ (neg_abs_le _)
+    exact neg_le_neg ((abs_real_inner_le_norm b v).trans
+      (mul_le_mul_of_nonneg_right hB (norm_nonneg _)))
+  have hcross : -(2 * z * B * ‖v‖) ≤ (1 + z) * inner ℝ b v := by
+    have hmul := mul_le_mul_of_nonneg_left hinner hz₁
+    have hcap := mul_le_mul_of_nonneg_right (show 1 + z ≤ 2 * z by linarith)
+      (mul_nonneg hBn (norm_nonneg v))
+    linarith
+  have hsquare := sq_nonneg (ell * ‖v‖ - 2 * z * B)
+  have hyoung : ell / 2 * ‖v‖ ^ 2 ≤ inner ℝ (A v) v + (1 + z) * inner ℝ b v +
+      2 * z ^ 2 * B ^ 2 / ell := by
+    apply (mul_le_mul_iff_of_pos_right hell).mp
+    rw [add_mul, div_mul_cancel₀ _ hell.ne']
+    nlinarith only [hsquare, mul_le_mul_of_nonneg_right (add_le_add ha hcross) hell.le]
+  have hquad : ell / 4 * (d * ‖v‖) ^ 2 ≤ d * (ell / 2 * ‖v‖ ^ 2) := by
+    nlinarith only [mul_nonneg (mul_nonneg (mul_nonneg hd (sub_nonneg.mpr hd')) hell.le)
+      (sq_nonneg ‖v‖)]
+  have hbudget : d * (2 * z ^ 2 * B ^ 2 / ell) ≤ 4 * B ^ 2 / ell * z ^ 2 := by
+    have hm := mul_le_mul_of_nonneg_right hd'
+      (show 0 ≤ 2 * z ^ 2 * B ^ 2 / ell by positivity)
+    exact hm.trans_eq (by ring)
+  have hsource : 0 ≤ (C * (1 + z) - F) * T + L * z ^ 2 := by
+    have hTz : T ≤ z ^ 2 := hT'.trans (by nlinarith only [mul_nonneg hz₀ (sub_nonneg.mpr hz)])
+    nlinarith only [mul_nonneg (mul_nonneg hC hz₁) hT,
+      mul_le_mul_of_nonneg_right hF hT, mul_le_mul_of_nonneg_left hTz hL]
+  rw [norm_smul, Real.norm_eq_abs, abs_of_nonneg hd, real_inner_smul_right,
+    inner_add_left, real_inner_smul_left]
+  linarith only [hquad, mul_le_mul_of_nonneg_left hyoung hd, hbudget, hsource]
+
+end Penrose.Sobolev
+
+open MeasureTheory
+
+namespace Penrose.Sobolev
+
+/-- The sixth moment controls the measure of a set on which the function is at least
+one quarter of a positive level. -/
+theorem levelDistribution {M : Type} [MeasurableSpace M] {μ : Measure M}
+    (E : Set M) (hm : MeasurableSet E) (hf : μ E < ⊤) (w : M → ℝ)
+    (hi : Integrable (fun t => |w t| ^ 6) μ) (s : ℝ) (hs : 0 < s)
+    (h : ∀ᵐ t ∂μ, t ∈ E → s / 4 ≤ w t) :
+    s ^ 6 * μ.real E ≤ 4 ^ 6 * (∫ t, |w t| ^ 6 ∂μ) := by
+  let f := E.indicator (fun _ => (s / 4) ^ 6)
+  have hfi : Integrable f μ := (integrableOn_const hf.ne).integrable_indicator hm
+  have hle : ∀ᵐ t ∂μ, f t ≤ |w t| ^ 6 := by
+    filter_upwards [h] with t ht
+    by_cases hE : t ∈ E
+    · simpa only [f, Set.indicator_of_mem hE] using
+        pow_le_pow_left₀ (by positivity : 0 ≤ s / 4) ((ht hE).trans (le_abs_self (w t))) 6
+    · simp only [f, Set.indicator_of_notMem hE]
+      positivity
+  have hbound := integral_mono_ae hfi hi hle
+  change (∫ t, E.indicator (fun _ => (s / 4) ^ 6) t ∂μ) ≤ _ at hbound
+  rw [integral_indicator_const _ hm, smul_eq_mul] at hbound
+  linarith
+
+/-- A strict upper level of finite measure and real measure zero is almost everywhere empty. -/
+theorem levelVanish {M : Type} [MeasurableSpace M] {μ : Measure M}
+    (z : M → ℝ) (a : ℝ) (hf : μ {t | a < z t} < ⊤) (he : μ.real {t | a < z t} = 0) :
+    ∀ᵐ t ∂μ, z t ≤ a := by
+  rw [Measure.real_def, ENNReal.toReal_eq_zero_iff] at he
+  simpa only [ae_iff, not_le] using he.resolve_right hf.ne
+
+end Penrose.Sobolev
+
+open Filter Topology
+
+namespace Penrose.Sobolev
+
+/-- The quadratic level-set recurrence with a sixth-power level gap
+forces extinction at a finite, explicit level. -/
+theorem levelIteration (F : ℝ → ℝ) (C S : ℝ) (hc : 0 ≤ C) (hs : 0 ≤ S)
+    (hn : ∀ a, 1 ≤ a → 0 ≤ F a)
+    (hm : ∀ a b, 1 ≤ a → a ≤ b → F b ≤ F a)
+    (h₁ : F 1 ≤ S)
+    (hstep : ∀ a t : ℝ, 1 ≤ a → 0 < t → t ^ 6 * F (a + t) ≤ C * (F a) ^ 2) :
+    F (1 + 4 * (1 + C * S)) = 0 := by
+  let L := 4 * (1 + C * S)
+  have hL : 0 < L := by dsimp [L]; positivity
+  have hLpow : 4096 * (C * S) ≤ L ^ 6 := by
+    have hCS := mul_nonneg hc hs
+    have hpow := le_self_pow₀ (show 1 ≤ 1 + C * S by linarith) (n := 6) (by decide)
+    dsimp [L]
+    rw [mul_pow]
+    linarith only [hpow]
+  let q (j : ℕ) := (1 / 2 : ℝ) ^ j
+  let a (j : ℕ) := 1 + L * (1 - q j)
+  have hq (j : ℕ) : 0 < q j := by dsimp [q]; positivity
+  have hq' (j : ℕ) : q j ≤ 1 := pow_le_one₀ (by norm_num) (by norm_num)
+  have ha (j : ℕ) : 1 ≤ a j := le_add_of_nonneg_right (mul_nonneg hL.le (sub_nonneg.mpr (hq' j)))
+  have hnext (j : ℕ) : q (j + 1) = q j / 2 := by dsimp [q]; rw [pow_succ]; ring
+  have decay (j : ℕ) : F (a j) ≤ S * q j ^ 6 := by
+    induction j with
+    | zero => simpa [a, q] using h₁
+    | succ j ih =>
+      let t := L * (q j / 2)
+      have ht : 0 < t := mul_pos hL (half_pos (hq j))
+      have ha' : a (j + 1) = a j + t := by dsimp [a, t]; rw [hnext]; ring
+      have hsq := (sq_le_sq₀ (hn _ (ha j)) (mul_nonneg hs (pow_nonneg (hq j).le _))).mpr ih
+      have hfactor := mul_le_mul_of_nonneg_right hLpow
+        (show 0 ≤ S * q j ^ 12 / 4096 by positivity)
+      rw [ha', hnext]
+      apply le_of_mul_le_mul_left (a := t ^ 6) _ (pow_pos ht _)
+      calc
+        _ ≤ C * F (a j) ^ 2 := hstep _ t (ha j) ht
+        _ ≤ C * (S * q j ^ 6) ^ 2 := mul_le_mul_of_nonneg_left hsq hc
+        _ ≤ t ^ 6 * (S * (q j / 2) ^ 6) := by
+          dsimp [t]
+          linarith only [hfactor]
+  have hlim : Tendsto q atTop (𝓝 0) :=
+    tendsto_pow_atTop_nhds_zero_of_lt_one (by norm_num) (by norm_num)
+  have hlim' : Tendsto (fun j => S * q j ^ 6) atTop (𝓝 0) := by
+    simpa using (hlim.pow 6).const_mul S
+  change F (1 + L) = 0
+  apply le_antisymm _ (hn _ (by linarith only [hL]))
+  apply ge_of_tendsto' hlim'
+  intro j
+  apply (hm _ _ (ha j) _).trans (decay j)
+  dsimp [a]
+  nlinarith only [mul_nonneg hL.le (hq j).le]
+
+end Penrose.Sobolev
+
+open MeasureTheory
+
+namespace Penrose.Sobolev
+
+theorem levelMoment {M : Type} [MeasurableSpace M] {μ : Measure M}
+    (z : M → ℝ) (hz : Measurable z) (hi : Integrable (fun t => |z t| ^ 6) μ)
+    (a : ℝ) (ha : 1 ≤ a) :
+    let E := {t | a < z t}
+    μ E < ⊤ ∧ μ.real E ≤ (∫ t, |z t| ^ 6 ∂μ) ∧
+      IntegrableOn (fun t => (z t) ^ 2) E μ ∧
+      (∫ t in E, (z t) ^ 2 ∂μ) ^ 3 ≤ 8 * (∫ t, |z t| ^ 6 ∂μ) * (μ.real E) ^ 2 := by
+  let E := {t | a < z t}
+  let V := μ.real E
+  let I := ∫ t in E, (z t) ^ 2 ∂μ
+  let S := ∫ t, |z t| ^ 6 ∂μ
+  have hE : MeasurableSet E := measurableSet_lt measurable_const hz
+  have h₁ (t : M) (ht : t ∈ E) : 1 ≤ z t := ha.trans (le_of_lt ht)
+  have hnonneg : 0 ≤ᵐ[μ] (fun t => |z t| ^ 6) := .of_forall fun t => by positivity
+  have hS : 0 ≤ S := integral_nonneg_of_ae hnonneg
+  have hEV : μ E ≤ ENNReal.ofReal S :=
+    hi.measure_le_integral hnonneg (fun t ht => one_le_pow₀ ((h₁ t ht).trans (le_abs_self _)))
+  have hfin := hEV.trans_lt ENNReal.ofReal_lt_top
+  have hV : V ≤ S := by
+    simpa only [V, Measure.real, ENNReal.toReal_ofReal hS] using
+      ENNReal.toReal_mono ENNReal.ofReal_ne_top hEV
+  have h2 : IntegrableOn (fun t => (z t) ^ 2) E μ := by
+    apply hi.integrableOn.mono' (hz.pow_const 2).aestronglyMeasurable
+    filter_upwards [ae_restrict_mem hE] with t ht
+    have ht₁ := h₁ t ht
+    rw [Real.norm_eq_abs, abs_of_nonneg (sq_nonneg _), abs_of_nonneg (zero_le_one.trans ht₁)]
+    exact pow_le_pow_right₀ ht₁ (by decide : 2 ≤ 6)
+  refine ⟨hfin, hV, h2, ?_⟩
+  change I ^ 3 ≤ 8 * S * V ^ 2
+  by_cases hzero : μ E = 0
+  · simp [I, V, Measure.real, hzero]
+  have hVp : 0 < V := ENNReal.toReal_pos hzero hfin.ne
+  have hI : 0 ≤ I := integral_nonneg fun t => sq_nonneg _
+  let : IsFiniteMeasure (μ.restrict E) := isFiniteMeasure_restrict.mpr hfin.ne
+  have hleft := h2.const_mul (3 * V * I ^ 2)
+  have hright := (integrable_const (μ := μ.restrict E) (2 * I ^ 3)).add
+    (hi.integrableOn.const_mul (V ^ 3))
+  have hpoint (t : M) :
+      3 * V * I ^ 2 * (z t) ^ 2 ≤ 2 * I ^ 3 + V ^ 3 * |z t| ^ 6 := by
+    rw [Even.pow_abs (by decide : Even 6)]
+    have hp := mul_nonneg (sq_nonneg (V * (z t) ^ 2 - I))
+      (add_nonneg (mul_nonneg hVp.le (sq_nonneg (z t))) (show 0 ≤ 2 * I by positivity))
+    nlinarith only [hp]
+  have hint := integral_mono hleft hright hpoint
+  change (∫ t in E, 3 * V * I ^ 2 * (z t) ^ 2 ∂μ) ≤
+    ∫ t in E, 2 * I ^ 3 + V ^ 3 * |z t| ^ 6 ∂μ at hint
+  rw [integral_const_mul, integral_add (integrable_const _) (hi.integrableOn.const_mul _),
+    setIntegral_const, smul_eq_mul, integral_const_mul] at hint
+  have hrestrict : (∫ t in E, |z t| ^ 6 ∂μ) ≤ S := setIntegral_le_integral hi hnonneg
+  have hscaled := mul_le_mul_of_nonneg_left hrestrict (pow_nonneg hVp.le 3)
+  change 3 * V * I ^ 2 * I ≤ V * (2 * I ^ 3) + V ^ 3 * _ at hint
+  have hsharp : V * I ^ 3 ≤ V * (S * V ^ 2) := by nlinarith only [hint, hscaled]
+  exact (le_of_mul_le_mul_left hsharp hVp).trans (by nlinarith [mul_nonneg hS (sq_nonneg V)])
+
+end Penrose.Sobolev
+namespace Penrose.Sobolev
+open MeasureTheory Filter Function Set Penrose.Rellich
+open scoped Topology ENNReal Manifold ContDiff
+noncomputable section
+
+variable {V M : Type} [NormedAddCommGroup V] [InnerProductSpace ℝ V]
+  [TopologicalSpace M] [ChartedSpace Chart3 M] [MeasurableSpace M]
+  {μ : Measure M} {P : CovectorFrame M V}
+
+def supCost (ell B L : ℝ) := (L + 4*B^2/ell) / (ell/4)
+def supStep (C S D : ℝ) := 4^6 * C ^ 6 * D^3 * (8*S)
+def supBound (C S D : ℝ) := 2 + 4 * (1 + supStep C S D * S)
+
+private theorem stepCombine {s V₁ V₂ G C D I S : ℝ} (hD : 0 ≤ D)
+    (he : G^2 ≤ D*I) (hv : s^6 * V₂ ≤ 4^6 * (C*G)^6)
+    (hi : I^3 ≤ 8*S*V₁^2) :
+    s^6 * V₂ ≤ supStep C S D * V₁^2 := by
+  calc
+    _ ≤ 4^6 * (C*G)^6 := hv
+    _ = 4^6 * C ^ 6 * (G^2)^3 := by ring
+    _ ≤ 4^6 * C ^ 6 * (D*I)^3 := mul_le_mul_of_nonneg_left
+      (pow_le_pow_left₀ (sq_nonneg _) he 3) (by positivity)
+    _ = 4^6 * C ^ 6 * D^3 * I^3 := by ring
+    _ ≤ 4^6 * C ^ 6 * D^3 * (8*S*V₁^2) :=
+      mul_le_mul_of_nonneg_left hi (by positivity)
+    _ = _ := by unfold supStep; ring
+
+theorem CoreBound.levelTest (d : CoreBound μ P) (z : ↥(energySpace μ P))
+    {a s : ℝ} (ha : 1 ≤ a) (hs : 0 < s) :
+    ∃ y : ↥(energySpace μ P), (∀ᵐ t ∂μ, d.values y t = levelProfile a s (d.values z t)) ∧
+      ∀ᵐ t ∂μ, y.val t = deriv (levelProfile a s) (d.values z t) • z.val t := by
+  obtain ⟨hF,h₀,h⟩ := levelProfile_data a s ha hs
+  have hm (t : ℝ) : |deriv (levelProfile a s) t| ≤ 2 := by
+    rw [abs_of_nonneg (h t).1.1]
+    exact (h t).1.2
+  obtain ⟨v,b,hvb,hv,hb⟩ := closedGradient_comp (d.value_mem z)
+    (levelProfile a s) (by norm_num : (0 : ℝ) ≤ 2) hF h₀ hm
+  let y : ↥(energySpace μ P) := ⟨v, memEnergyOfPair hvb⟩
+  have h : d.values y = b := d.value_eq _ _ hvb
+  exact ⟨y, by rw [h]; exact hb, hv⟩
+
+set_option maxHeartbeats 1000000 in
+theorem upperLevelEstimate (d : CoreBound μ P) (z : ↥(energySpace μ P))
+    (A : M → V →L[ℝ] V) (b : M → V) (C F : M → ℝ)
+    (ell B L : ℝ) (hell : 0 < ell) (hb : ∀ t, ‖b t‖ ≤ B)
+    (hC : ∀ t, 0 ≤ C t) (hF : ∀ t, F t ≤ L) (hL : 0 ≤ L)
+    (hE : ∀ t v, ell * ‖v‖^2 ≤ inner ℝ (A t v) v)
+    (hsol : ∀ y : ↥(energySpace μ P),
+      let R := fun t => inner ℝ (A t (z.val t) + (1 + d.values z t) • b t) (y.val t) +
+        (C t * (1 + d.values z t) - F t) * d.values y t
+      Integrable R μ ∧ (∫ t, R t ∂μ) = 0)
+    (a s : ℝ) (ha : 1 ≤ a) (hs : 0 < s) :
+    let S := (d.C * ‖z‖)^6
+    let E := fun r => {t | r < d.values z t}
+    s^6 * μ.real (E (a+s)) ≤ supStep d.C S (supCost ell B L) * (μ.real (E a))^2 := by
+  intro S E
+  have hm := (Lp.stronglyMeasurable (d.values z)).measurable
+  have hme (v : ℝ) : MeasurableSet (E v) := measurableSet_lt measurable_const hm
+  obtain ⟨hi, hsi⟩ := d.sixth_bound z
+  obtain ⟨_,_,hz,hI⟩ := levelMoment _ hm hi a ha
+  obtain ⟨hf,_,_,_⟩ := levelMoment _ hm hi (a+s) (by linarith)
+  obtain ⟨y,hy,hdy⟩ := d.levelTest z ha hs
+  obtain ⟨_,_,hp⟩ := levelProfile_data a s ha hs
+  let D := L + 4 * B^2 / ell
+  have hle : ell/4 * ‖y‖^2 ≤ D * (∫ t in E a, (d.values z t)^2 ∂μ) := by
+    obtain ⟨hy₁,hy₂⟩ := CoreBound.energy_identity y
+    have hw := (hz.integrable_indicator (hme a)).const_mul D
+    have hpr := (hsol y).1.add hw
+    rw [← hy₂, ← integral_const_mul, ← integral_indicator (hme a), ← integral_const_mul,
+      ← zero_add (∫ t, D * (E a).indicator (fun r => (d.values z r)^2) t ∂μ),
+      ← (hsol y).2, ← integral_add (hsol y).1 hw]
+    apply integral_mono_ae (hy₁.const_mul (ell/4)) hpr
+    filter_upwards [hy,hdy] with t hv hd
+    change ell / 4 * ‖y.val t‖ ^ 2 ≤ inner ℝ _ (y.val t) +
+      _ * d.values y t + D * (E a).indicator _ t
+    rw [hv, hd]
+    have h₀ := hp (d.values z t)
+    by_cases h : t ∈ E a
+    · rw [indicator_of_mem h]
+      exact levelAbsorb _ _ _ ell _ _ _ _ _ B L hell (ha.trans (le_of_lt h)) h₀.1.1 h₀.1.2
+        (h₀.2.2.1 h).1 (h₀.2.2.1 h).2 (hC t) (hF t) hL (hb t) (hE t _)
+    · have hn := h₀.2.1 (le_of_not_gt h)
+      rw [indicator_of_notMem h, hn.1, hn.2]
+      simp
+  have hn : ‖y‖^2 ≤ supCost ell B L * (∫ t in E a, (d.values z t)^2 ∂μ) := by
+    rw [supCost, div_mul_eq_mul_div, le_div_iff₀ (by positivity), mul_comm]
+    exact hle
+  have hd : 0 ≤ supCost ell B L := by unfold supCost; positivity
+  refine stepCombine hd hn ?_ (hI.trans (mul_le_mul_of_nonneg_right
+    (mul_le_mul_of_nonneg_left hsi (by norm_num)) (sq_nonneg _)))
+  obtain ⟨hiy,hy₆⟩ := d.sixth_bound y
+  refine (levelDistribution _ (hme _) hf _ hiy s hs ?_).trans
+    (mul_le_mul_of_nonneg_left hy₆ (by norm_num))
+  filter_upwards [hy] with t h ht
+  exact ((hp _).2.2.2 ht).trans_eq h.symm
+
+/-- A polynomial bound in the ellipticity loss, data bounds and
+sixth-moment control. It holds before regularity or any pointwise
+upper estimate on the height gradient. -/
+theorem upperShift (d : CoreBound μ P) (z : ↥(energySpace μ P))
+    (A : M → V →L[ℝ] V) (b : M → V) (C F : M → ℝ)
+    (ell B L : ℝ) (hell : 0 < ell) (hb : ∀ t, ‖b t‖ ≤ B)
+    (hC : ∀ t, 0 ≤ C t) (hF : ∀ t, F t ≤ L) (hL : 0 ≤ L)
+    (hE : ∀ t v, ell * ‖v‖^2 ≤ inner ℝ (A t v) v)
+    (hsol : ∀ y : ↥(energySpace μ P),
+      let R := fun t => inner ℝ (A t (z.val t) + (1 + d.values z t) • b t) (y.val t) +
+        (C t * (1 + d.values z t) - F t) * d.values y t
+      Integrable R μ ∧ (∫ t, R t ∂μ) = 0) :
+    ∀ᵐ t ∂μ, 1 + d.values z t ≤ supBound d.C ((d.C * ‖z‖)^6) (supCost ell B L) := by
+  let S := (d.C * ‖z‖)^6
+  let C₀ := supStep d.C S (supCost ell B L)
+  let E := fun r => {t | r < d.values z t}
+  have hm := (Lp.stronglyMeasurable (d.values z)).measurable
+  obtain ⟨hi, hsi⟩ := d.sixth_bound z
+  have hfin (a : ℝ) (ha : 1 ≤ a) := (levelMoment _ hm hi a ha).1
+  have hn : 0 ≤ S := by unfold S; positivity
+  have hp : 0 ≤ C₀ := by unfold C₀ supStep supCost; positivity
+  have hv : μ.real (E (1 + 4 * (1 + C₀ * S))) = 0 := by
+    refine levelIteration (fun a => μ.real (E a)) C₀ S hp hn
+      (fun a _ => ENNReal.toReal_nonneg) ?_
+      (((levelMoment _ hm hi 1 le_rfl).2.1).trans hsi)
+      (upperLevelEstimate d z A b C F ell B L hell hb hC hF hL hE hsol)
+    intro a w ha haw
+    exact ENNReal.toReal_mono (hfin a ha).ne (measure_mono fun t ht => lt_of_le_of_lt haw ht)
+  have hpos : 1 ≤ 1 + 4 * (1 + C₀ * S) := le_add_of_nonneg_right (by positivity)
+  filter_upwards [levelVanish _ _ (hfin _ hpos) hv] with t ht
+  exact (add_le_add_right ht 1).trans_eq (by
+    change 1 + (1 + 4 * (1 + C₀ * S)) = 2 + 4 * (1 + C₀ * S)
+    ring)
+
+namespace FilledFields
+variable {c : Compression} {u : EndCutoffs μ P} (g : FilledFields u) (f : SlopeCap c V)
+
+def supConstant (g : FilledFields u) (c : Compression) (L : ℝ) :=
+  supCost (2 * c.δ * c.gap) (c.warpMax * g.C) L
+
+theorem upper (d : CoreBound μ P) (z : ↥(energySpace μ P)) (h : Heights d)
+    (L : ℝ) (hL : 0 ≤ L) (hf : ∀ t, |g.forcing t| ≤ L)
+    (hz : ∀ y, Integrable (g.firstEq f d z h y) μ ∧
+      (∫ t, g.firstEq f d z h y t ∂μ) = 0) :
+    ∀ᵐ t ∂μ, 1 + d.values z t ≤ supBound d.C ((d.C * ‖z‖)^6) (g.supConstant c L) := by
+  let x := argument d z h
+  have hel : 0 < 2 * c.δ * c.gap := mul_pos (mul_pos (by norm_num) c.hδ) c.gap_pos
+  refine upperShift d z (fun t => f.diffusion (x t))
+    (fun t => g.drift f t (x t)) (fun t => g.reaction f t (x t))
+    (fun t => g.load f t (x t)) _ _ L hel ?_ ?_ ?_ hL (fun t => f.ellipticity (x t)) hz
+  · intro t
+    exact (f.drift_bound _ _).trans (mul_le_mul_of_nonneg_left (g.kBound t)
+      (zero_le_one.trans c.one_le_warpMax))
+  · exact fun t => mul_nonneg (H_pos f _).le (g.ρpos t)
+  · intro t
+    refine (le_abs_self _).trans ?_
+    rw [load, abs_mul]
+    exact (mul_le_of_le_one_right (abs_nonneg _) (g.switch _)).trans (hf t)
+
+theorem boundedCappedPair [BorelSpace M] [CompleteSpace V] [T2Space M]
+    [IsManifold 𝓘(ℝ, Chart3) 1 M] [PreconnectedSpace M]
+    (a : LocalGeometry μ P) (r : EuclideanEnd μ P)
+    (L : ℝ) (hL : 0 ≤ L) (hf : ∀ t, g.forcing t ∈ Icc 0 L) (hζ : ∀ t, 0 ≤ g.ζ t) :
+    ∃ (z : ↥(energySpace μ P)) (h : Heights (a.bound r)),
+      (∀ᵐ t ∂μ, 1 + (a.bound r).values z t ∈ Icc (0 : ℝ)
+        (supBound (a.bound r).C (((a.bound r).C * ‖z‖)^6) (g.supConstant c L))) ∧
+      (∀ y, Integrable (g.firstEq f (a.bound r) z h y) μ ∧
+        (∫ t, g.firstEq f (a.bound r) z h y t ∂μ) = 0) ∧
+      (∀ k, Integrable (g.secondEq f (a.bound r) z h k) μ ∧
+        (∫ t, g.secondEq f (a.bound r) z h k t ∂μ) = 0) := by
+  obtain ⟨z,h,h₀,hz,hh⟩ := g.nonnegativeCappedPair f a r (fun t => (hf t).1) hζ
+  have h₁ := g.upper f _ z h L hL (fun t => (abs_of_nonneg (hf t).1).le.trans (hf t).2) hz
+  exact ⟨z,h,h₀.and h₁,hz,hh⟩
+
+end FilledFields
+namespace ScalarSymbols.Lift
+open Penrose.FixedPoint
+
+variable [CompleteSpace V] {d : CoreBound μ P}
+    {ell : ℝ} {s : ScalarSymbols μ V (Trials d) ell}
+    (l : s.Lift) (hell : 0 < ell)
+
+set_option maxHeartbeats 1200000 in
+set_option backward.isDefEq.respectTransparency false in
+include hell in
+theorem ofResidual (x : Trials d) (z : ↥(energySpace μ P))
+    (h : ∀ y, (∫ t, scalarResidual d s x z y t ∂μ) = 0) :
+    l.principalOp d x z + l.driftOp d x z = l.load d x := by
+  apply ext_inner_right ℝ
+  intro y
+  have i₂ : Integrable (fun t => (s.F x t - s.c x t) * d.values y t -
+      inner ℝ (s.b x t) (y.val t)) μ := by
+    refine ((L2.integrable_inner (𝕜 := ℝ) (l.g x) (l.e (d.values y))).sub
+      (L2.integrable_inner (𝕜 := ℝ) (l.b₀ x) y.val)).congr ?_
+    filter_upwards [l.gVal x, l.eVal (d.values y), l.b₀Val x] with t ht he hb
+    simp only [Pi.sub_apply, Real.inner_apply, ht, he, hb, ← mul_assoc,
+      div_mul_cancel₀ _ (s.apos t).ne']
+  rw [inner_add_left, (l.forms d hell).principal, (l.forms d hell).lowerOrder, l.loadPair,
+     ← integral_add ((l.forms d hell).principalInt x z y) ((l.forms d hell).driftInt x z y)]
+  apply sub_eq_zero.mp
+  refine (integral_sub (((l.forms d hell).principalInt x z y).add
+    ((l.forms d hell).driftInt x z y)) i₂).symm.trans ?_
+  refine (integral_congr_ae ?_).trans (h y)
+  filter_upwards with t
+  simp only [Pi.add_apply, scalarResidual, forms, add_smul, one_smul, inner_add_left]
+  ring
+
+def inverseLimit (d : CoreBound μ P) :=
+  ((ell + 1 + ((l.forms d hell).fields.estimates hell).constant) / ell) ^ 5 *
+    ((‖(l.E d).adjoint‖ + ‖(G μ P).adjoint‖) * ‖s.domLp.toLp s.dom‖)
+
+theorem normBound (x : Trials d) (z : ↥(energySpace μ P))
+    (h : ∀ y, (∫ t, scalarResidual d s x z y t ∂μ) = 0) :
+    ‖z‖ ≤ l.inverseLimit hell d := by
+  have he := l.ofResidual hell x z h
+  let a := (l.forms d hell).fields.estimates hell
+  have hΓ : 0 ≤ a.constant :=
+    mul_nonneg a.factorNonneg (Real.rpow_nonneg (add_nonneg a.costNonneg zero_le_one) _)
+  have h₁ := coerciveResidual (l.principalOp d x) (l.driftOp d x) hell (a.coercive x) z
+  have h₂ := clippedDrift (norm_nonneg z) (norm_nonneg _) (norm_nonneg _)
+    (a.nonneg x z) a.costNonneg a.factorNonneg (a.clip x z) (a.interpolate x z)
+  have hr := normalizedInverse (norm_nonneg z) (norm_nonneg _) hell hΓ
+    (h₁.trans (add_le_add le_rfl h₂))
+  rw [he] at hr
+  exact hr.trans (mul_le_mul_of_nonneg_left (l.boundLoad d x) (by positivity))
+
+end ScalarSymbols.Lift
+namespace FilledFields
+
+variable {c : Compression} {u : EndCutoffs μ P} (g : FilledFields u) (f : SlopeCap c V)
+
+private theorem sup_mono {C X Y D : ℝ} (hc : 0 ≤ C) (hd : 0 ≤ D) (hx : 0 ≤ X) (h : X ≤ Y) :
+    supBound C ((C * X)^6) D ≤ supBound C ((C * Y)^6) D := by
+  unfold supBound supStep
+  gcongr
+
+set_option maxHeartbeats 1500000 in
+/-- One energy bound and one essential supremum work for every
+weak scalar solution on the fixed filling, regardless of the height.
+The energy bound is obtained before the solutions are quantified. -/
+theorem uniformScalar [BorelSpace M] [CompleteSpace V]
+    (d : CoreBound μ P) (geom : VolumeAtlas μ P)
+    (L : ℝ) (hL : 0 ≤ L) (hf : ∀ t, g.forcing t ∈ Icc 0 L) (hζ : ∀ t, 0 ≤ g.ζ t) :
+    ∃ R : ℝ, 0 ≤ R ∧ ∀ (z : ↥(energySpace μ P)) (h : Heights d),
+      (∀ y, Integrable (g.firstEq f d z h y) μ ∧
+        (∫ t, g.firstEq f d z h y t ∂μ) = 0) →
+      ‖z‖ ≤ R ∧ ∀ᵐ t ∂μ, 1 + d.values z t ∈
+        Icc (0 : ℝ) (supBound d.C ((d.C * R)^6) (g.supConstant c L)) := by
+  have hel : 0 < 2 * c.δ * c.gap := mul_pos (mul_pos (by norm_num) c.hδ) c.gap_pos
+  obtain ⟨hA,hb,hc,hf'⟩ := g.scalarLocal f d geom
+  let s := g.scalar f d geom
+  obtain ⟨l⟩ := s.lift (s.stableOfLocal geom hA hb hc hf')
+  obtain ⟨e,he,_⟩ := d.weightedValues geom.w geom.continuous.measurable
+    (fun t => (geom.positive t).le) geom.weightInt
+  refine ⟨max 0 (l.inverseLimit hel d), le_max_left _ _, ?_⟩
+  intro z h hz
+  have hn : ‖z‖ ≤ max 0 (l.inverseLimit hel d) := by
+    apply le_max_of_le_right
+    apply l.normBound hel (e z,h) z
+    intro y
+    exact (integral_congr_ae (g.first_congr f d geom (e z) z h (he z) y)).trans (hz y).2
+  have h₀ := g.sign f d z h (fun t => (hf t).1) hζ hz
+  have h₁ := g.upper f d z h L hL (fun t => (abs_of_nonneg (hf t).1).le.trans (hf t).2) hz
+  have hd : 0 ≤ g.supConstant c L := by
+    unfold supConstant supCost
+    positivity
+  refine ⟨hn, ?_⟩
+  filter_upwards [h₀,h₁] with t ht hu
+  exact ⟨ht, hu.trans (sup_mono d.nonneg hd (norm_nonneg _) hn)⟩
+
+end FilledFields
 end
 end Penrose.Sobolev
