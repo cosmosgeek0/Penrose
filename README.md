@@ -2,9 +2,9 @@
 
 ## A fixed-filling approach to the spacetime Penrose inequality
 
-**[Read revision 4 (PDF, 28 pages)](Spacetime-Penrose.pdf)** · [LaTeX](Spacetime-Penrose.tex) · [Companion Lean development](PenroseEstimates.lean)
+**[Read revision 5 (PDF, 28 pages)](Spacetime-Penrose.pdf)** · [LaTeX](Spacetime-Penrose.tex) · [Companion Lean development](PenroseEstimates.lean)
 
-This working manuscript presents a proposed argument for the sharp invariant-mass bound and Schwarzschild rigidity. It uses one filling throughout the approximation, develops a coupled fixed-point construction and treats equality using minimizing enclosures. The final section lists the unverified geometric steps. The full proof remains open to review.
+This working manuscript presents a proposed argument for the sharp invariant-mass bound and Schwarzschild rigidity. It uses one filling throughout the approximation, develops a coupled fixed-point construction and treats equality using minimizing enclosures. The appendix gives a finite proof of the fixed-point theorem used in the construction. The full proof remains open to review.
 
 ## When two enclosures have the same area
 
@@ -14,7 +14,7 @@ A compact deformation leaves the horizon area and ADM charges fixed. At a critic
 
 ## What Lean checks
 
-The current Lean source extends the 236 declarations described in the revision 4 manuscript. The integrated development contains 269 theorem and lemma declarations. [`Penrose.Sobolev.geometricSobolev`](PenroseEstimates.lean#L10819) derives the core Sobolev bound from the chart and end data. [`Penrose.Sobolev.coupledOnEuclideanEnd`](PenroseEstimates.lean#L10934) uses the bound and a constructed positive weight to obtain the two coupled weak equations under explicit coefficient, continuity, measurability and exterior estimates. The argument includes an [exterior Hardy estimate](PenroseEstimates.lean#L9537), a [sixth-power estimate on the end](PenroseEstimates.lean#L10134) and the [positive weight construction](PenroseEstimates.lean#L10367).
+The integrated development contains 269 theorem and lemma declarations. [`Penrose.Sobolev.geometricSobolev`](PenroseEstimates.lean#L10819) derives the core Sobolev bound from the chart and end data. [`Penrose.Sobolev.coupledOnEuclideanEnd`](PenroseEstimates.lean#L10934) uses the bound and a constructed positive weight to obtain the two coupled weak equations under explicit coefficient, continuity, measurability and exterior estimates. The argument includes an [exterior Hardy estimate](PenroseEstimates.lean#L9537), a [sixth-power estimate on the end](PenroseEstimates.lean#L10134) and the [positive weight construction](PenroseEstimates.lean#L10367).
 
 The supplied chart and end assumptions must still be established for the intended geometry. Further obligations include regularity, boundary barriers, comparison of enclosing areas, preservation of the sharp mass coefficient and the equality case. Compilation with warnings treated as errors and kernel replay succeeded for the source and the compatibility modules. Those checks cover the formal statements under their listed assumptions.
 

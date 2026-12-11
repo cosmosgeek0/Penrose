@@ -69,7 +69,7 @@ A fixed-filling approach to the\\[2pt] spacetime Penrose inequality\par}
 \vspace{3mm}
 \noindent{\large\color{dim}Invariant mass, minimum enclosing area and original-data rigidity\par}
 \vspace{5mm}
-\noindent{\color{teal}Proof candidate\quad$\cdot$\quad Revision 4\quad$\cdot$\quad 12 December 2026}\\[5pt]
+\noindent{\color{teal}Proof candidate\quad$\cdot$\quad Revision 5\quad$\cdot$\quad 12 December 2026}\\[5pt]
 {\small\color{dim}\texttt{admin@cosmosgeek.org}\qquad\texttt{b321014@iiit-bh.ac.in}}
 \vspace{0mm}
 
@@ -84,21 +84,20 @@ identity control the areas of all cuts on the metric used to compute the mass.
 For the equality case we select a maximal enclosure among minimizers with
 vanishing free tangential trace. A purely spatial test of the stationary
 Killing equation and a conformal cylinder argument then aim to recover
-a global Schwarzschild embedding. We give the derivations, distinguish
-inputs from earlier manuscripts, and identify the remaining verification
-obligations.
+a global Schwarzschild embedding. In particular the selection argument
+allows a minimizing cut to retain some original boundary components.
 \end{abstract}
 
-\noindent\textbf{Status.}
-This AI-generated research draft presents a proposed proof for independent
-review. The complete theorem has yet to be verified. The companion Lean file
-checks specific implications under explicit hypotheses. Section~\ref{sec:scope}
-lists the scope of those checks. No priority claim is made.
+\noindent\textbf{Scope.}
+This AI-generated manuscript presents a proposed proof for independent
+review. Its Lean companion verifies selected implications under stated
+hypotheses. The full theorem remains unverified.
 
 \section{Problem and conventions}\label{sec:problem}
 Let $(M,g,k)$ be a smooth connected complete initial data exterior with
 compact boundary $S$ and one asymptotically Euclidean end. The metric space
-includes its boundary. We use the usual connected-exterior convention.
+includes its boundary. We take the exterior to be the connected component containing
+the asymptotic end. All data and cuts below refer to that component.
 The tensor $k$ is symmetric and $\tau=\tr_g k$. Write
 \[
  2\mu=R_g+\tau^2-|k|_g^2,\qquad J=\Div_g(k-\tau g),\qquad \mu\ge |J|_g.
@@ -209,8 +208,14 @@ It follows that both the energy constraint and the selected trapping
 inequalities become strict. Every area is increased. Momentum is
 unchanged and the energy increase is
 $a(\int_M f_0\dd V+|S|)/(2\pi)$, by the flux of \eqref{eq:poisson}.
-A sufficiently small $a$ retains the strict violation and makes the
-ADM vector timelike, even if it started null.
+For any smooth interior cut $\Sigma$ bounding a region $D$ with $S$,
+the same equation gives
+$-\int_\Sigma\partial_{\nu_\Sigma}v\dd A=|S|+\int_D f_0\dd V$.
+In particular $\Amin\ge |S|/\norm{dv}_\infty>0$.
+Writing $b_0=(\int_M f_0\dd V+|S|)/(2\pi)$, even when $E=|P|$
+the deformed mass squared is $2Eab_0+a^2b_0^2>0$ and tends to zero.
+Continuity thus retains the strict violation for a small $a$ with a
+timelike ADM vector in every case.
 
 \subsection{Changing the end without losing the enclosing infimum}
 Choose $p_0>3$ and $1/2<q'<\min(q,1)$. Apply
@@ -240,14 +245,16 @@ field over the discarded region bounds the new spherical patch by the
 removed area. Smooth the corner with arbitrarily small area error.
 Both infima equal the infimum over cuts in the common region. The rest
 energy is the invariant mass of the Kerr end, by the transformation
-law of its four-momentum. No estimate uniform in the original boost is
+law of its four-momentum \cite[Proposition E.1]{cd}. No estimate uniform in the original boost is
 required.
 
-In the rest region $k=O_1(r^{-3})$. A cutoff $k_R=\chi(r/R)k$ has
-constraint error $O(r^{-4})$ beyond $R$. Repeat \eqref{eq:strict} with
-the uncut bent data, first choosing a small fixed deformation, then
-$R$ so large that the positive multiple of $r^{-3-\beta}$ dominates
-this error. The compact part can be smoothed in $C^2\times C^1$
+In the rest region $k=O_1(r^{-3})$. First repeat \eqref{eq:strict}
+on the uncut bent data with a small fixed deformation preserving the
+gap. Then cut the resulting tensor off by a function $\chi(r/R)$
+equal to one up to $R$ and zero beyond $2R$. The error in $\mu$ is
+$O(r^{-6})$ and that in $J$ is $O(r^{-4})$ uniformly in $R$.
+Both are absorbed by the new positive multiple of $r^{-3-\beta}$
+for $R$ large, since $\beta<1$. The compact part can be smoothed in $C^2\times C^1$
 within the strict margins. On the resulting smooth prepared exterior
 the tensor $k$ has compact support, the end is at rest, and
 $R_g=O(r^{-3-\beta})$ on the tail. Keep this datum fixed. Write $E_*$
@@ -378,15 +385,65 @@ Start with the linear relation
 Its coordinates are equivalence classes modulo null sets. For the
 geometric volume and orthonormal frames every such function supplies
 a pair. At the operator level we can restrict to pairs for which
-the two indicated integrals are finite. The required input on this
-core is the homogeneous Sobolev inequality
+the two indicated integrals are finite. We derive the required global
+estimate from the end, with no boundary condition at a finite radius.
+
+\begin{lemma}[An end estimate and its propagation]\label{lem:end-core}
+On a connected smooth filling with one Euclidean end, uniform metric
+comparison with the flat metric outside a compact set suffices for
 \begin{equation}\label{eq:core-bound}
         \norm b_6\le C_S\norm a_2\qquad ((a,b)\in\mathcal R).
 \end{equation}
-The compact-core and radial trace argument in Section~\ref{sec:rest}
-applies on a fixed filling with no inner boundary. Constants can
-depend on that filling. Its independence of $n$ is used later in
-the polynomial estimate.
+The constant is fixed before the parameters $n,K$ are chosen.
+\end{lemma}
+\begin{proof}
+Use a coordinate norm $r=|x|$ and its dual norm on differentials.
+Write $U=\{r>R\}$ in the end chart. With flat measure put
+\[
+ I_R=\int_U u^2/r^2\dd x,\qquad E_R=\int_U |Du|^2\dd x .
+\]
+For compactly supported $u$ the segment from $x$ to $4x$ lies in
+$U$ and gives
+\[
+ |u(x)-u(4x)|^2\le 3r^2\int_1^4 |Du(tx)|^2\dd t .
+\]
+Changing variables under dilation gives
+$I_R\le I_{4R}/2+6\int_1^4 t^{-3}E_{tR}\dd t
+\le I_R/2+18E_R$. Thus $I_R\le36E_R$.
+In fact the triangle inequality in $L^2$ before squaring gives
+$I_R^{1/2}\le I_{4R}^{1/2}/2+E_R^{1/2}\int_1^4 t^{-3/2}\dd t$,
+so $I_R\le4E_R$. In particular there is a constant $C_H$ independent
+of $R$ sufficiently large with
+\begin{equation}\label{eq:endhardy}
+ \int_U u^2/r^2\dd V_g\le C_H\int_U |du|_g^2\dd V_g .
+\end{equation}
+
+Call a point controlled if on some neighborhood the $L^2$ mass of
+every such $u$ is bounded by a fixed multiple of its total Dirichlet
+energy. The controlled set is open and contains a bounded end annulus.
+At a point of its closure choose a centered chart containing
+$\overline B_{3a}(0)$. Take a controlled $y\in B_a(0)$ and
+$0<b<a$ so that $B_b(y)$ lies in a controlled neighborhood.
+Integration on the segments $z+ty$, $0\le t\le1$, yields
+\[
+ \int_{B_b(0)}u^2\dd x
+ \le2\int_{B_b(y)}u^2\dd x+2a^2\int_{B_{2a}(0)}|Du|^2\dd x .
+\]
+The volume density and metric on the closed chart ball are bounded
+above and below. Hence the center is controlled. Connectedness and
+finite subcovers now control the $L^2$ mass on each compact set.
+
+Apply the flat $L^6$ Sobolev inequality to a finite collection of
+compact chart cutoffs times $u$, each cutoff equal to one on a
+smaller set. The derivative costs are controlled by the preceding
+compact estimate. On the end use a cutoff vanishing up to $R$ and
+equal to one beyond $2R$, with derivative bounded by $C/R$. Extend
+the product by zero to Euclidean space. Its squared derivative cost
+from the cutoff is at most $4C^2 I_R$. Applying the flat inequality
+there and adding the sixth powers for the remaining compact region
+proves \eqref{eq:core-bound}. The same proof applies to $C^1$ tests
+by compact approximation.
+\end{proof}
 
 Let $\mathcal S$ be the closure in $L^2(M_f,V)$ of the first
 projection of $\mathcal R$. It is a real Hilbert space. For any
@@ -575,6 +632,14 @@ The weight belongs to $L^{3/2}$ and H\"older's inequality gives
  \norm{r^{-p_*}}_{3/2}\norm{z}_6^2
  \le C_S^2\norm{r^{-p_*}}_{3/2}\norm z_{\mathcal S}^2 .
 \end{equation}
+The choice of a positive weight does not require radial coordinates.
+Given a compact exhaustion $K_i$, take $0\le b_i\le1$ continuous with
+compact support, identically one on $K_i$. The series
+$G=\sum_{i\ge1}2^{-i}b_i/(1+\int b_i\dd V_g)$ converges uniformly,
+is strictly positive and has integral at most one. Thus $G^{2/3}$
+is another admissible weight. Multiplication by its square root
+identifies the weighted space isometrically with ordinary $L^2$.
+
 Also $\norm{j}\le1$. We give a common proof of the compactness inputs
 used in the two inverses and in the iteration. The scalar drift acts on the frozen equation's scalar variable, and $j$
 extracts the value of a height. The same embedding controls both.
@@ -782,6 +847,42 @@ every one of those shells. Thus
 First choose $R$ large, then $J$ large. This is a uniform energy
 tail bound on the complete fixed filling.
 
+For this particular forcing one can also obtain a power of the radius.
+This gives a second proof of tightness without selecting any shells.
+Take a smooth function $r_*\ge1$ equal to one on the drift and
+reaction supports and equal to a constant multiple of $r$ far out.
+Arrange that $d\log r_*$ is supported in the end and bounded by $C/r$.
+For $T>1$ and $\epsilon>0$ use $a=\min(r_*,T)^\epsilon$.
+At each finite $T$ the multipliers $a,a^2$ are bounded and have
+gradient in $L^3$. Smooth approximation, or the Lipschitz product
+rule, makes $a^2 v_x$ an admissible test. Inequality
+\eqref{eq:endhardy} extends to the completion by density and local
+$L^2$ convergence. Hence
+\[
+  \int v_x^2|da|^2\dd V_g
+     \le C^2 C_H\epsilon^2\norm{d(av_x)}_2^2 .
+\]
+Symmetry of $B_x$ gives the exact pointwise identity
+\[
+ \angles{B_x\,dv_x,d(a^2v_x)}
+   =\angles{B_x\,d(av_x),d(av_x)}-v_x^2\angles{B_x\,da,da}.
+\]
+The drift and reaction terms, including the constant shift, are
+unchanged on their fixed supports and uniformly bounded by the
+unweighted estimate. For $0<\epsilon<1/2+\beta$ the source contributes
+at most $C_S\norm{r_*^\epsilon F_*}_{6/5}\norm{d(av_x)}_2$, since
+$F_*=O(r^{-3-\beta})$ at fixed $n,K$. Choose $\epsilon$ still smaller
+so $\Lambda_* C^2 C_H\epsilon^2\le\lambda_*/2$. Absorption yields
+a uniform bound for $\norm{d(av_x)}_2$, hence for
+$\norm{a\,dv_x}_2$ by the product rule. Monotone convergence gives
+\begin{equation}\label{eq:weighted-tail}
+ \sup_x\int r_*^{2\epsilon}|dv_x|^2\dd V_g<\infty,\qquad
+ \sup_x\int_{\{r>R\}}|dv_x|^2\dd V_g\le C_{n,K}R^{-2\epsilon}.
+\end{equation}
+Here both the exponent and the bound may depend on the ellipticity
+constants at this stage. The later mass comparison uses no uniform
+lower bound on $\epsilon$.
+
 \emph{The forcing is compact in the dual norm.}
 Denote the right side of \eqref{eq:capped} by $R_x$. Since
 $|R_x|\le\sqrt3\,|k|+C_{n,K}|dv_x|$, its $L^2$ norm is uniformly
@@ -841,8 +942,7 @@ take a finite net for the range. Its convex hull is compact in the
 finite-dimensional span, and approximates the entire convex hull of
 the range within the same tolerance. Completeness gives compactness
 of the closure. Apply Schauder's theorem to this invariant compact
-convex set. Section~\ref{sec:finite} gives the finite argument used
-in the formal development. We obtain a simultaneous weak solution
+convex set. Appendix~\ref{sec:finite} gives a finite proof. We obtain a simultaneous weak solution
 with no assumed $H^2$ bound on the trial heights.
 
 \subsection{Weak regularity and removal of the cap}\label{sec:uncap}
@@ -1084,8 +1184,13 @@ The remaining quadratic expression is
  F(\tr C_0+2s_pw(t)).
 \]
 Expanding its axial and transverse blocks gives the displayed squares.
-The only profile derivative used is $d\log l=p\,dt$. In particular
-$\T\ge 2F^2/3$, and
+The only profile derivative used is $d\log l=p\,dt$. To see the
+coercivity in $F$, combine the final two terms in the sum as
+\[
+ \frac{3d}{Q_0^2}\left(j-\frac{Q_0F}{6}\right)^2
+                  +\frac{9-d}{12}F^2 .
+\]
+Thus $\T\ge 2F^2/3$, and
 $|dt|_{A_d}+\sqrt d\,|j|\le C(1+p)\sqrt{\T}$.
 
 Substitute $F=h$ and \eqref{eq:scalar} into \eqref{eq:curv}. Then
@@ -1131,7 +1236,9 @@ same metric, including the area densities on traces of sets of finite
 perimeter.
 
 Let $H_n=\{|h|\ge b_3\}$ and $O_n$ be its closed $s_0$-neighborhood
-in the fixed background metric. Choose $s_0>0$ small. The uniform
+in the fixed background metric $g$. Use background balls throughout
+the contact argument. Take $s_0$ below a uniform normal radius with
+$3M_0s_0<b_3/2$. The uniform
 gradient estimate implies that the $2s_0$-neighborhood of $O_n$ lies
 in the plateau $\psi=L\log n$. The signed height gap includes all
 artificial geometry and a collar of $S$ inside $H_n$.
@@ -1167,20 +1274,36 @@ contact estimate in \cite{oainum} to a fixed thickness and polynomial
 distortion. The free boundary is smooth and minimal by dimension-three
 perimeter regularity \cite{hi}. Fill bounded complementary pockets.
 The remaining full frontier $\Gamma_n$ is outer minimizing, by the
-original minimizing property, and its exterior is connected. This
-exterior is physical and has $R_{G_n}\ge0$ throughout. In particular,
+original minimizing property, and its exterior is connected.
+Indeed every larger cut bounds a competitor containing $B_n$.
+The frontier is nonempty because $B_n$ is bounded and $O_n$ has
+interior. The closed exterior is intrinsically complete, since smooth
+one-sided charts identify intrinsic and ambient convergence at the
+boundary and the metric is complete at infinity. This exterior is physical and has $R_{G_n}\ge0$ throughout. In particular,
 \begin{equation}\label{eq:area-lower}
                   |\Gamma_n|_{G_n}\ge e^{-2/n}A_* .
 \end{equation}
 
 \subsection{Flux and the limiting inequality}
-At fixed $n$, exponential height decay and uniform local higher
-derivative bounds imply exponential decay of any fixed number of
-height derivatives by interpolation. Since $t\to0$, eventually $l=1$
-and $\zeta_n=0$. There $HA=I+O_j(e^{-c_jr})$,
-$k=\rho=0$ and \eqref{eq:scalar} implies
-$\Delta_g Y=O_j(e^{-c_jr})$. The barriers used for \eqref{eq:poisson}
-and rescaled Schauder estimates give $Y-1=O_2(r^{-1})$.
+For fixed $n$, Section~\ref{sec:neck} gives exponential decay of $h$.
+Since $t\to0$, eventually $l=1$ and $\zeta_n=0$. On this tail the
+background is a conformal deformation of the rest Kerr metric.
+Annular Schauder estimates in \eqref{eq:poisson}, whose source is
+exactly $r^{-3-\beta}$ there, give bounds for the required higher
+derivatives. The local estimates of Section~\ref{sec:uncap} are uniform
+on unit balls at fixed $n$. Apply interior estimates to
+$A:\Hess h-S_h h=0$ and its first derivative. Exponential decay
+therefore holds through three derivatives of $h$, with a possibly
+smaller exponent. This suffices for two derivatives of $dh\otimes dh$
+and $\log D$.
+
+In particular $HA-I$ and its first derivatives decay exponentially.
+As $k=\rho=0$, the equation on the tail is
+$\Div_g(HA\D(Y-1))=0$. Applied to $r^{-1}-r^{-1-\beta}$, this
+operator gives $-\beta(1+\beta)r^{-3-\beta}+O(r^{-4})$.
+Comparison for both signs and rescaled interior estimates yield
+$Y-1=O_2(r^{-1})$. Thus $\Delta_gY$ is exponentially small and
+$t=\log Y-\tfrac14\log D$.
 It follows that $t=O_2(r^{-1})$, $\Delta_gt=O(r^{-4})$, and
 $V=2\D t+O(r^{-3})$. In particular $G_n$ is asymptotically flat
 with $R_{G_n}=O(r^{-3-\beta})$ for the chosen $\beta<1$. Its
@@ -1239,7 +1362,16 @@ A convenient filled-set model attaches an auxiliary compact region
 behind $S$. For nonorientable data use a second copy of a compact
 truncation capped at its outer sphere. The auxiliary region serves only
 to describe competitors. By clipping at a fixed large sphere, minimizing
-sets lie in a common compact region. Their indicators are compact in
+sets lie in a common compact region. Indeed, let $D_R$ be the whole
+filled truncation and extend the unit outward radial field $Z$ smoothly
+inside with $|Z|\le1$. For a bounded set $D$ of finite perimeter,
+integration on $D\cup D_R$ and perimeter submodularity give
+\[
+ P(D\cap D_R)\le P(D)+P(D_R)-P(D\cup D_R)
+ \le P(D)-\int_{D\setminus D_R}\Div Z\dd V .
+\]
+The last integrand is strictly positive on the tail, also for all
+sufficiently small variations below. The indicators of minimizers are compact in
 $L^1$, and convergence within this family is strict in perimeter.
 Smooth approximation and a collar displacement give equality with the
 full-cut infimum. A zero perimeter minimum would give an almost everywhere
@@ -1255,7 +1387,8 @@ of a fixed frontier $T$ by
                       L_T(a)=\tfrac12\int_T\tr_Ta\dd A.
 \]
 Strict convergence in bounded variation gives weak convergence of
-the tangent-plane area measures, hence continuity of $L_T$. For a
+the tangent-plane area measures by Reshetnyak's continuity theorem
+\cite{afp}, hence continuity of $L_T$. For a
 smooth path with these uniform asymptotics, the right derivative of
 the minimum is
 \begin{equation}\label{eq:envelope}
@@ -1414,13 +1547,17 @@ The nonnegative functional
           T\longmapsto\int_T\dist_g(x,S)|\tr_{T_xT}k|^2\dd A
 \]
 is continuous on the minimizing family. Its zero set is the nonempty
-compact good family. Choose a member enclosing greatest volume and
-write $F$ for its frontier. Its exterior has least enclosing area $A$
+compact good family. This family is closed under union. Each point
+of the union frontier belongs to a constituent frontier, with the
+same tangent plane by inclusion, so its free trace vanishes.
+A greatest-volume member therefore contains every good member up to
+null sets, since adjoining any other one cannot increase volume.
+It is unique up to null sets. Write $F$ for its frontier. Its exterior has least enclosing area $A$
 because $F$ itself has area $A$ and every larger enclosure also
 encloses $S$. It is marginal component by component. Repeat separation
 on this exterior. Each newly selected minimizer is an original minimizer
-containing the chosen filled region. Its free sheets have zero tangential
-trace. On any new face of $F$ away from $S$, contact preserves the
+containing the chosen filled region. For almost every such minimizer with respect to the second
+area measure, all free sheets have zero tangential trace. On any new face of $F$ away from $S$, contact preserves the
 tangent plane and hence the same zero trace. Thus it too is originally
 good. Maximal volume forces equality of the filled regions up to null
 sets, and regularity identifies their frontiers. The second area
@@ -1469,7 +1606,9 @@ $\Delta_{\rm eucl}Z=\sum_i(\partial_i A_i+A_i^2)Z$ locally.
 Transport of the jet along normal lines extends the interior fields
 smoothly to $F$. To eliminate a residual boundary measure choose a
 metric variation whose value and first jet vanish on $F$ with
-arbitrary $\partial_\nu^2\tr_F a$. Only the scalar-curvature variation
+arbitrary $\partial_\nu^2\tr_F a$. For example, in collar distance
+$s_0$ take $a=(s_0^2/2)\,b(y)\,g_F$ with a cutoff. The boundary
+value of the scalar-curvature derivative is then $-2b(y)$. Only the scalar-curvature variation
 can see this second jet on the boundary. The scalar moment thus has
 no residual boundary part and domination eliminates the vector part.
 
@@ -1506,8 +1645,14 @@ $\dot\theta_{\sigma_i}=\sigma_i\tr_F b$. The mixed and trace variations
 give $X_{\rm tan}=0$ and $\sigma_i\dd\zeta=2X_\nu\dd A$.
 A compact conformal variation $(4\psi g,2\psi k)$ has area derivative
 $4\int_F\psi\dd A$ and expansion derivative $4\partial_\nu\psi$.
-Comparing independent normal derivatives and values in the integrated
-identity yields
+The active-ray contribution after integration is
+\[
+ 8\int_\Omega[-u\Delta\psi+k(X,\D\psi)]\dd V
+ =8\int_F\big[u\partial_\nu\psi-
+        (\partial_\nu u+k(X,\nu))\psi\big]\dd A .
+\]
+Here the interior term vanishes by the adjoint equations. Comparing
+the two independent boundary jets in \eqref{eq:separation} yields
 \begin{equation}\label{eq:bc}
  \dd\zeta=2u\dd A,\qquad X=\sigma_i u\nu,\qquad
  \partial_\nu u+k(X,\nu)=\kappa,\quad \kappa=\frac1{4m}.
@@ -1566,7 +1711,16 @@ of Section~\ref{sec:system}. Raising both indices with the stationary
 metric gives the spatial dual $(R+c_XX)/u$ for the spatial block
 $u\mathcal F^{ij}$, and $(p+X\times b)/u$ for $u\mathcal F^{i0}$.
 Reversing the local orientation changes $b$ and $p\times X$ together.
-All scalar pairings below are well-defined densities.
+All scalar pairings below are well-defined densities. Equivalently,
+put $A_0=d\alpha$ and $T_0=WA_0-p\wedge\alpha$. After lowering
+spatial indices with $g$ the spatial and temporal currents are
+\[
+ \frac{T_0+\iota_X(\alpha\wedge A_0)}{u},\qquad
+ \frac{p-\iota_X A_0}{u}.
+\]
+Contraction is adjoint to wedging with $\alpha$. Thus the extra
+spatial term pairs to zero with $p\wedge\alpha$ and to
+$|\alpha\wedge A_0|^2$ with $A_0$, independently of orientation.
 
 For fixed $\delta>0$ choose a smooth $\psi_\infty$ equal to the
 linear function $X_\infty\cdot x$ in the distant end and zero near
@@ -1623,7 +1777,14 @@ Suppose the compact zero set is nonempty. Choose a precompact open
 neighborhood of it whose closure omits a point with $W>0$. Take $a>0$
 smaller than the minimum of $W$ on its frontier and use the test
 $-(a-W)_+^2$ in the neighborhood, extended by zero. It is $C^1$.
-The integral identity forces $dW=0$ wherever $W<a$ there.
+The divergence equation gives
+\[
+ 0=2\int_{\{W<a\}\,\cap\,U_0}
+   (a-W)\frac{|dW|^2+W|b|^2}{u}\dd V_g ,
+\]
+where $U_0$ is the chosen neighborhood. Thus $dW=0$ on its sublevel
+set. Every zero has a connected coordinate ball in this set on which
+$W$ vanishes identically.
 The zero set is consequently open as well as closed, contradicting
 connectedness and \eqref{eq:norm}. We obtain $W>0$ throughout the
 open exterior, and \eqref{eq:dust} now gives vacuum everywhere in it.
@@ -1733,8 +1894,11 @@ Its contraction with $dW$ vanishes on the boundary. By \eqref{eq:schw},
 Smooth division by the defining function $W$ therefore makes
 $h_0^{-1}dW/|dW|_{h_0}^2$ a smooth vector field transverse to the
 original boundary. Its flow transports the angular labels smoothly
-from a fixed positive level. Also
-$B_0=-\sigma_i\log W/(2\kappa)+B$ for a smooth function $B$.
+from a fixed positive level, with the reverse flow furnishing the
+inverse on the boundary. Furthermore $B=B_0+\sigma_i\log W/(2\kappa)$
+has differential $-\beta$ in the original collar. Integrating this
+smooth form along the normal coordinate from a fixed positive level
+extends $B$ smoothly, with no independent assumption on periods.
 In Kruskal coordinates the slice has the form
 \begin{align*}
  U_K&=-Q(W) W^{(1+\sigma_i)/2}e^{-\kappa B},&
@@ -1760,10 +1924,12 @@ interior. Taking closures recovers every original boundary component.
 This is where the proposed argument reaches the original data in
 Claim~\ref{claim:target}.
 
-\section{A finite proof of the fixed-point input}\label{sec:finite}
+\clearpage
+\appendix
+\section{A finite proof of the fixed-point theorem}\label{sec:finite}
 
-We record the finite argument because it specifies what the Lean
-fixed-point theorem supplies to Section~\ref{sec:solve}. It uses the
+Here is a direct proof of the fixed-point theorem used in
+Section~\ref{sec:solve}. It uses the
 finite dominance formulation associated with Scarf and the later
 proofs of Petri--Voorneveld and Ivanov \cite{pv,ivanov}.
 
@@ -1819,175 +1985,6 @@ $(d-\dist(x_i,f(x)))_+$. At a simplex fixed point the resulting
 convex combination belongs to the open ball of radius $d$ about its
 image, a contradiction. The proof requires no completeness assumption
 on the ambient real normed space.
-
-
-\section{Verification record and open checks}\label{sec:scope}
-
-The manuscript and its formal companion have different scopes.
-The proposed proof above is subject to mathematical review.
-The companion file \emph{PenroseEstimates.lean} was checked using
-Lean 4.34.1 with mathlib revision
-\href{https://github.com/leanprover-community/mathlib4/commit/d13f23b723b8a846827a245b89c10fc7d3f11612}{d13f23b723b8}.
-The combined compilation treated warnings as errors. A kernel replay
-and dependency audit covered 236 exported theorem and lemma declarations.
-The audit reported only propositional extensionality, classical choice
-and quotient soundness. The count concerns the supporting formal
-development. It gives no percentage of completion of Claim~\ref{claim:target}.
-
-\paragraph{What the verified statements establish.}
-The declarations below use the \emph{Penrose} namespace. The operator and fixed-point theorems are in \emph{FixedPoint} and the stationary results in \emph{KillingMetric}.
-
-\begin{itemize}
- \item \emph{implicitTimeUnique}, \emph{traceCoercivity} and
- \emph{gradientCoercivity} prove the implicit scalar inversion and
- quantitative bounds on the positive squares.
- \item \emph{scalarSolve} proves a compact perturbation is invertible
- from the stated quantitative residual estimate.
- \emph{heightSolve} and its stability lemma prove solvability and
- continuous dependence for the stated strongly monotone Lipschitz
- operators on a real Hilbert space.
- \item \emph{schauder} proves the compact convex fixed-point theorem
- through finite dominance and simplex approximation.
- \item \emph{stationaryMetricGreen} obtains the global weak identity
- by partitioning compact tests into charts.
- \emph{hasStationaryChartsOfCoordinates} constructs the needed local
- extensions using the stationary metric and the covector data.
- \item \emph{staticityFromStationaryCharts} establishes the spatial
- Frobenius equation and strict positivity of $W$ under its local
- representations, cutoff bounds, energy integrability, compact zero
- set and positive anchor hypotheses.
-\end{itemize}
-
-\paragraph{The coupled equation.}
-The theorem \emph{coupledSolve} joins the two
-inverses and the compact iteration of Proposition~\ref{prop:compact}.
-It uses the Hilbert representations of the scalar and height forms.
-To make its quantifiers explicit, write $z=Y-1$, $x=(ez,h)$, and
-let $B_x,K_x$ be the principal plus reaction operator and the drift
-operator, respectively. The symbol $B_x$ in this paragraph denotes
-the whole principal form after Riesz representation. Denote by $g_x$
-the shifted scalar load and by $R(x,z)$ the height source in $L^2$.
-The formal conclusion is the existence of a pair satisfying
-\[
-            (B_x+K_x)z=g_x,\qquad
-            \mathcal A_{ez}h=j^*R(x,z),\qquad x=(ez,h),
-\]
-together with an explicit scalar norm bound. The theorem assembles
-three groups of geometric inputs.
-
-\begin{enumerate}
- \item \emph{ScalarFields} specifies a value and gradient realization,
- the two weak pairings, the Sobolev bound, ellipticity, support and
- coefficient bounds, and admissibility of the clipped functions with
- their weak gradients. The proof obtains the clipping inequality,
- drift interpolation, coercive principal inverse, Fredholm solve and
- continuity at each trial. Compactness of the drift, continuity of
- the operators on fixed vectors and a continuous bounded shifted
- load are inputs.
- \item \emph{HeightForm} represents the nonlinear pairing using
- $G h=(h,dh)$ in orthonormal frames. It supplies the pointwise
- monotonicity and Lipschitz bounds and almost everywhere subsequence
- convergence of the flux on fixed heights. The formal argument
- transfers the bounds to the Riesz operator and proves continuity
- of its inverse in both the parameter and the load.
- \item \emph{EndFields} supplies the cutoff product rule in the energy
- space, vanishing of lower-order terms on the end, a decaying bound on
- the tested source, shell volume and derivative bounds, compact core
- observations and a pointwise-in-the-radius estimate for the source
- tail. The argument derives \eqref{eq:tail-test} and the shell estimate,
- passes from trial-dependent shells to a uniform tail, and proves
- compactness of the adjoint loads. It uses compactness of the weighted
- scalar inclusion and continuity of the source map. Continuity and
- relative compactness of the combined iteration then follow.
-\end{enumerate}
-
-\paragraph{Chart estimates.}
-The theorem \emph{Rellich.coupledFromCharts} derives the
-three compactness inputs in Lemma~\ref{lem:oneembedding} and feeds them
-into \emph{coupledSolve}. Its \emph{SobolevAtlas} data specify a dense
-smooth core, a positive continuous weight with integrable $3/2$ power,
-the weighted norm formula, coordinate volume laws, representatives
-of the smooth values and energy, and the pointwise derivative comparison.
-The theorem constructs the compact cutoff patches, finite approximations,
-and passage by density. A compact drift support and the relation between
-height values and their scalar inclusion give the other two operator
-bounds. Each radius has its own constant.
-
-\paragraph{Realization on completed spaces.}
-The theorem \emph{Sobolev.coupledOnCompletion} constructs the spaces
-and tests of Section~\ref{sec:completion} starting from a charted
-manifold, a measure, a covector frame and the bound \eqref{eq:core-bound}
-on the generating relation. The construction proves density of the
-projected core and a unique $L^6$ value for every element of its
-gradient completion. It proves \eqref{eq:graphclip} via the two limits,
-the multiplier rule for the square cutoff, the height-space norm
-identity, and the self-adjoint projection formulas. In particular the
-clipping rule in \emph{ScalarFields} is now proved from the core data.
-
-For the correspondence with the equations, let $x=(q,h)$,
-$q=\sqrt w\,v(z)$, and write $Y=1+v(z)$. The physical gradient in
-a frame is denoted by $D_P$. The shifted scalar load is denoted by
-$g_x$ and the height jet by $\mathcal J h=(h,D_Ph)$.
-For the coefficients supplied to the theorem its weak conclusions are
-\begin{align*}
- \int\!\bigl[\angles{B_xD_Pz+v(z)b_x,D_Py}+c_xv(z)v(y)\bigr]\dd V_g
-     &=\angles{g_x,y}_{\mathcal S},\\
- \int\!\angles{\mathcal W(t,Y(t),\mathcal J h(t)),\mathcal J k_0(t)}\dd V_g
-     &=\int R(x,z)k_0\dd V_g .
-\end{align*}
-The first line uses $B_x$ for the diffusion tensor, $b_x$ for drift
-and $c_x$ for reaction. It holds for every scalar energy test $y$.
-The second holds for every height test $k_0$. The height operator is
-obtained by applying the Hilbert adjoint of the jet map to the
-pointwise flux. Its construction needs the measurability,
-monotonicity and Lipschitz hypotheses on $\mathcal W$.
-In the intended application
-$\mathcal W(t,Y,(a,\xi))=(a,W(Y,\xi))$, with $t$ here a spatial point.
-
-\paragraph{Remaining analytic inputs.}
-The Lean theorem still takes \eqref{eq:core-bound} as an input. It
-also needs the coordinate volume law and pointwise derivative
-comparison, the principal and drift pairings, support and tail estimates,
-and the continuity and boundedness properties of the frozen data. The
-manuscript proposes these for the filled metric. Their complete
-construction in Lean for the specified $l$, $k$, $\rho$ and switch
-of \eqref{eq:scalar} is outstanding. The local distributional
-interpretation of the gradient must also be connected to the field
-equations in charts before applying regularity. Positivity, the
-polynomial supremum estimate, regularity and removal of the gradient
-cap are further geometric obligations.
-
-\paragraph{What remains to verify for the target.}
-The remaining geometric steps include the signed boundary barriers,
-the perimeter comparison and preservation of the sharp mass coefficient.
-The proof also
-uses the classical density, positive mass, obstacle regularity and
-Riemannian Penrose theorems. A complete formalization needs these
-inputs or proofs supplying the required consequences. At equality one
-must formally derive the stationary fields and chart data from the
-measures, establish the collar and end estimates on those actual data,
-then construct the global isometry and embedding. No declaration in
-this revision asserts the full prize theorem from its original hypotheses.
-
-\paragraph{Revision record.}
-Revision 4 constructs the scalar and height spaces from the core
-gradient graph. It proves the weak clipping and multiplier identities
-and expresses the coupled conclusion in integral form.
-
-Revision 3 proved the local compactness argument by smoothing
-and finite sampling, and derived both drift and core-height compactness
-from the same weighted embedding. The chart-level theorem is integrated
-with the coupled fixed point.
-
-Revision 2 introduced the uniform shell argument
-\eqref{eq:uniform-tail} and the strong height topology of
-Proposition~\ref{prop:compact}. The fixed point precedes the
-second-derivative estimate. The formal development joins the scalar
-and graph equations under the hypotheses detailed above.
-
-Revision 1 introduced the fixed filling, plateau estimate, common
-comparison exterior, direct normal variation, maximal-enclosure
-argument and conformal classification.
 
 \clearpage
 \begin{thebibliography}{99}
@@ -2069,4 +2066,3 @@ N. V. Ivanov. \emph{Beyond Sperner's lemma}.
 \href{https://arxiv.org/abs/1902.00827}{arXiv:1902.00827}.
 \end{thebibliography}
 \end{document}
-
