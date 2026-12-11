@@ -1,3 +1,36 @@
+import Mathlib.MeasureTheory.Integral.Prod
+import Mathlib.MeasureTheory.Group.Integral
+import Mathlib.Topology.MetricSpace.Pseudo.Pi
+import Mathlib.Topology.MetricSpace.Pseudo.Real
+import Mathlib.Data.Fintype.Pi
+import Mathlib.Data.Set.Finite.Range
+import Mathlib.Analysis.SpecialFunctions.Pow.Continuity
+import Mathlib.Tactic.NormNum
+import Mathlib.Analysis.Convex.TotallyBounded
+import Mathlib.Analysis.Convex.Topology
+import Mathlib.Analysis.Normed.Operator.Compact.Basic
+import Mathlib.Analysis.InnerProductSpace.Adjoint
+import Mathlib.Algebra.Order.BigOperators.Group.Finset
+import Mathlib.Algebra.Order.Archimedean.Basic
+import Mathlib.Analysis.Normed.Operator.Basic
+import Mathlib.Data.Fintype.Powerset
+import Mathlib.Data.ZMod.Basic
+import Mathlib.Algebra.BigOperators.Group.Finset.Basic
+import Mathlib.Data.Finset.Max
+import Mathlib.Data.Fintype.EquivFin
+import Mathlib.Data.Prod.Lex
+import Mathlib.Algebra.BigOperators.Ring.Finset
+import Mathlib.Analysis.Convex.StdSimplex
+import Mathlib.Analysis.Normed.Group.Constructions
+import Mathlib.Topology.Sequences
+import Mathlib.Topology.Algebra.Order.Field
+import Mathlib.Topology.UniformSpace.HeineCantor
+import Mathlib.Analysis.SpecificLimits.Basic
+import Mathlib.Analysis.Normed.Module.Convex
+import Mathlib.Algebra.BigOperators.Field
+import Mathlib.Topology.MetricSpace.Pseudo.Constructions
+import Mathlib.Topology.MetricSpace.Lipschitz
+import Mathlib.Analysis.Normed.Operator.Compact.FredholmAlternative
 import Mathlib.Analysis.SpecialFunctions.Pow.Real
 import Mathlib.Analysis.SpecialFunctions.Pow.Asymptotics
 import Mathlib.MeasureTheory.Integral.DominatedConvergence
@@ -15,6 +48,28 @@ import Mathlib.Topology.Instances.Real.Lemmas
 import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.Positivity
 import Mathlib.Tactic.Ring
+import Mathlib.Geometry.Manifold.PartitionOfUnity
+import Mathlib.MeasureTheory.Function.Jacobian
+import Mathlib.Analysis.Calculus.DifferentialForm.Basic
+import Mathlib.MeasureTheory.Measure.Lebesgue.Basic
+import Mathlib.MeasureTheory.Integral.Bochner.Set
+import Mathlib.Analysis.InnerProductSpace.PiL2
+import Mathlib.Analysis.Calculus.MeanValue
+import Mathlib.Analysis.SpecialFunctions.SmoothTransition
+import Mathlib.MeasureTheory.Integral.Bochner.Basic
+import Mathlib.MeasureTheory.Measure.OpenPos
+import Mathlib.LinearAlgebra.Matrix.NonsingularInverse
+import Mathlib.LinearAlgebra.Matrix.Trace
+import Mathlib.Basic.Real.Basic
+import Mathlib.Analysis.Calculus.FDeriv.Analytic
+import Mathlib.Analysis.Calculus.Deriv.Add
+import Mathlib.Analysis.Calculus.Deriv.Comp
+import Mathlib.Analysis.SpecialFunctions.Sqrt
+import Mathlib.Topology.Instances.Matrix
+import Mathlib.Analysis.Calculus.ContDiff.Basic
+import Mathlib.Analysis.Calculus.FDeriv.Mul
+import Mathlib.Analysis.Calculus.ContDiff.Operations
+import Mathlib.Analysis.Calculus.FDeriv.Add
 
 /-!
 # Supporting estimates for the spacetime Penrose argument
@@ -25,11 +80,46 @@ In a mathlib environment at that revision, use
 
 The graph estimates use the positive-square identity from the October 2026
 OpenAI manuscript *The spacetime Penrose inequality with charge and
-original-data rigidity*. The stationary calculation raises a two-form with
-the lapse-shift metric, proves positivity for every spatial shift, and
-derives a vanishing twist from a flux budget and a horizon collar integral.
-The geometric Stokes balance and collar bound are explicit hypotheses of
-`stationaryTwistFromFlux`. Its conclusion is the spatial Frobenius equation.
+original-data rigidity*.
+
+* `stationaryTwistFromFlux` uses an integrated flux and a collar bound.
+* `stationaryTwistFromCompactTests` derives the Frobenius equation almost
+  everywhere using a spatial test, an energy bound and a family of cutoff
+  identities. The precise geometric inputs are listed in `CompactFluxTests`.
+* `Penrose.KillingMetric.stationaryMetricGreenInChart` proves the local
+  cutoff identity from a stationary metric with zero time row of its Ricci
+  tensor. A C¹ representative of the current is supplied on the chart.
+
+* `Penrose.KillingMetric.staticityFromStationaryCharts` combines local
+  Ricci identities, a finite chart partition, a cutoff exhaustion and
+  the temporal current argument. It derives the spatial Frobenius equation
+  and strict interior positivity of the Killing norm. No global integral
+  identity is an input. The chart representations, pointwise cutoff bounds,
+  energy integrability and compactness of the zero set are hypotheses.
+
+* `Penrose.FixedPoint.schauder` proves the compact convex fixed-point
+  theorem using finite dominance and simplex approximation. The finite
+  dominance argument counts pairs modulo two and uses the combinatorial
+  setting of Scarf, Petri–Voorneveld and Ivanov. The scalar and height
+  solvers state the operator estimates required at the frozen step.
+
+* `Penrose.FixedPoint.coupledSolve` constructs a scalar and a height
+  simultaneously. Clipping tests and an interpolation bound provide the
+  scalar inverse. The graph operator is represented by a fiberwise flux.
+  Local compact observations and weak exterior tests give uniform control
+  at infinity. The proof derives the continuous compact iteration before
+  invoking the compact convex theorem. The PDE interpretation still needs
+  the concrete Sobolev spaces, coefficients and test identities.
+
+* `Penrose.Rellich.coupledFromCharts` replaces the compact-operator
+  inputs by a dense smooth core, one positive scalar weight, coordinate
+  volume and gradient comparisons, and the height inclusion. Its proof
+  derives local L² nets by convolution and finite sampling and transfers
+  the weighted estimate to the drift and truncated observations.
+
+Application to the prize requires the comparison exterior, the derivation
+of the stationary data at equality, the geometric realization of these
+hypotheses, and the Schwarzschild identification of the original slice.
 -/
 
 namespace Penrose
@@ -1244,3 +1334,6383 @@ theorem stationaryTwistFromCompactTests {M : Type*} [MeasurableSpace M] [Topolog
 end SpatialExhaustion
 
 end Penrose
+
+section Atlas
+
+open Function Filter Set
+open scoped Topology Manifold ContDiff BigOperators
+
+namespace Penrose
+
+/-- A compactly supported C¹ test is a finite sum of C¹ tests whose topological
+supports are compact and contained in individual chart domains. The factors
+are a smooth partition of unity on the topological support of the test. -/
+theorem compactTest_finite_chart_partition
+    {E H M : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [FiniteDimensional ℝ E]
+    [TopologicalSpace H] (I : ModelWithCorners ℝ E H)
+    [TopologicalSpace M] [ChartedSpace H M] [T2Space M] [IsManifold I ∞ M]
+    (b : M → ℝ) (hb : ContMDiff I 𝓘(ℝ) 1 b) (hc : HasCompactSupport b) :
+    ∃ (t : Finset (tsupport b)) (ρ : SmoothPartitionOfUnity (↥t) I M (tsupport b)),
+      ρ.IsSubordinate (fun i => (chartAt H (i.1.1 : M)).source) ∧
+      (∀ i : ↥t, ContMDiff I 𝓘(ℝ) 1 (fun x => ρ i x * b x) ∧
+        HasCompactSupport (fun x => ρ i x * b x) ∧
+        tsupport (fun x => ρ i x * b x) ⊆ (chartAt H (i.1.1 : M)).source) ∧
+      ∀ x, ∑ i : ↥t, ρ i x * b x = b x := by
+  classical
+  let f (x : tsupport b) : SmoothBumpFunction I (x : M) := Classical.choice inferInstance
+  let U (x : tsupport b) : Set M := interior {y | f x y = 1}
+  have cover : tsupport b ⊆ ⋃ i, U i := by
+    intro x hx
+    exact mem_iUnion_of_mem ⟨x, hx⟩ (mem_interior_iff_mem_nhds.2 (f ⟨x, hx⟩).eventuallyEq_one)
+  obtain ⟨t, ht⟩ := hc.elim_finite_subcover U (fun _ => isOpen_interior) cover
+  let χ : SmoothBumpCovering (↥t) I M (tsupport b) := {
+    c := fun i => i.1.1
+    toFun := fun i => f i.1
+    c_mem' := fun i => i.1.2
+    locallyFinite' := locallyFinite_of_finite _
+    eventuallyEq_one' := by
+      intro x hx
+      obtain ⟨i, hi, hix⟩ := mem_iUnion₂.1 (ht hx)
+      exact ⟨⟨i, hi⟩, mem_interior_iff_mem_nhds.1 hix⟩ }
+  let ρ := χ.toSmoothPartitionOfUnity
+  have hχ : χ.IsSubordinate (fun x : M => (chartAt H x).source) :=
+    fun i => (f i.1).tsupport_subset_chartAt_source
+  have hρ : ρ.IsSubordinate (fun i => (chartAt H (i.1.1 : M)).source) :=
+    hχ.toSmoothPartitionOfUnity
+  refine ⟨t, ρ, hρ, ?_, ?_⟩
+  · intro i
+    exact ⟨((ρ i).contMDiff.of_le (by simp)).mul hb, hc.mul_left,
+      tsupport_mul_subset_left.trans (hρ i)⟩
+  · intro x
+    by_cases hx : x ∈ tsupport b
+    · have hsum : ∑ i : ↥t, ρ i x = 1 := by
+        simpa only [finsum_eq_sum_of_fintype] using ρ.sum_eq_one hx
+      rw [← Finset.sum_mul, hsum, one_mul]
+    · simp [image_eq_zero_of_notMem_tsupport hx]
+
+end Penrose
+
+end Atlas
+
+section Change
+
+namespace Penrose
+
+open MeasureTheory
+open scoped Topology
+
+/-- Evaluation on a chart vector is its pairing with the three coordinate derivatives. -/
+theorem chartDerivativeOnVector (b : Chart3 → ℝ) (x v : Chart3) :
+    fderiv ℝ b x v = ∑ i, v i * coordinateDerivative i b x := by
+  classical
+  have hv : (∑ i : Fin 3, v i • (Pi.single i (1 : ℝ) : Chart3)) = v := by
+    funext j
+    simp [Finset.sum_apply, Pi.single_apply]
+  calc
+    fderiv ℝ b x v =
+        fderiv ℝ b x (∑ i : Fin 3, v i • (Pi.single i (1 : ℝ) : Chart3)) := by rw [hv]
+    _ = _ := by simp [coordinateDerivative, map_sum, map_smul]
+
+/-- Push a contravariant density through a chart transition.
+Only its restriction to the target is used. -/
+noncomputable def pushChartDensity (φ : OpenPartialHomeomorph Chart3 Chart3)
+    (Q : Chart3 → Chart3) (y : Chart3) : Chart3 :=
+  let x := φ.symm y
+  let L := fderiv ℝ φ x
+  |L.det|⁻¹ • L (Q x)
+
+private theorem chartDerivativeDetNeZero (φ : OpenPartialHomeomorph Chart3 Chart3)
+    (hφ : ∀ x ∈ φ.source, DifferentiableAt ℝ φ x)
+    (hψ : ∀ y ∈ φ.target, DifferentiableAt ℝ φ.symm y)
+    (x : Chart3) (hx : x ∈ φ.source) : (fderiv ℝ φ x).det ≠ 0 := by
+  have hloc : (φ.symm ∘ φ : Chart3 → Chart3) =ᶠ[𝓝 x] id := by
+    filter_upwards [φ.open_source.mem_nhds hx] with z hz using φ.left_inv hz
+  have hcomp : (fderiv ℝ φ.symm (φ x)).comp (fderiv ℝ φ x) =
+      ContinuousLinearMap.id ℝ Chart3 := by
+    rw [← fderiv_comp x (hψ _ (φ.map_source hx)) (hφ x hx), hloc.fderiv_eq, fderiv_id]
+  have hlin : (fderiv ℝ φ.symm (φ x)).toLinearMap.comp (fderiv ℝ φ x).toLinearMap =
+      LinearMap.id := congrArg ContinuousLinearMap.toLinearMap hcomp
+  have hdet := congrArg (fun L : Chart3 →ₗ[ℝ] Chart3 => L.det) hlin
+  change ((fderiv ℝ φ.symm (φ x)).toLinearMap.comp (fderiv ℝ φ x).toLinearMap).det =
+    (LinearMap.id : Chart3 →ₗ[ℝ] Chart3).det at hdet
+  rw [LinearMap.det_comp, LinearMap.det_id] at hdet
+  intro hz
+  change (fderiv ℝ φ x).toLinearMap.det = 0 at hz
+  rw [hz, mul_zero] at hdet
+  exact zero_ne_one hdet
+
+private theorem scaledChartTest (φ : OpenPartialHomeomorph Chart3 Chart3)
+    (Q : Chart3 → Chart3) (b : Chart3 → ℝ)
+    (hφ : ∀ x ∈ φ.source, DifferentiableAt ℝ φ x)
+    (hψ : ∀ y ∈ φ.target, DifferentiableAt ℝ φ.symm y)
+    (hb : ∀ y ∈ φ.target, DifferentiableAt ℝ b y) (x : Chart3) (hx : x ∈ φ.source) :
+    |(fderiv ℝ φ x).det| • fderiv ℝ b (φ x) (pushChartDensity φ Q (φ x)) =
+      fderiv ℝ (b ∘ φ) x (Q x) := by
+  simp only [pushChartDensity, φ.left_inv hx, fderiv_comp x (hb _ (φ.map_source hx)) (hφ x hx),
+    ContinuousLinearMap.comp_apply, map_smul, smul_eq_mul]
+  field_simp [abs_ne_zero.mpr (chartDerivativeDetNeZero φ hφ hψ x hx)]
+
+/-- The target density-test pairing is integrable exactly when its pullback is. -/
+theorem currentDensityChartIntegrable (φ : OpenPartialHomeomorph Chart3 Chart3)
+    (Q : Chart3 → Chart3) (b : Chart3 → ℝ)
+    (hφ : ∀ x ∈ φ.source, DifferentiableAt ℝ φ x)
+    (hψ : ∀ y ∈ φ.target, DifferentiableAt ℝ φ.symm y)
+    (hb : ∀ y ∈ φ.target, DifferentiableAt ℝ b y) :
+    IntegrableOn (fun y => ∑ i, pushChartDensity φ Q y i * coordinateDerivative i b y) φ.target ↔
+      IntegrableOn (fun x => ∑ i, Q x i * coordinateDerivative i (b ∘ φ) x) φ.source := by
+  simp_rw [← chartDerivativeOnVector]
+  have hst : φ '' φ.source = φ.target := PartialEquiv.image_source_eq_target φ.toPartialEquiv
+  rw [← hst, integrableOn_image_iff_integrableOn_abs_det_fderiv_smul volume
+    φ.open_source.measurableSet (fun x hx => (hφ x hx).hasFDerivAt.hasFDerivWithinAt) φ.injOn]
+  exact integrableOn_congr_fun (fun x hx => scaledChartTest φ Q b hφ hψ hb x hx)
+    φ.open_source.measurableSet
+
+/-- Change variables in the test pairing. The field may be an arbitrary density
+and only the scalar test and the transition are differentiated. -/
+theorem currentDensityChartChange (φ : OpenPartialHomeomorph Chart3 Chart3)
+    (Q : Chart3 → Chart3) (b : Chart3 → ℝ)
+    (hφ : ∀ x ∈ φ.source, DifferentiableAt ℝ φ x)
+    (hψ : ∀ y ∈ φ.target, DifferentiableAt ℝ φ.symm y)
+    (hb : ∀ y ∈ φ.target, DifferentiableAt ℝ b y) :
+    (∫ y in φ.target, ∑ i, pushChartDensity φ Q y i * coordinateDerivative i b y) =
+      ∫ x in φ.source, ∑ i, Q x i * coordinateDerivative i (b ∘ φ) x := by
+  simp_rw [← chartDerivativeOnVector]
+  rw [integral_target_eq_integral_abs_det_fderiv_smul volume
+    (fun x hx => (hφ x hx).hasFDerivAt)]
+  apply setIntegral_congr_fun φ.open_source.measurableSet
+  exact fun x hx => scaledChartTest φ Q b hφ hψ hb x hx
+
+end Penrose
+
+end Change
+
+section FormChange
+
+namespace Penrose
+
+open MeasureTheory
+open scoped Topology
+
+abbrev ChartOneForm := Chart3 → Chart3 [⋀^Fin 1]→L[ℝ] ℝ
+abbrev ChartTwoForm := Chart3 → Chart3 [⋀^Fin 2]→L[ℝ] ℝ
+
+noncomputable def chartAxis (i : Fin 3) : Chart3 := Pi.single i (1 : ℝ)
+
+/-- Spatial covector component on the coordinate axis. -/
+noncomputable def chartCovectorComponent (β : ChartOneForm) (j : Fin 3) (x : Chart3) : ℝ :=
+  β x (fun _ : Fin 1 => chartAxis j)
+
+theorem chartExteriorDerivativeComponent (β : ChartOneForm) {x : Chart3}
+    (hβ : DifferentiableAt ℝ β x) (i j : Fin 3) :
+    extDeriv β x ![chartAxis i, chartAxis j] =
+      coordinateDerivative i (chartCovectorComponent β j) x -
+      coordinateDerivative j (chartCovectorComponent β i) x := by
+  let v : Fin 2 → Chart3 := ![chartAxis i, chartAxis j]
+  have h0 : (0 : Fin 2).removeNth v = (fun _ : Fin 1 => chartAxis j) := by
+    funext k
+    fin_cases k
+    rfl
+  have h1 : (1 : Fin 2).removeNth v = (fun _ : Fin 1 => chartAxis i) := by
+    funext k
+    fin_cases k
+    rfl
+  change extDeriv β x v = _
+  rw [extDeriv_apply hβ v, Fin.sum_univ_two, h0, h1]
+  simp [v, coordinateDerivative, chartAxis, sub_eq_add_neg]
+  rfl
+
+/-- Full contraction of a skew density with the two-form is twice its pairing
+with the unsymmetrized first derivatives used in the weak chart identity. -/
+theorem chartSkewCurrentPairing (Q : Fin 3 → Fin 3 → ℝ) (β : ChartOneForm) {x : Chart3}
+    (hQ : ∀ i j, Q i j = -Q j i) (hβ : DifferentiableAt ℝ β x) :
+    (∑ j, ∑ i, Q j i * extDeriv β x ![chartAxis i, chartAxis j]) =
+      2 * ∑ j, ∑ i, Q j i * coordinateDerivative i (chartCovectorComponent β j) x := by
+  let D (i j : Fin 3) := coordinateDerivative i (chartCovectorComponent β j) x
+  have hswap : (∑ j, ∑ i, Q j i * D j i) = -(∑ j, ∑ i, Q j i * D i j) := calc
+    _ = ∑ j, ∑ i, Q i j * D i j := Finset.sum_comm
+    _ = ∑ j, ∑ i, -(Q j i * D i j) := by
+      apply Finset.sum_congr rfl
+      intro j _
+      apply Finset.sum_congr rfl
+      intro i _
+      rw [hQ i j, neg_mul]
+    _ = _ := by simp only [Finset.sum_neg_distrib]
+  simp_rw [chartExteriorDerivativeComponent β hβ, mul_sub]
+  change (∑ j, ∑ i, (Q j i * D i j - Q j i * D j i)) = 2 * ∑ j, ∑ i, Q j i * D i j
+  simp only [Finset.sum_sub_distrib, hswap]
+  ring
+
+/-- Pull a one-form back on the source of a chart transition. -/
+noncomputable def pullChartOneForm (φ : OpenPartialHomeomorph Chart3 Chart3)
+    (β : ChartOneForm) : ChartOneForm :=
+  fun x => (β (φ x)).compContinuousLinearMap (fderiv ℝ φ x)
+
+/-- Pair a target two-form with the pushforward of the ordered simple two-vector
+V₀ ∧ V₁, including one inverse absolute Jacobian for its density weight. -/
+noncomputable def pushedBivectorTest (φ : OpenPartialHomeomorph Chart3 Chart3)
+    (ω : ChartTwoForm) (V : Chart3 → Fin 2 → Chart3) (y : Chart3) : ℝ :=
+  let x := φ.symm y
+  let L := fderiv ℝ φ x
+  ω y (fun j => L (V x j)) / |L.det|
+
+/-- The Hessian terms of a nonlinear transition cancel in the exterior derivative. -/
+theorem extDerivPullChartOneForm (φ : OpenPartialHomeomorph Chart3 Chart3) (β : ChartOneForm)
+    {x : Chart3} (hφ : ContDiffAt ℝ 2 φ x) (hβ : DifferentiableAt ℝ β (φ x))
+    (v : Fin 2 → Chart3) :
+    extDeriv (pullChartOneForm φ β) x v =
+      extDeriv β (φ x) (fun j => fderiv ℝ φ x (v j)) := by
+  unfold pullChartOneForm
+  rw [extDeriv_pullback hβ hφ (by simp)]
+  rfl
+
+private theorem formChartDetNeZero (φ : OpenPartialHomeomorph Chart3 Chart3)
+    {x : Chart3} (hx : x ∈ φ.source) (hφ : DifferentiableAt ℝ φ x)
+    (hψ : DifferentiableAt ℝ φ.symm (φ x)) : (fderiv ℝ φ x).det ≠ 0 := by
+  have hloc : (φ.symm ∘ φ : Chart3 → Chart3) =ᶠ[𝓝 x] id := by
+    filter_upwards [φ.open_source.mem_nhds hx] with z hz using φ.left_inv hz
+  have hcomp : (fderiv ℝ φ.symm (φ x)).comp (fderiv ℝ φ x) =
+      ContinuousLinearMap.id ℝ Chart3 := by
+    rw [← fderiv_comp x hψ hφ, hloc.fderiv_eq, fderiv_id]
+  have hlin : (fderiv ℝ φ.symm (φ x)).toLinearMap.comp (fderiv ℝ φ x).toLinearMap =
+      LinearMap.id := congrArg ContinuousLinearMap.toLinearMap hcomp
+  have hd := congrArg (fun L : Chart3 →ₗ[ℝ] Chart3 => L.det) hlin
+  change ((fderiv ℝ φ.symm (φ x)).toLinearMap.comp (fderiv ℝ φ x).toLinearMap).det =
+      (LinearMap.id : Chart3 →ₗ[ℝ] Chart3).det at hd
+  rw [LinearMap.det_comp, LinearMap.det_id] at hd
+  intro hz
+  change (fderiv ℝ φ x).toLinearMap.det = 0 at hz
+  rw [hz, mul_zero] at hd
+  exact zero_ne_one hd
+
+private theorem scaledPushedBivectorTest (φ : OpenPartialHomeomorph Chart3 Chart3)
+    (β : ChartOneForm) (V : Chart3 → Fin 2 → Chart3) {x : Chart3} (hx : x ∈ φ.source)
+    (hφ : ContDiffAt ℝ 2 φ x) (hψ : DifferentiableAt ℝ φ.symm (φ x))
+    (hβ : DifferentiableAt ℝ β (φ x)) :
+    |(fderiv ℝ φ x).det| • pushedBivectorTest φ (extDeriv β) V (φ x) =
+      extDeriv (pullChartOneForm φ β) x (V x) := by
+  rw [extDerivPullChartOneForm φ β hφ hβ]
+  simp only [pushedBivectorTest, φ.left_inv hx, smul_eq_mul]
+  field_simp [abs_ne_zero.mpr (formChartDetNeZero φ hx (hφ.differentiableAt (by decide)) hψ)]
+
+/-- Chart invariance of the integrated exterior-derivative test against a finite
+sum of simple two-vector densities. The entries of V may vary with the point. -/
+theorem bivectorDensityChartChange {ι : Type*} [Fintype ι]
+    (φ : OpenPartialHomeomorph Chart3 Chart3) (β : ChartOneForm)
+    (V : ι → Chart3 → Fin 2 → Chart3)
+    (hφ : ∀ x ∈ φ.source, ContDiffAt ℝ 2 φ x)
+    (hψ : ∀ y ∈ φ.target, DifferentiableAt ℝ φ.symm y)
+    (hβ : ∀ y ∈ φ.target, DifferentiableAt ℝ β y) :
+    (∫ y in φ.target, ∑ k, pushedBivectorTest φ (extDeriv β) (V k) y) =
+      ∫ x in φ.source, ∑ k, extDeriv (pullChartOneForm φ β) x (V k x) := by
+  rw [integral_target_eq_integral_abs_det_fderiv_smul volume
+    (fun x hx => ((hφ x hx).differentiableAt (by decide)).hasFDerivAt)]
+  apply setIntegral_congr_fun φ.open_source.measurableSet
+  intro x hx
+  change |(fderiv ℝ φ x).det| * (∑ k, pushedBivectorTest φ (extDeriv β) (V k) (φ x)) = _
+  rw [Finset.mul_sum]
+  exact Finset.sum_congr rfl (fun k _ =>
+    scaledPushedBivectorTest φ β (V k) hx (hφ x hx) (hψ _ (φ.map_source hx)) (hβ _ (φ.map_source hx)))
+
+end Penrose
+
+end FormChange
+
+section EndRate
+
+open MeasureTheory Set
+open scoped BigOperators
+
+namespace Penrose
+
+def afEndCube (R : ℝ) : Set (Fin 3 → ℝ) :=
+  Icc (fun _ => -2 * R) (fun _ => 2 * R)
+
+theorem afEndCubeVolume {R : ℝ} (hR : 0 < R) :
+    volume.real (afEndCube R) = 64 * R ^ (3 : ℕ) := by
+  have hord : (fun _ : Fin 3 => -2 * R) ≤ (fun _ => 2 * R) := by
+    intro i
+    dsimp
+    linarith
+  change (volume (Icc (fun _ : Fin 3 => -2 * R) (fun _ => 2 * R))).toReal = _
+  rw [Real.volume_Icc_pi_toReal hord]
+  simp
+  ring
+
+theorem afCubeIntegralBound {R q C : ℝ} (hR : 0 < R)
+    (F : (Fin 3 → ℝ) → ℝ)
+    (hsupp : ∀ x, x ∉ afEndCube R → F x = 0)
+    (hpt : ∀ x ∈ afEndCube R, |F x| ≤ C * R ^ (-2 - 2 * q)) :
+    |∫ x, F x| ≤ 64 * C * R ^ (1 - 2 * q) := by
+  have hfin : volume (afEndCube R) < ⊤ := isCompact_Icc.measure_lt_top
+  have hbound := norm_setIntegral_le_of_norm_le_const (f := F) hfin
+    (fun x hx => (Real.norm_eq_abs _).trans_le (hpt x hx))
+  rw [setIntegral_eq_integral_of_forall_compl_eq_zero hsupp, Real.norm_eq_abs,
+    afEndCubeVolume hR] at hbound
+  calc
+    |∫ x, F x| ≤ C * R ^ (-2 - 2 * q) * (64 * R ^ (3 : ℕ)) := hbound
+    _ = 64 * C * (R ^ (-2 - 2 * q) * R ^ (3 : ℝ)) := by norm_num; ring
+    _ = 64 * C * R ^ (1 - 2 * q) := by
+      rw [← Real.rpow_add hR]
+      ring_nf
+
+theorem afFluxContractionBound {R q A B L D : ℝ} (hR : 0 < R)
+    (hA : 0 ≤ A) (hB : 0 ≤ B)
+    (Q : Fin 3 → Fin 3 → ℝ) (β dχ : Fin 3 → ℝ) (jac : ℝ)
+    (hJac : |jac| ≤ D)
+    (hQ : ∀ i j, |Q i j| ≤ A * R ^ (-1 - q))
+    (hβ : ∀ j, |β j| ≤ B * R ^ (-q))
+    (hχ : ∀ i, |dχ i| ≤ L / R) :
+    |jac * ∑ i, ∑ j, Q i j * β j * dχ i| ≤ (9 * D * A * B * L) * R ^ (-2 - 2*q) := by
+  let T := (A * R ^ (-1 - q)) * (B * R ^ (-q)) * (L / R)
+  have hD : 0 ≤ D := (abs_nonneg _).trans hJac
+  have hterm (i j : Fin 3) : |Q i j * β j * dχ i| ≤ T := by
+    rw [abs_mul, abs_mul]
+    exact mul_le_mul (mul_le_mul (hQ i j) (hβ j) (abs_nonneg _) (by positivity))
+      (hχ i) (abs_nonneg _) (by positivity)
+  have hsum (i : Fin 3) : |∑ j, Q i j * β j * dχ i| ≤ 3*T := by
+    refine (Finset.abs_sum_le_sum_abs _ Finset.univ).trans ?_
+    simpa [nsmul_eq_mul] using Finset.sum_le_sum (s := (Finset.univ : Finset (Fin 3)))
+      (fun j _ => hterm i j)
+  have hsum2 : |∑ i, ∑ j, Q i j * β j * dχ i| ≤ 9*T := by
+    refine (Finset.abs_sum_le_sum_abs _ Finset.univ).trans ?_
+    calc
+      _ ≤ ∑ _i : Fin 3, 3*T := Finset.sum_le_sum (fun i _ => hsum i)
+      _ = _ := by simp [nsmul_eq_mul]; ring
+  have hexp : R ^ (-1 - q) * R ^ (-q) * R⁻¹ = R ^ (-2 - 2*q) := by
+    rw [← Real.rpow_neg_one, ← Real.rpow_add hR, ← Real.rpow_add hR]
+    ring_nf
+  rw [abs_mul]
+  calc
+    _ ≤ D * (9*T) := mul_le_mul hJac hsum2 (abs_nonneg _) hD
+    _ = (9 * D * A * B * L) * (R ^ (-1 - q) * R ^ (-q) * R⁻¹) := by
+      dsimp [T]
+      rw [div_eq_mul_inv]
+      ring
+    _ = _ := by rw [hexp]
+
+theorem afIntegratedFluxBound {R q A B L D : ℝ} (hR : 0 < R)
+    (hA : 0 ≤ A) (hB : 0 ≤ B) (hL : 0 ≤ L) (hD : 0 ≤ D)
+    (Q : (Fin 3 → ℝ) → Fin 3 → Fin 3 → ℝ)
+    (β dχ : (Fin 3 → ℝ) → Fin 3 → ℝ) (jac F : (Fin 3 → ℝ) → ℝ)
+    (hFm : AEStronglyMeasurable F volume)
+    (hsupp : ∀ x, x ∉ afEndCube R → F x = 0)
+    (hform : ∀ x ∈ afEndCube R, F x ≠ 0 →
+      F x = jac x * ∑ i, ∑ j, Q x i j * β x j * dχ x i)
+    (hJac : ∀ x ∈ afEndCube R, F x ≠ 0 → |jac x| ≤ D)
+    (hQ : ∀ x ∈ afEndCube R, F x ≠ 0 → ∀ i j, |Q x i j| ≤ A * R ^ (-1 - q))
+    (hβ : ∀ x ∈ afEndCube R, F x ≠ 0 → ∀ j, |β x j| ≤ B * R ^ (-q))
+    (hχ : ∀ x ∈ afEndCube R, F x ≠ 0 → ∀ i, |dχ x i| ≤ L / R) :
+    Integrable F volume ∧ |∫ x, F x| ≤ 64 * (9 * D * A * B * L) * R ^ (1 - 2*q) := by
+  let C := 9 * D * A * B * L
+  have hpt (x) (hx : x ∈ afEndCube R) : |F x| ≤ C * R ^ (-2 - 2*q) := by
+    by_cases hzero : F x = 0
+    · rw [hzero, abs_zero]
+      dsimp [C]
+      positivity
+    · rw [hform x hx hzero]
+      exact afFluxContractionBound hR hA hB (Q x) (β x) (dχ x) (jac x) (hJac x hx hzero)
+        (hQ x hx hzero) (hβ x hx hzero) (hχ x hx hzero)
+  refine ⟨?_, afCubeIntegralBound hR F hsupp hpt⟩
+  have hfin : volume (afEndCube R) < ⊤ := isCompact_Icc.measure_lt_top
+  have hmeas : MeasurableSet (afEndCube R) := measurableSet_Icc
+  have hdom : IntegrableOn (fun _ : Fin 3 → ℝ => C * R ^ (-2 - 2*q)) (afEndCube R) volume :=
+    integrableOn_const hfin.ne
+  refine (hdom.integrable_indicator hmeas).mono' hFm (Filter.Eventually.of_forall ?_)
+  intro x
+  by_cases hx : x ∈ afEndCube R
+  · simpa only [Set.indicator_of_mem hx, Real.norm_eq_abs] using hpt x hx
+  · simp [Set.indicator_of_notMem hx, hsupp x hx]
+
+end Penrose
+
+end EndRate
+
+section CollarRate
+
+namespace Penrose
+
+open Matrix WithLp Set MeasureTheory
+open scoped Matrix RealInnerProductSpace Interval
+
+/-- Euclidean L² norm in a spatial orthonormal frame. -/
+noncomputable def spatialFrameNorm (a : Chart3) : ℝ :=
+  ‖(toLp 2 a : EuclideanSpace ℝ (Fin 3))‖
+
+private theorem spatialFrameNorm_nonneg (a : Chart3) : 0 ≤ spatialFrameNorm a := norm_nonneg _
+
+private theorem spatialFrameNorm_sq (a : Chart3) : spatialFrameNorm a ^ 2 = a ⬝ᵥ a := by
+  rw [spatialFrameNorm, ← real_inner_self_eq_norm_sq, EuclideanSpace.inner_toLp_toLp,
+    star_trivial]
+
+theorem spatialFrameCrossBound (a b : Chart3) :
+    spatialFrameNorm (a ⨯₃ b) ≤ spatialFrameNorm a * spatialFrameNorm b := by
+  apply (sq_le_sq₀ (spatialFrameNorm_nonneg _) (mul_nonneg
+    (spatialFrameNorm_nonneg _) (spatialFrameNorm_nonneg _))).mp
+  rw [mul_pow, spatialFrameNorm_sq, spatialFrameNorm_sq, spatialFrameNorm_sq,
+    cross_dot_cross, dotProduct_comm b a]
+  nlinarith only [sq_nonneg (a ⬝ᵥ b)]
+
+private theorem spatialFrameDotBound (a b : Chart3) :
+    |a ⬝ᵥ b| ≤ spatialFrameNorm a * spatialFrameNorm b := by
+  simpa only [spatialFrameNorm, EuclideanSpace.inner_toLp_toLp, star_trivial, mul_comm]
+    using abs_real_inner_le_norm (toLp 2 b : EuclideanSpace ℝ (Fin 3)) (toLp 2 a)
+
+set_option maxHeartbeats 4000000 in
+/-- Pairing the raised two-form with the purely spatial collar test in an arbitrary shift. -/
+theorem spatialCollarPairExpansion (w : ℝ) (X p b n : Chart3) :
+    pairForms (scaledInverse w X * frameForm p b * (scaledInverse w X).transpose)
+        (frameForm 0 (n ⨯₃ X)) =
+      (w + squareSum X) * ((w • b - p ⨯₃ X) ⬝ᵥ (n ⨯₃ X)) := by
+  simp [scaledInverse, frameForm, pairForms, squareSum, Matrix.mul_apply,
+    Matrix.transpose_apply, Fin.sum_univ_succ, cross_apply, Pi.smul_apply,
+    vecHead, vecTail]
+  ring
+
+theorem spatialCollarContractionBound {w u δ K L s : ℝ} (X p b n : Chart3)
+    (hw : 0 ≤ w) (hwU : w ≤ u ^ 2) (hδ : 0 < δ)
+    (hb : spatialFrameNorm b ≤ K) (hp : spatialFrameNorm p ≤ K * u)
+    (hX : spatialFrameNorm X ≤ u) (htan : spatialFrameNorm (n ⨯₃ X) ≤ L * s) :
+    |(w • b - p ⨯₃ X) ⬝ᵥ (n ⨯₃ X)| / (u * (w + δ)) ≤ 2 * K * u * L * s / δ := by
+  have hu0 := (spatialFrameNorm_nonneg X).trans hX
+  have hK := (spatialFrameNorm_nonneg b).trans hb
+  rcases hu0.eq_or_lt with hzero | hu
+  · simp [← hzero]
+  have hR : spatialFrameNorm (w • b - p ⨯₃ X) ≤ 2 * K * u ^ 2 := by
+    calc
+      _ ≤ w * spatialFrameNorm b + spatialFrameNorm (p ⨯₃ X) := by
+        simpa only [spatialFrameNorm, toLp_sub, toLp_smul, norm_smul, Real.norm_eq_abs,
+          abs_of_nonneg hw] using norm_sub_le (w • (toLp 2 b : EuclideanSpace ℝ (Fin 3)))
+            (toLp 2 (p ⨯₃ X))
+      _ ≤ w * K + (K * u) * u := add_le_add (mul_le_mul_of_nonneg_left hb hw)
+        ((spatialFrameCrossBound p X).trans (mul_le_mul hp hX (spatialFrameNorm_nonneg X)
+          (mul_nonneg hK hu.le)))
+      _ ≤ u ^ 2 * K + (K * u) * u := add_le_add_left (mul_le_mul_of_nonneg_right hwU hK) _
+      _ = _ := by ring
+  have hdot := (spatialFrameDotBound (w • b - p ⨯₃ X) (n ⨯₃ X)).trans
+    (mul_le_mul hR htan (spatialFrameNorm_nonneg _) (by positivity))
+  calc
+    _ ≤ |(w • b - p ⨯₃ X) ⬝ᵥ (n ⨯₃ X)| / (u * δ) :=
+      div_le_div_of_nonneg_left (abs_nonneg _) (mul_pos hu hδ)
+        (mul_le_mul_of_nonneg_left (le_add_of_nonneg_left hw) hu.le)
+    _ ≤ (2 * K * u ^ 2 * (L * s)) / (u * δ) :=
+      div_le_div_of_nonneg_right hdot (mul_pos hu hδ).le
+    _ = _ := by field_simp [hu.ne', hδ.ne']
+
+theorem spatialCollarNormalizedPairBound {w u δ K L s : ℝ} (X p b n : Chart3)
+    (hu : 0 < u) (hlapse : w + squareSum X = u ^ 2)
+    (hw : 0 ≤ w) (hwU : w ≤ u ^ 2) (hδ : 0 < δ)
+    (hb : spatialFrameNorm b ≤ K) (hp : spatialFrameNorm p ≤ K * u)
+    (hX : spatialFrameNorm X ≤ u) (htan : spatialFrameNorm (n ⨯₃ X) ≤ L * s) :
+    |pairForms (scaledInverse w X * frameForm p b * (scaledInverse w X).transpose)
+        (frameForm 0 (n ⨯₃ X))| / (u * (w + squareSum X) * (w + δ)) ≤
+      2 * K * u * L * s / δ := by
+  have hq : 0 < w + squareSum X := hlapse.symm ▸ sq_pos_of_pos hu
+  rw [spatialCollarPairExpansion, abs_mul, abs_of_pos hq,
+    show u * (w + squareSum X) * (w + δ) = (w + squareSum X) * (u * (w + δ)) by ring,
+    mul_div_mul_left _ _ hq.ne']
+  exact spatialCollarContractionBound X p b n hw hwU hδ hb hp hX htan
+
+theorem spatialCollarDerivativeBound {w u δ K L s ε C U d : ℝ} (X p b n : Chart3)
+    (hw : 0 ≤ w) (hwU : w ≤ u ^ 2) (hδ : 0 < δ)
+    (hb : spatialFrameNorm b ≤ K) (hp : spatialFrameNorm p ≤ K * u)
+    (hX : spatialFrameNorm X ≤ u) (htan : spatialFrameNorm (n ⨯₃ X) ≤ L * s)
+    (hL : 0 ≤ L) (hC : 0 ≤ C) (hε : 0 < ε) (hs : 0 < s) (hsε : s ≤ 2 * ε)
+    (hU : u ≤ U) (hd : |d| ≤ C / ε) :
+    |d| * (|(w • b - p ⨯₃ X) ⬝ᵥ (n ⨯₃ X)| / (u * (w + δ))) ≤ 4 * C * K * U * L / δ := by
+  have hu := (spatialFrameNorm_nonneg X).trans hX
+  have hK := (spatialFrameNorm_nonneg b).trans hb
+  have hbase := spatialCollarContractionBound X p b n hw hwU hδ hb hp hX htan
+  have hus := mul_le_mul hU hsε hs.le (hu.trans hU)
+  have hscaled := mul_le_mul_of_nonneg_left hus (by positivity : 0 ≤ 2 * K * L)
+  have hbigger : 2 * K * u * L * s / δ ≤ 2 * K * U * L * (2 * ε) / δ := by
+    apply div_le_div_of_nonneg_right _ hδ.le
+    linarith only [hscaled]
+  calc
+    _ ≤ (C / ε) * (2 * K * U * L * (2 * ε) / δ) :=
+      mul_le_mul hd (hbase.trans hbigger)
+        (div_nonneg (abs_nonneg _) (mul_nonneg hu (add_nonneg hw hδ.le))) (div_nonneg hC hε.le)
+    _ = _ := by field_simp [hε.ne', hδ.ne']; ring
+
+/-- The derivative bound costs no inverse power of the collar width after integration. -/
+theorem spatialCollarIntervalRate {ε M : ℝ} (hε : 0 < ε) (f : ℝ → ℝ)
+    (hf : ∀ s, 0 < s → s ≤ 2 * ε → |f s| ≤ M) :
+    |∫ s in (0 : ℝ)..2 * ε, f s| ≤ 2 * M * ε := by
+  have hv : (0 : ℝ) ≤ 2 * ε := by positivity
+  have h := intervalIntegral.norm_integral_le_of_norm_le_const (a := (0 : ℝ)) (b := 2 * ε)
+    (C := M) (f := f) (by
+      intro s hs
+      rw [uIoc_of_le hv] at hs
+      exact_mod_cast hf s hs.1 hs.2)
+  simpa only [Real.norm_eq_abs, sub_zero, abs_of_nonneg hv, mul_left_comm, mul_assoc] using h
+
+/-- The pointwise majorant gives ordinary integrability on the normal interval as soon as
+the integrand is measurable there. -/
+theorem spatialCollarIntervalIntegrable {ε M : ℝ} (hε : 0 < ε) (f : ℝ → ℝ)
+    (hmeas : AEStronglyMeasurable f (volume.restrict (Ioc 0 (2 * ε))))
+    (hf : ∀ s, 0 < s → s ≤ 2 * ε → |f s| ≤ M) :
+    IntervalIntegrable f volume 0 (2 * ε) := by
+  apply (intervalIntegrable_iff_integrableOn_Ioc_of_le (by positivity)).mpr
+  have hM : IntegrableOn (fun _ : ℝ => M) (Ioc 0 (2 * ε)) volume :=
+    integrableOn_const (by rw [Real.volume_Ioc]; exact ENNReal.ofReal_ne_top)
+  exact hM.mono' hmeas ((ae_restrict_mem measurableSet_Ioc).mono fun x hx => hf x hx.1 hx.2)
+
+/-- The actual signed derivative term integrated along a collar normal. -/
+theorem spatialCollarNormalIntegralRate {ε δ K L C U : ℝ} (w u d : ℝ → ℝ)
+    (X p b n : ℝ → Chart3) (hε : 0 < ε) (hδ : 0 < δ) (hC : 0 ≤ C) (hL : 0 ≤ L)
+    (hdata : ∀ s, 0 < s → s ≤ 2 * ε → 0 ≤ w s ∧ w s ≤ (u s) ^ 2 ∧
+      spatialFrameNorm (b s) ≤ K ∧ spatialFrameNorm (p s) ≤ K * u s ∧
+      spatialFrameNorm (X s) ≤ u s ∧ spatialFrameNorm (n s ⨯₃ X s) ≤ L * s ∧
+      u s ≤ U ∧ |d s| ≤ C / ε) :
+    |∫ s in (0 : ℝ)..2 * ε, d s *
+      (((w s • b s - p s ⨯₃ X s) ⬝ᵥ (n s ⨯₃ X s)) / (u s * (w s + δ)))| ≤
+      8 * C * K * U * L * ε / δ := by
+  calc
+    _ ≤ 2 * (4 * C * K * U * L / δ) * ε := spatialCollarIntervalRate hε _ (by
+      intro s hs htop
+      obtain ⟨hw, hwU, hb, hp, hX, htan, hU, hd⟩ := hdata s hs htop
+      have hu := (spatialFrameNorm_nonneg (X s)).trans hX
+      rw [abs_mul, abs_div, abs_of_nonneg (mul_nonneg hu (add_nonneg hw hδ.le))]
+      exact spatialCollarDerivativeBound (X s) (p s) (b s) (n s) hw hwU hδ hb hp hX htan
+        hL hC hε hs htop hU hd)
+    _ = _ := by ring
+
+end Penrose
+
+end CollarRate
+
+section ManifoldNull
+
+open Set Function Filter MeasureTheory
+open scoped Topology Manifold ContDiff
+
+namespace Penrose
+
+section
+variable {E H M : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
+  [TopologicalSpace H] {I : ModelWithCorners ℝ E H} [I.Boundaryless]
+  [TopologicalSpace M] [ChartedSpace H M] [IsManifold I 1 M]
+
+set_option backward.isDefEq.respectTransparency false in
+/-- Vanishing of the intrinsic differential makes a real function locally
+constant, with no global chart or topological hypothesis on the manifold. -/
+theorem locallyConstant_of_mfderiv_zero (f : M → ℝ)
+    (hf : MDifferentiable I 𝓘(ℝ) f) (hz : ∀ x, mfderiv I 𝓘(ℝ) f x = 0) :
+    IsLocallyConstant f := by
+  apply (IsLocallyConstant.iff_eventually_eq f).2
+  intro x
+  let e := extChartAt I x
+  have he : IsOpen e.target := isOpen_extChartAt_target x
+  obtain ⟨r, hr, hball⟩ := Metric.isOpen_iff.mp he (e x) (mem_extChartAt_target x)
+  let V := Metric.ball (e x) r
+  have hinv {y : E} (hy : y ∈ V) : MDifferentiableAt 𝓘(ℝ, E) I e.symm y :=
+    (mdifferentiableOn_extChartAt_symm (I := I) (x := x) y (hball hy)).mdifferentiableAt
+      (he.mem_nhds (hball hy))
+  have hd {y : E} (hy : y ∈ V) : DifferentiableAt ℝ (f ∘ e.symm) y :=
+    mdifferentiableAt_iff_differentiableAt.mp ((hf (e.symm y)).comp y (hinv hy))
+  have hzero {y : E} (hy : y ∈ V) : fderiv ℝ (f ∘ e.symm) y = 0 := by
+    have hmd : HasMFDerivAt 𝓘(ℝ, E) 𝓘(ℝ) (f ∘ e.symm) y 0 := by
+      simpa only [hz, ContinuousLinearMap.zero_comp] using
+        ((hf (e.symm y)).hasMFDerivAt.comp y (hinv hy).hasMFDerivAt)
+    exact (show HasFDerivAt (f ∘ e.symm) 0 y from hmd.hasFDerivAt).fderiv
+  have hlocal {y : E} (hy : y ∈ V) : (f ∘ e.symm) y = (f ∘ e.symm) (e x) :=
+    Metric.isOpen_ball.is_const_of_fderiv_eq_zero (convex_ball _ _).isPreconnected
+      (fun z hz' => (hd hz').differentiableWithinAt) (fun z hz' => hzero hz') hy
+      (Metric.mem_ball_self hr)
+  have hpre : e ⁻¹' V ∈ 𝓝 x := (continuousAt_extChartAt (I := I) x).preimage_mem_nhds
+    (Metric.ball_mem_nhds _ hr)
+  filter_upwards [hpre, extChartAt_source_mem_nhds (I := I) x] with y hby hsy
+  simpa only [comp_apply, e.left_inv hsy, e.left_inv (mem_extChartAt_source x)]
+    using hlocal hby
+
+theorem eq_of_mfderiv_zero [PreconnectedSpace M] (f : M → ℝ)
+    (hf : MDifferentiable I 𝓘(ℝ) f) (hz : ∀ x, mfderiv I 𝓘(ℝ) f x = 0)
+    (x y : M) : f x = f y :=
+  (locallyConstant_of_mfderiv_zero f hf hz).apply_eq_of_preconnectedSpace x y
+
+private noncomputable def excursionCut (a : ℝ) (s : ℝ) := expNegInvGlue (s - a)
+
+private theorem excursionCut_smooth (a : ℝ) : ContDiff ℝ 1 (excursionCut a) :=
+  expNegInvGlue.contDiff.comp (contDiff_id.sub contDiff_const)
+
+set_option backward.isDefEq.respectTransparency false in
+private theorem excursionCut_deriv (a s : ℝ) :
+    HasDerivAt (excursionCut a) ((s - a)⁻¹ ^ 2 * expNegInvGlue (s - a)) s := by
+  have h : HasDerivAt expNegInvGlue ((s - a)⁻¹ ^ 2 * expNegInvGlue (s - a)) (s - a) := by
+    simpa using expNegInvGlue.hasDerivAt_polynomial_eval_inv_mul 1 (s - a)
+  change HasDerivAt (fun t : ℝ => expNegInvGlue (t - a)) _ s
+  simpa only [Function.comp_def, id_eq, mul_one] using h.comp s ((hasDerivAt_id s).sub_const a)
+
+/-- Evaluation of the differential of a real scalar, with its one-dimensional
+target tangent space identified with the real line. -/
+noncomputable def scalarDifferential (I : ModelWithCorners ℝ E H) (f : M → ℝ)
+    (x : M) (v : TangentSpace I x) : ℝ := (mfderiv I 𝓘(ℝ) f x) v
+
+set_option backward.isDefEq.respectTransparency false in
+/-- The divergence identity and a pointwise coercivity condition on the open
+superlevel exclude compact positive excursions of a C¹ scalar on a manifold.
+The anchor permits compact connected manifolds as well as noncompact ones. -/
+theorem manifold_no_compact_superlevel [T2Space M] [PreconnectedSpace M] [MeasurableSpace M] [BorelSpace M]
+    (μ : Measure M) [μ.IsOpenPosMeasure] [IsFiniteMeasureOnCompacts μ]
+    (W : M → ℝ) (J : (x : M) → TangentSpace I x) (a : ℝ)
+    (hW : ContMDiff I 𝓘(ℝ) 1 W)
+    (hpair : Continuous (fun x => scalarDifferential I W x (J x)))
+    (hweak : ∀ b : M → ℝ, ContMDiff I 𝓘(ℝ) 1 b → HasCompactSupport b →
+      (∫ x, scalarDifferential I b x (J x) ∂μ) = 0)
+    (K : Set M) (hK : IsCompact K) (houtside : ∀ x ∉ K, W x ≤ a)
+    (hanchor : ∃ y, W y ≤ a)
+    (hpositive : ∀ x, a < W x → 0 ≤ scalarDifferential I W x (J x) ∧
+      (scalarDifferential I W x (J x) = 0 → mfderiv I 𝓘(ℝ) W x = 0)) :
+    ∀ x, W x ≤ a := by
+  classical
+  let b := excursionCut a ∘ W
+  have hcut := excursionCut_smooth a
+  have hb : ContMDiff I 𝓘(ℝ) 1 b := hcut.contMDiff.comp hW
+  have hbzero {x : M} (hle : W x ≤ a) : b x = 0 :=
+    expNegInvGlue.zero_of_nonpos (sub_nonpos.mpr hle)
+  have hbc : HasCompactSupport b := HasCompactSupport.of_support_subset_isCompact hK (by
+    intro x hx
+    by_contra h
+    exact hx (hbzero (houtside x h)))
+  let d := fun x => deriv (excursionCut a) (W x)
+  have hdcont : Continuous d := (contDiff_one_iff_deriv.mp hcut).2.comp hW.continuous
+  have hd (x : M) : d x = (W x - a)⁻¹ ^ 2 * expNegInvGlue (W x - a) :=
+    (excursionCut_deriv a (W x)).deriv
+  have hdpos {x : M} (hx : a < W x) : 0 < d x := by
+    rw [hd]
+    exact mul_pos (sq_pos_of_pos (inv_pos.mpr (sub_pos.mpr hx)))
+      (expNegInvGlue.pos_of_pos (sub_pos.mpr hx))
+  have hd0 {x : M} (hx : W x ≤ a) : d x = 0 := by
+    rw [hd, expNegInvGlue.zero_of_nonpos (sub_nonpos.mpr hx), mul_zero]
+  have hchain (x : M) (v : TangentSpace I x) :
+      scalarDifferential I b x v = d x * scalarDifferential I W x v := by
+    have h1 := (hcut.differentiable (by simp) (W x)).hasDerivAt.hasFDerivAt.hasMFDerivAt
+    have h2 := ((hW.mdifferentiable (by simp)) x).hasMFDerivAt
+    change (mfderiv I 𝓘(ℝ) (excursionCut a ∘ W) x) v = _
+    rw [(h1.comp x h2).mfderiv]
+    change scalarDifferential I W x v * d x = d x * scalarDifferential I W x v
+    exact mul_comm _ _
+  let G := fun x => d x * scalarDifferential I W x (J x)
+  have hG : Continuous G := hdcont.mul hpair
+  have hGcomp : HasCompactSupport G := HasCompactSupport.of_support_subset_isCompact hK (by
+    intro x hx
+    by_contra h
+    exact hx (by simp [G, hd0 (houtside x h)]))
+  have hGnonneg : 0 ≤ G := by
+    intro x
+    by_cases hx : a < W x
+    · exact mul_nonneg (hdpos hx).le (hpositive x hx).1
+    · simp [G, hd0 (le_of_not_gt hx)]
+  have hi := hweak b hb hbc
+  simp_rw [hchain] at hi
+  have hG0 : G = 0 := Measure.eq_of_ae_eq
+    ((integral_eq_zero_iff_of_nonneg hGnonneg (hG.integrable_of_hasCompactSupport hGcomp)).mp hi)
+    hG continuous_const
+  have hDb (x : M) : mfderiv I 𝓘(ℝ) b x = 0 := by
+    ext v
+    change scalarDifferential I b x v = 0
+    rw [hchain]
+    by_cases hx : a < W x
+    · have hflux := (mul_eq_zero.mp (congrFun hG0 x)).resolve_left (hdpos hx).ne'
+      simp [scalarDifferential, (hpositive x hx).2 hflux]
+    · simp [hd0 (le_of_not_gt hx)]
+  obtain ⟨y, hy⟩ := hanchor
+  intro x
+  by_contra! hx
+  have hconst := eq_of_mfderiv_zero b (hb.mdifferentiable (by simp)) hDb x y
+  exact (expNegInvGlue.pos_of_pos (sub_pos.mpr hx)).ne' (hconst.trans (hbzero hy))
+
+set_option backward.isDefEq.respectTransparency false in
+/-- A low pocket isolated inside an open set is excluded even if W has other
+low values elsewhere. The current is tested on the whole manifold, including
+points where W vanishes. -/
+theorem manifold_no_local_sublevel [T2Space M] [PreconnectedSpace M]
+    [MeasurableSpace M] [BorelSpace M] (μ : Measure M) [μ.IsOpenPosMeasure]
+    [IsFiniteMeasureOnCompacts μ] (W : M → ℝ) (J : (x : M) → TangentSpace I x)
+    (a : ℝ) (hW : ContMDiff I 𝓘(ℝ) 1 W)
+    (hpair : Continuous (fun x => scalarDifferential I W x (J x)))
+    (hweak : ∀ b : M → ℝ, ContMDiff I 𝓘(ℝ) 1 b → HasCompactSupport b →
+      (∫ x, scalarDifferential I b x (J x) ∂μ) = 0)
+    (U K : Set M) (ho : IsOpen U) (hc : IsCompact K) (hKU : K ⊆ U)
+    (hcollar : ∀ x ∈ U, x ∉ K → a ≤ W x) (hanchor : ∃ y, y ∉ K)
+    (hpositive : ∀ x ∈ U, W x < a → 0 ≤ scalarDifferential I W x (J x) ∧
+      (scalarDifferential I W x (J x) = 0 → mfderiv I 𝓘(ℝ) W x = 0)) :
+    ∀ x ∈ U, a ≤ W x := by
+  classical
+  let T : ℝ → ℝ := fun s => -expNegInvGlue (a - s)
+  have hT : ContDiff ℝ 1 T :=
+    (expNegInvGlue.contDiff.comp (contDiff_const.sub contDiff_id)).neg
+  have hTmono : Monotone T := fun _ _ h => neg_le_neg (expNegInvGlue.monotone (sub_le_sub_left h a))
+  have hT0 {s : ℝ} (hs : a ≤ s) : T s = 0 := by
+    simp [T, expNegInvGlue.zero_of_nonpos (sub_nonpos.mpr hs)]
+  have hTderiv0 {s : ℝ} (hs : a ≤ s) : deriv T s = 0 := by
+    have h : HasDerivAt expNegInvGlue ((a - s)⁻¹ ^ 2 * expNegInvGlue (a - s)) (a - s) := by
+      simpa using expNegInvGlue.hasDerivAt_polynomial_eval_inv_mul 1 (a-s)
+    have h' : HasDerivAt T 0 s := by
+      change HasDerivAt (-(fun t : ℝ => expNegInvGlue (a - t))) 0 s
+      simpa only [comp_def, id_eq, expNegInvGlue.zero_of_nonpos (sub_nonpos.mpr hs),
+        mul_zero, zero_mul, neg_zero] using
+        (h.comp s ((hasDerivAt_const s a).sub (hasDerivAt_id s))).neg
+    exact h'.deriv
+  let f := T ∘ W
+  let b := U.indicator f
+  have hf : ContMDiff I 𝓘(ℝ) 1 f := hT.contMDiff.comp hW
+  have hD (x : M) (v : TangentSpace I x) :
+      scalarDifferential I f x v = deriv T (W x) * scalarDifferential I W x v := by
+    have h1 := (hT.differentiable (by simp) (W x)).hasDerivAt.hasFDerivAt.hasMFDerivAt
+    have h2 := ((hW.mdifferentiable (by simp)) x).hasMFDerivAt
+    change (mfderiv I 𝓘(ℝ) (T ∘ W) x) v = _
+    rw [(h1.comp x h2).mfderiv]
+    change scalarDifferential I W x v * deriv T (W x) = _
+    exact mul_comm _ _
+  have hin {x : M} (hx : x ∈ U) : b =ᶠ[𝓝 x] f := by
+    filter_upwards [ho.mem_nhds hx] with y hy
+    exact Set.indicator_of_mem hy _
+  have bout {x : M} (hx : x ∉ K) : b x = 0 := by
+    by_cases hu : x ∈ U
+    · exact ((hin hu).eq_of_nhds).trans (hT0 (hcollar x hu hx))
+    · exact Set.indicator_of_notMem hu _
+  have hout {x : M} (hx : x ∉ K) : b =ᶠ[𝓝 x] (fun _ => (0 : ℝ)) := by
+    filter_upwards [hc.isClosed.isOpen_compl.mem_nhds hx] with y hy using bout hy
+  have hb : ContMDiff I 𝓘(ℝ) 1 b := fun x => by
+    by_cases hx : x ∈ K
+    · exact (hf x).congr_of_eventuallyEq (hin (hKU hx))
+    · exact contMDiffAt_const.congr_of_eventuallyEq (hout hx)
+  have hbc : HasCompactSupport b :=
+    HasCompactSupport.of_support_subset_isCompact hc (fun x hx => by
+      by_contra h
+      exact hx (bout h))
+  have dIn {x : M} (hx : x ∈ U) (v : TangentSpace I x) :
+      scalarDifferential I b x v = deriv T (W x) * scalarDifferential I W x v := by
+    unfold scalarDifferential
+    rw [(hin hx).mfderiv_eq]
+    exact hD x v
+  have dOut {x : M} (hx : x ∉ K) : mfderiv I 𝓘(ℝ) b x = 0 := by
+    rw [(hout hx).mfderiv_eq, mfderiv_const]
+    simp
+  let G := fun x => scalarDifferential I b x (J x)
+  have Gout {x : M} (hx : x ∉ K) : G x = 0 := by
+    simp [G, scalarDifferential, dOut hx]
+  have hG : Continuous G := continuous_iff_continuousAt.mpr fun x => by
+    by_cases hx : x ∈ K
+    · apply (((contDiff_one_iff_deriv.mp hT).2.comp hW.continuous).mul hpair).continuousAt.congr_of_eventuallyEq
+      filter_upwards [ho.mem_nhds (hKU hx)] with y hy using dIn hy (J y)
+    · apply continuousAt_const.congr_of_eventuallyEq
+      filter_upwards [hc.isClosed.isOpen_compl.mem_nhds hx] with y hy using Gout hy
+  have hGcomp : HasCompactSupport G :=
+    HasCompactSupport.of_support_subset_isCompact hc (fun x hx => by
+      by_contra h
+      exact hx (Gout h))
+  have hGnonneg : 0 ≤ G := fun x => by
+    by_cases hx : x ∈ K
+    · change 0 ≤ scalarDifferential I b x (J x)
+      rw [dIn (hKU hx)]
+      by_cases hw : W x < a
+      · exact mul_nonneg hTmono.deriv_nonneg (hpositive x (hKU hx) hw).1
+      · simp [hTderiv0 (le_of_not_gt hw)]
+    · simp [Gout hx]
+  have hG0 : G = 0 := Measure.eq_of_ae_eq
+    ((integral_eq_zero_iff_of_nonneg hGnonneg
+      (hG.integrable_of_hasCompactSupport hGcomp)).mp (hweak b hb hbc)) hG continuous_const
+  have hDb (x : M) : mfderiv I 𝓘(ℝ) b x = 0 := by
+    by_cases hx : x ∈ K
+    · ext v
+      change scalarDifferential I b x v = 0
+      rw [dIn (hKU hx)]
+      by_cases hw : W x < a
+      · have hprod : deriv T (W x) * scalarDifferential I W x (J x) = 0 :=
+          (dIn (hKU hx) (J x)).symm.trans (congrFun hG0 x)
+        rcases mul_eq_zero.mp hprod with h | h
+        · simp [h]
+        · simp [scalarDifferential, (hpositive x (hKU hx) hw).2 h]
+      · simp [hTderiv0 (le_of_not_gt hw)]
+    · exact dOut hx
+  obtain ⟨y, hy⟩ := hanchor
+  intro x hx
+  by_contra! hw
+  have hconst := eq_of_mfderiv_zero b (hb.mdifferentiable (by simp)) hDb x y
+  have hzero : T (W x) = 0 := ((hin hx).eq_of_nhds).symm.trans (hconst.trans (bout hy))
+  exact (neg_lt_zero.mpr (expNegInvGlue.pos_of_pos (sub_pos.mpr hw))).ne hzero
+
+end
+
+end Penrose
+
+end ManifoldNull
+
+section ConnectionTrace
+
+/-! Pointwise coordinate identities for a real metric of any signature.
+`dG k i j` is the derivative of the metric entry `G i j` in direction `k`. -/
+
+namespace Penrose.ConnectionTrace
+
+noncomputable section
+
+open Matrix
+open scoped BigOperators
+
+variable {ι : Type*} [Fintype ι]
+
+/-- The Koszul formula with the output index lowered. -/
+def firstKind (dG : ι → Matrix ι ι ℝ) (l i k : ι) : ℝ :=
+  (dG i l k + dG k l i - dG l i k) / 2
+
+/-- Raise the first index using the inverse metric. -/
+def secondKind (A : Matrix ι ι ℝ) (dG : ι → Matrix ι ι ℝ) (j i k : ι) : ℝ :=
+  ∑ l, A j l * firstKind dG l i k
+
+omit [Fintype ι] in
+theorem firstKind_symm (dG : ι → Matrix ι ι ℝ)
+    (hs : ∀ l i k, dG l i k = dG l k i) (l i k : ι) :
+    firstKind dG l i k = firstKind dG l k i := by
+  unfold firstKind
+  rw [hs l i k]
+  ring
+
+theorem secondKind_symm (A : Matrix ι ι ℝ) (dG : ι → Matrix ι ι ℝ)
+    (hs : ∀ l i k, dG l i k = dG l k i) (j i k : ι) :
+    secondKind A dG j i k = secondKind A dG j k i := by
+  unfold secondKind
+  simp_rw [firstKind_symm dG hs _ i k]
+
+/-- The two off-trace contributions cancel after interchanging the summed
+indices. Symmetry of the inverse metric suffices for this choice of Koszul formula. -/
+theorem secondKind_trace (A : Matrix ι ι ℝ) (dG : ι → Matrix ι ι ℝ)
+    (hs : ∀ i l, A i l = A l i) (k : ι) :
+    ∑ i, secondKind A dG i i k = (A * dG k).trace / 2 := by
+  classical
+  have swap : (∑ i, ∑ l, A i l * dG i l k) = ∑ i, ∑ l, A i l * dG l i k := by
+    rw [Finset.sum_comm]
+    exact Finset.sum_congr rfl fun l _ => Finset.sum_congr rfl fun i _ => by rw [hs i l]
+  have expand (i l : ι) :
+      A i l * firstKind dG l i k =
+        (A i l * dG i l k + A i l * dG k l i - A i l * dG l i k) / 2 := by
+    unfold firstKind
+    ring
+  simp only [secondKind, expand, div_eq_mul_inv, ← Finset.sum_mul, Finset.sum_sub_distrib,
+    Finset.sum_add_distrib, Matrix.trace, Matrix.diag_apply, Matrix.mul_apply]
+  rw [swap]
+  ring
+
+/-- A supplied right inverse of a symmetric square metric has the symmetry
+required by the trace cancellation. This applies to indefinite metrics. -/
+theorem secondKind_trace_of_metric [DecidableEq ι]
+    (G A : Matrix ι ι ℝ) (hG : G.IsSymm) (hinv : G * A = 1)
+    (dG : ι → Matrix ι ι ℝ) (k : ι) :
+    ∑ i, secondKind A dG i i k = (A * dG k).trace / 2 := by
+  have hA : A.IsSymm := (Matrix.inv_eq_right_inv hinv) ▸ hG.inv
+  exact secondKind_trace A dG (fun i l => hA.apply l i) k
+
+end
+end Penrose.ConnectionTrace
+
+end ConnectionTrace
+
+section Volume
+
+open Matrix Filter
+open scoped Topology
+
+namespace PenroseVolume
+
+variable {ι : Type*} [Fintype ι] [DecidableEq ι]
+
+private noncomputable def rowDet :
+    ContinuousMultilinearMap ℝ (fun _ : ι => ι → ℝ) ℝ :=
+  { Matrix.detRowAlternating.toMultilinearMap with
+    cont := (continuous_id : Continuous (id : Matrix ι ι ℝ → Matrix ι ι ℝ)).matrix_det }
+
+private lemma rowDet_linearDeriv (A B : Matrix ι ι ℝ) (hA : A.det ≠ 0) :
+    (rowDet (ι := ι)).linearDeriv A B = A.det * (A⁻¹ * B).trace := by
+  classical
+  rw [(rowDet (ι := ι)).linearDeriv_apply A B, Matrix.trace_mul_comm A⁻¹ B,
+    Matrix.trace, Finset.mul_sum]
+  apply Finset.sum_congr rfl
+  intro i _
+  change (A.updateRow i (B i)).det = A.det * (B * A⁻¹).diag i
+  have hBA : (B * A⁻¹) * A = B := A.nonsing_inv_mul_cancel_right B (isUnit_iff_ne_zero.mpr hA)
+  have hrow : B i = ∑ j, (B * A⁻¹) i j • A j := by
+    ext k
+    simpa [Matrix.mul_apply, Finset.sum_apply] using (congrArg (fun T : Matrix ι ι ℝ => T i k) hBA).symm
+  rw [hrow, Matrix.det_updateRow_sum]
+  simp [mul_comm]
+
+
+private lemma hasDerivAt_sqrtAbs {d : ℝ} (hd : d ≠ 0) :
+    HasDerivAt (fun t : ℝ => Real.sqrt |t|) (Real.sqrt |d| / (2*d)) d := by
+  have ha : HasDerivAt (fun t : ℝ => |t|) (|d|/d) d := by
+    rcases hd.lt_or_gt with hn | hp
+    · rw [abs_of_neg hn, neg_div, div_self hd]
+      apply ((hasDerivAt_id' d).neg).congr_of_eventuallyEq
+      filter_upwards [Iio_mem_nhds hn] with y hy using abs_of_neg hy
+    · rw [abs_of_pos hp, div_self hd]
+      apply (hasDerivAt_id' d).congr_of_eventuallyEq
+      filter_upwards [Ioi_mem_nhds hp] with y hy using abs_of_pos hy
+  have hs := ha.sqrt (abs_ne_zero.mpr hd)
+  have hpos := Real.sqrt_pos.2 (abs_pos.mpr hd)
+  convert hs using 1
+  apply (div_eq_div_iff (mul_ne_zero (by norm_num) hd) (mul_ne_zero (by norm_num) hpos.ne')).mpr
+  field_simp [hd]
+  nlinarith [Real.sq_sqrt (abs_nonneg d)]
+
+/-- Directional Jacobian formula. The coefficient arrays use the standard finite product norm. -/
+theorem det_fderiv_apply {V : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V]
+    {G : V → ι → ι → ℝ} {G' : V →L[ℝ] (ι → ι → ℝ)} {x : V}
+    (hG : HasFDerivAt G G' x) (hinv : (Matrix.of (G x)).det ≠ 0) (v : V) :
+    fderiv ℝ (fun y => (Matrix.of (G y)).det) x v =
+      (Matrix.of (G x)).det * ((Matrix.of (G x))⁻¹ * Matrix.of (G' v)).trace := by
+  have hD : HasFDerivAt (fun y => (Matrix.of (G y)).det)
+      (((rowDet (ι := ι)).linearDeriv (G x)).comp G') x :=
+    ((rowDet (ι := ι)).hasFDerivAt (G x)).comp x hG
+  rw [hD.fderiv]
+  exact rowDet_linearDeriv (Matrix.of (G x)) (Matrix.of (G' v)) hinv
+
+/-- The volume density is differentiable wherever the metric is differentiable and invertible. -/
+theorem differentiableAt_sqrt_abs_det {V : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V]
+    {G : V → ι → ι → ℝ} {x : V} (hG : DifferentiableAt ℝ G x)
+    (hinv : (Matrix.of (G x)).det ≠ 0) :
+    DifferentiableAt ℝ (fun y => Real.sqrt |(Matrix.of (G y)).det|) x := by
+  have hD : DifferentiableAt ℝ (fun y => (Matrix.of (G y)).det) x :=
+    ((rowDet (ι := ι)).hasFDerivAt (G x)).differentiableAt.comp x hG
+  change DifferentiableAt ℝ ((fun t : ℝ => Real.sqrt |t|) ∘ (fun y => (Matrix.of (G y)).det)) x
+  exact (hasDerivAt_sqrtAbs hinv).differentiableAt.comp x hD
+
+/-- Directional derivative of the Lorentzian volume factor, for either determinant sign. -/
+theorem sqrt_abs_det_fderiv_apply {V : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V]
+    {G : V → ι → ι → ℝ} {G' : V →L[ℝ] (ι → ι → ℝ)} {x : V}
+    (hG : HasFDerivAt G G' x) (hinv : (Matrix.of (G x)).det ≠ 0) (v : V) :
+    fderiv ℝ (fun y => Real.sqrt |(Matrix.of (G y)).det|) x v =
+      (1/2 : ℝ) * Real.sqrt |(Matrix.of (G x)).det| *
+        ((Matrix.of (G x))⁻¹ * Matrix.of (G' v)).trace := by
+  have hD : HasFDerivAt (fun y => (Matrix.of (G y)).det)
+      (((rowDet (ι := ι)).linearDeriv (G x)).comp G') x :=
+    ((rowDet (ι := ι)).hasFDerivAt (G x)).comp x hG
+  have hV := (hasDerivAt_sqrtAbs hinv).comp_hasFDerivAt x hD
+  change fderiv ℝ ((fun t : ℝ => Real.sqrt |t|) ∘ (fun y => (Matrix.of (G y)).det)) x v = _
+  rw [hV.fderiv]
+  change Real.sqrt |(Matrix.of (G x)).det| / (2 * (Matrix.of (G x)).det) *
+    ((rowDet (ι := ι)).linearDeriv (G x) (G' v)) = _
+  have hj : (rowDet (ι := ι)).linearDeriv (G x) (G' v) =
+      (Matrix.of (G x)).det * ((Matrix.of (G x))⁻¹ * Matrix.of (G' v)).trace :=
+    rowDet_linearDeriv _ _ hinv
+  rw [hj]
+  field_simp [hinv]
+
+end PenroseVolume
+
+end Volume
+
+section Density
+
+/-! Coordinate divergence of a skew contravariant two-tensor. -/
+
+namespace Penrose.Density
+
+open scoped BigOperators
+
+abbrev Chart (n : ℕ) := Fin n → ℝ
+
+/-- The Fréchet derivative evaluated on the indicated coordinate vector. -/
+noncomputable def partialD {n : ℕ} (f : Chart n → ℝ) (x : Chart n) (i : Fin n) : ℝ :=
+  fderiv ℝ f x (Pi.single i 1)
+
+private theorem partialD_mul {n : ℕ} {f g : Chart n → ℝ} {x : Chart n}
+    (hf : DifferentiableAt ℝ f x) (hg : DifferentiableAt ℝ g x) (i : Fin n) :
+    partialD (fun y => f y * g y) x i =
+      f x * partialD g x i + g x * partialD f x i := by
+  unfold partialD
+  rw [fderiv_fun_mul hf hg]
+  rfl
+
+/-- A symmetric coefficient contracts to zero against a skew coefficient. -/
+theorem symmetric_skew_contraction {n : ℕ} (G A : Fin n → Fin n → ℝ)
+    (hs : ∀ i k, G k i = G i k) (ha : ∀ i k, A k i = -A i k) :
+    ∑ i, ∑ k, G i k * A i k = 0 := by
+  have h : (∑ i, ∑ k, G i k * A i k) = -(∑ i, ∑ k, G i k * A i k) := by
+    calc
+      _ = ∑ i, ∑ k, G k i * A k i := Finset.sum_comm
+      _ = ∑ i, ∑ k, -(G i k * A i k) := by
+        apply Finset.sum_congr rfl
+        intro i _
+        apply Finset.sum_congr rfl
+        intro k _
+        rw [hs i k, ha i k, mul_neg]
+      _ = _ := by simp only [Finset.sum_neg_distrib]
+  linarith
+
+/-- Components are ordered as Γᵃ_bc and Fᵃᵇ. Only their values at x enter
+the connection correction. -/
+noncomputable def covariantDivergence {n : ℕ}
+    (Γ : Fin n → Fin n → Fin n → Chart n → ℝ)
+    (F : Fin n → Fin n → Chart n → ℝ) (x : Chart n) (j : Fin n) : ℝ :=
+  ∑ i, (partialD (F i j) x i +
+    (∑ k, Γ i i k x * F k j x) + (∑ k, Γ j i k x * F i k x))
+
+/-- The connection trace is the logarithmic derivative of the coordinate
+density. The product rule and torsion-free/skew cancellation then give the
+divergence formula at the specified chart point. -/
+theorem density_divergence {n : ℕ} (V : Chart n → ℝ)
+    (Γ : Fin n → Fin n → Fin n → Chart n → ℝ)
+    (F : Fin n → Fin n → Chart n → ℝ) (x : Chart n) (j : Fin n)
+    (hV : ContDiffAt ℝ 1 V x) (hF : ∀ i k, ContDiffAt ℝ 1 (F i k) x)
+    (htrace : ∀ k, partialD V x k = V x * ∑ i, Γ i i k x)
+    (htorsion : ∀ a i k, Γ a k i x = Γ a i k x)
+    (hskew : ∀ i k, F k i x = -F i k x) :
+    ∑ i, partialD (fun y => V y * F i j y) x i =
+      V x * covariantDivergence Γ F x j := by
+  have hproduct (i : Fin n) :
+      partialD (fun y => V y * F i j y) x i =
+        V x * (partialD (F i j) x i + F i j x * ∑ k, Γ k k i x) := by
+    rw [partialD_mul (hV.differentiableAt (by norm_num))
+      ((hF i j).differentiableAt (by norm_num)), htrace]
+    ring
+  have hswap : (∑ i, F i j x * ∑ k, Γ k k i x) =
+      ∑ i, ∑ k, Γ i i k x * F k j x := by
+    simp_rw [Finset.mul_sum]
+    rw [Finset.sum_comm]
+    apply Finset.sum_congr rfl
+    intro i _
+    apply Finset.sum_congr rfl
+    intro k _
+    exact mul_comm _ _
+  have hzero : (∑ i, ∑ k, Γ j i k x * F i k x) = 0 :=
+    symmetric_skew_contraction (fun i k => Γ j i k x) (fun i k => F i k x)
+      (htorsion j) hskew
+  simp_rw [hproduct]
+  rw [← Finset.mul_sum]
+  simp only [covariantDivergence, Finset.sum_add_distrib, hswap, hzero, add_zero]
+
+/-- In a positive coordinate density, vanishing of either divergence is
+equivalent to vanishing of the other. -/
+theorem density_divergence_eq_zero_iff {n : ℕ} (V : Chart n → ℝ)
+    (Γ : Fin n → Fin n → Fin n → Chart n → ℝ)
+    (F : Fin n → Fin n → Chart n → ℝ) (x : Chart n) (j : Fin n)
+    (hpos : 0 < V x)
+    (hV : ContDiffAt ℝ 1 V x) (hF : ∀ i k, ContDiffAt ℝ 1 (F i k) x)
+    (htrace : ∀ k, partialD V x k = V x * ∑ i, Γ i i k x)
+    (htorsion : ∀ a i k, Γ a k i x = Γ a i k x)
+    (hskew : ∀ i k, F k i x = -F i k x) :
+    (∑ i, partialD (fun y => V y * F i j y) x i) = 0 ↔
+      covariantDivergence Γ F x j = 0 := by
+  rw [density_divergence V Γ F x j hV hF htrace htorsion hskew,
+    mul_eq_zero, or_iff_right (ne_of_gt hpos)]
+
+end Penrose.Density
+
+end Density
+
+section MetricDensity
+
+/-! The coordinate divergence identity with the Levi-Civita symbols and volume
+density determined by the same nondegenerate symmetric metric. -/
+namespace Penrose.MetricDensity
+
+open Filter Matrix Penrose.Density Penrose.ConnectionTrace
+open scoped Topology
+
+abbrev MetricField (n : ℕ) := Chart n → Fin n → Fin n → ℝ
+
+noncomputable def density {n : ℕ} (G : MetricField n) (y : Chart n) : ℝ :=
+  Real.sqrt |(Matrix.of (G y)).det|
+
+noncomputable def metricDerivative {n : ℕ} (G : MetricField n)
+    (y : Chart n) (k : Fin n) : Matrix (Fin n) (Fin n) ℝ :=
+  Matrix.of (fderiv ℝ G y (Pi.single k 1))
+
+noncomputable def christoffel {n : ℕ} (G : MetricField n)
+    (j i k : Fin n) (y : Chart n) : ℝ :=
+  secondKind (Matrix.of (G y))⁻¹ (metricDerivative G y) j i k
+
+private lemma determinant_contDiffAt {n : ℕ} {G : MetricField n} {x : Chart n}
+    (hG : ContDiffAt ℝ 1 G x) :
+    ContDiffAt ℝ 1 (fun y => (Matrix.of (G y)).det) x := by
+  classical
+  simp only [Matrix.det_apply']
+  apply ContDiffAt.sum
+  intro σ _
+  apply ContDiffAt.mul contDiffAt_const
+  apply contDiffAt_prod
+  intro i _
+  exact contDiffAt_pi.mp (contDiffAt_pi.mp hG (σ i)) i
+
+theorem density_contDiffAt {n : ℕ} {G : MetricField n} {x : Chart n}
+    (hG : ContDiffAt ℝ 1 G x) (hinv : (Matrix.of (G x)).det ≠ 0) :
+    ContDiffAt ℝ 1 (density G) x := by
+  have hdet := determinant_contDiffAt hG
+  have hAbs : ContDiffAt ℝ 1 (fun y => |(Matrix.of (G y)).det|) x := by
+    rcases hinv.lt_or_gt with hn | hp
+    · apply hdet.neg.congr_of_eventuallyEq
+      filter_upwards [hdet.continuousAt.eventually (Iio_mem_nhds hn)] with y hy
+      exact abs_of_neg hy
+    · apply hdet.congr_of_eventuallyEq
+      filter_upwards [hdet.continuousAt.eventually (Ioi_mem_nhds hp)] with y hy
+      exact abs_of_pos hy
+  exact hAbs.sqrt (abs_ne_zero.mpr hinv)
+
+/-- Differentiating the local symmetry of the metric gives symmetry of each
+directional coefficient array. -/
+theorem metricDerivative_symm {n : ℕ} {G : MetricField n} {x : Chart n}
+    (hG : DifferentiableAt ℝ G x)
+    (hs : ∀ᶠ y in 𝓝 x, (Matrix.of (G y)).IsSymm) (k i j : Fin n) :
+    metricDerivative G x k i j = metricDerivative G x k j i := by
+  have heq : (fun y => G y i j) =ᶠ[𝓝 x] (fun y => G y j i) :=
+    hs.mono fun y h => h.apply j i
+  have he := congrArg (fun L : Chart n →L[ℝ] ℝ => L (Pi.single k 1)) (heq.fderiv_eq (𝕜 := ℝ))
+  rw [fderiv_apply (differentiableAt_pi.mp hG i) j, fderiv_apply hG i,
+    fderiv_apply (differentiableAt_pi.mp hG j) i, fderiv_apply hG j] at he
+  exact he
+
+theorem partialD_density {n : ℕ} {G : MetricField n} {x : Chart n}
+    (hG : DifferentiableAt ℝ G x) (hx : (Matrix.of (G x)).IsSymm)
+    (hinv : (Matrix.of (G x)).det ≠ 0) (k : Fin n) :
+    partialD (density G) x k = density G x * ∑ i, christoffel G i i k x := by
+  have ht := secondKind_trace_of_metric (Matrix.of (G x)) (Matrix.of (G x))⁻¹ hx
+    ((Matrix.of (G x)).mul_nonsing_inv (isUnit_iff_ne_zero.mpr hinv)) (metricDerivative G x) k
+  unfold partialD density christoffel
+  rw [PenroseVolume.sqrt_abs_det_fderiv_apply hG.hasFDerivAt hinv, ht]
+  unfold metricDerivative
+  ring
+
+/-- For every C¹, locally symmetric metric of arbitrary signature that is
+invertible at the given point, the coordinate density turns covariant
+divergence of a skew contravariant 2-tensor into ordinary divergence. -/
+theorem metric_density_divergence {n : ℕ} (G : MetricField n)
+    (F : Fin n → Fin n → Chart n → ℝ) (x : Chart n) (j : Fin n)
+    (hG : ContDiffAt ℝ 1 G x) (hs : ∀ᶠ y in 𝓝 x, (Matrix.of (G y)).IsSymm)
+    (hinv : (Matrix.of (G x)).det ≠ 0) (hF : ∀ i k, ContDiffAt ℝ 1 (F i k) x)
+    (hskew : ∀ i k, F k i x = -F i k x) :
+    ∑ i, partialD (fun y => density G y * F i j y) x i =
+      density G x * covariantDivergence (christoffel G) F x j := by
+  have hd := hG.differentiableAt (by norm_num)
+  apply density_divergence _ _ _ _ _ (density_contDiffAt hG hinv) hF
+    (partialD_density hd hs.self_of_nhds hinv) _ hskew
+  intro a i k
+  exact secondKind_symm _ _ (metricDerivative_symm hd hs) a k i
+
+/-- For the same metric the vanishing of the two divergences is equivalent. -/
+theorem metric_density_divergence_eq_zero_iff {n : ℕ} (G : MetricField n)
+    (F : Fin n → Fin n → Chart n → ℝ) (x : Chart n) (j : Fin n)
+    (hG : ContDiffAt ℝ 1 G x) (hs : ∀ᶠ y in 𝓝 x, (Matrix.of (G y)).IsSymm)
+    (hinv : (Matrix.of (G x)).det ≠ 0) (hF : ∀ i k, ContDiffAt ℝ 1 (F i k) x)
+    (hskew : ∀ i k, F k i x = -F i k x) :
+    (∑ i, partialD (fun y => density G y * F i j y) x i) = 0 ↔
+      covariantDivergence (christoffel G) F x j = 0 := by
+  have hp : 0 < density G x := Real.sqrt_pos.mpr (abs_pos.mpr hinv)
+  rw [metric_density_divergence G F x j hG hs hinv hF hskew, mul_eq_zero,
+    or_iff_right hp.ne']
+
+end Penrose.MetricDensity
+
+end MetricDensity
+
+section InverseConnection
+
+/-! Pointwise inverse-metric compatibility and the raised exterior derivative
+of a stationary coordinate Killing field. -/
+
+namespace Penrose.InverseConnection
+
+open Matrix Penrose.ConnectionTrace
+open scoped BigOperators
+
+noncomputable section
+
+variable {ι : Type*}
+
+theorem firstKind_metric_compat (dG : ι → Matrix ι ι ℝ)
+    (hs : ∀ r a b, dG r a b = dG r b a) (k a b : ι) :
+    firstKind dG a k b + firstKind dG b k a = dG k a b := by
+  unfold firstKind
+  rw [hs k b a, hs a k b, hs b k a]
+  ring
+
+variable [Fintype ι]
+
+/-- The first derivative of a two-sided inverse is `-A (dG) A`. -/
+def inverseJet (A : Matrix ι ι ℝ) (dG : ι → Matrix ι ι ℝ) (k : ι) :
+    Matrix ι ι ℝ := -(A * dG k * A)
+
+/-- The differentiated identity `G * A = 1` forces this inverse jet. -/
+theorem eq_inverseJet_of_product_rule [DecidableEq ι] (G A : Matrix ι ι ℝ)
+    (hinv : G * A = 1) (dG : ι → Matrix ι ι ℝ) (k : ι) (dA : Matrix ι ι ℝ)
+    (hprod : dG k * A + G * dA = 0) : dA = inverseJet A dG k := by
+  have hleft : A * G = 1 := mul_eq_one_comm.mp hinv
+  have hh := congrArg (A * ·) hprod
+  rw [mul_add, ← mul_assoc, ← mul_assoc, hleft, one_mul, mul_zero] at hh
+  exact eq_neg_of_add_eq_zero_right hh
+
+theorem inverse_metric_compat_of_symm
+    (A : Matrix ι ι ℝ) (hA : A.IsSymm) (dG : ι → Matrix ι ι ℝ)
+    (hs : ∀ r a b, dG r a b = dG r b a) (k i j : ι) :
+    inverseJet A dG k i j +
+      ∑ l, (secondKind A dG i k l * A l j + secondKind A dG j k l * A i l) = 0 := by
+  have contract :
+      (∑ l, (secondKind A dG i k l * A l j + secondKind A dG j k l * A i l)) =
+        (A * dG k * A) i j := by
+    simp only [Finset.sum_add_distrib, secondKind, Matrix.mul_apply, Finset.sum_mul]
+    rw [Finset.sum_comm (f := fun l m => A j m * firstKind dG m k l * A i l)]
+    rw [← Finset.sum_add_distrib]
+    apply Finset.sum_congr rfl
+    intro b _
+    rw [← Finset.sum_add_distrib]
+    apply Finset.sum_congr rfl
+    intro a _
+    rw [hA.apply b j, ← firstKind_metric_compat dG hs k a b]
+    ring
+  rw [contract, inverseJet]
+  exact neg_add_cancel _
+
+theorem inverse_metric_compat [DecidableEq ι]
+    (G A : Matrix ι ι ℝ) (hG : G.IsSymm) (hinv : G * A = 1)
+    (dG : ι → Matrix ι ι ℝ) (hs : ∀ r a b, dG r a b = dG r b a) (k i j : ι) :
+    inverseJet A dG k i j +
+      ∑ l, (secondKind A dG i k l * A l j + secondKind A dG j k l * A i l) = 0 := by
+  have hA : A.IsSymm := (Matrix.inv_eq_right_inv hinv) ▸ hG.inv
+  exact inverse_metric_compat_of_symm A hA dG hs k i j
+
+/-- Coordinate exterior derivative of the metric dual of the constant time field. -/
+def killingForm (dG : ι → Matrix ι ι ℝ) (time : ι) : Matrix ι ι ℝ :=
+  fun a b => dG a time b - dG b time a
+
+def raiseBoth (A F : Matrix ι ι ℝ) (a ν : ι) : ℝ :=
+  ∑ b, A ν b * ∑ l, A a l * F l b
+
+theorem raiseBoth_eq_matrix (A F : Matrix ι ι ℝ) (a ν : ι) :
+    raiseBoth A F a ν = (A * F * Aᵀ) a ν := by
+  simp only [raiseBoth, Matrix.mul_apply, Matrix.transpose_apply]
+  exact Finset.sum_congr rfl fun _ _ => mul_comm _ _
+
+theorem raise_killingForm (A : Matrix ι ι ℝ) (dG : ι → Matrix ι ι ℝ)
+    (hs : ∀ r i j, dG r i j = dG r j i) (time : ι) (ht : dG time = 0) (a ν : ι) :
+    raiseBoth A (killingForm dG time) a ν =
+      -2 * ∑ b, A ν b * secondKind A dG a b time := by
+  have one_entry (l b : ι) : killingForm dG time l b = -2 * firstKind dG l b time := by
+    unfold killingForm firstKind
+    rw [ht, Matrix.zero_apply, hs b l time, hs l b time]
+    ring
+  unfold raiseBoth secondKind
+  simp only [one_entry]
+  have hterm (b : ι) :
+      (∑ l, A a l * (-2 * firstKind dG l b time)) =
+        -2 * ∑ l, A a l * firstKind dG l b time := by
+    rw [Finset.mul_sum]
+    exact Finset.sum_congr rfl fun l _ => by ring
+  simp_rw [hterm]
+  exact (Finset.sum_congr rfl fun b _ => mul_left_comm (A ν b) (-2) _).trans
+    (Finset.mul_sum _ _ _).symm
+
+end
+end Penrose.InverseConnection
+
+end InverseConnection
+
+section InverseDerivative
+
+/-! The actual Fréchet derivative of the inverse metric and metric compatibility.
+Finite product norms on the coefficient arrays suffice in any signature. -/
+namespace Penrose.InverseDerivative
+
+open Matrix Filter Penrose.InverseConnection Penrose.MetricDensity Penrose.ConnectionTrace
+open scoped Topology
+
+noncomputable section
+variable {ι : Type*} [Fintype ι] [DecidableEq ι]
+variable {V : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V]
+
+/-- The inverse entries, regarded as a finite product of real lines. -/
+def inverseEntries (m : ι → ι → ℝ) : ι → ι → ℝ := fun i j => ((Matrix.of m)⁻¹ : Matrix ι ι ℝ) i j
+
+private lemma det_smooth {m : WithTop ℕ∞} {G : V → ι → ι → ℝ} {x : V}
+    (hG : ContDiffAt ℝ m G x) :
+    ContDiffAt ℝ m (fun y => (Matrix.of (G y)).det) x := by
+  classical
+  simp only [Matrix.det_apply']
+  apply ContDiffAt.sum
+  intro σ _
+  apply ContDiffAt.mul contDiffAt_const
+  apply contDiffAt_prod
+  intro i _
+  exact contDiffAt_pi.mp (contDiffAt_pi.mp hG (σ i)) i
+
+/-- Matrix inversion preserves the smoothness order wherever the determinant is nonzero. -/
+theorem inverse_contDiffAt {m : WithTop ℕ∞} {G : V → ι → ι → ℝ} {x : V}
+    (hG : ContDiffAt ℝ m G x) (hinv : (Matrix.of (G x)).det ≠ 0) :
+    ContDiffAt ℝ m (fun y => inverseEntries (G y)) x := by
+  apply contDiffAt_pi.mpr
+  intro i
+  apply contDiffAt_pi.mpr
+  intro j
+  simp only [inverseEntries, Matrix.inv_def, Ring.inverse_eq_inv, Matrix.smul_apply,
+    smul_eq_mul, Matrix.adjugate_apply]
+  apply (det_smooth hG).inv hinv |>.mul
+  apply det_smooth (G := fun y => ((Matrix.of (G y)).updateRow j (Pi.single i 1)))
+  apply contDiffAt_pi.mpr
+  intro k
+  apply contDiffAt_pi.mpr
+  intro l
+  by_cases h : k = j
+  · simp only [Matrix.updateRow_apply, h, ite_true]
+    exact contDiffAt_const
+  · simp only [Matrix.updateRow_apply, h, ite_false, Matrix.of_apply]
+    exact contDiffAt_pi.mp (contDiffAt_pi.mp hG k) l
+
+/-- Differentiability at a single point suffices for the inverse derivative. -/
+theorem inverse_differentiableAt {G : V → ι → ι → ℝ} {x : V}
+    (hG : DifferentiableAt ℝ G x) (hinv : (Matrix.of (G x)).det ≠ 0) :
+    DifferentiableAt ℝ (fun y => inverseEntries (G y)) x := by
+  have ht : ContDiffAt ℝ 1 inverseEntries (G x) :=
+    inverse_contDiffAt (G := id) contDiffAt_id hinv
+  exact (ht.differentiableAt (by norm_num)).comp x hG
+
+omit [DecidableEq ι] in
+private lemma fderiv_entry {H : V → ι → ι → ℝ} {x : V}
+    (hH : DifferentiableAt ℝ H x) (v : V) (i j : ι) :
+    fderiv ℝ (fun y => H y i j) x v = fderiv ℝ H x v i j := by
+  rw [fderiv_apply (differentiableAt_pi.mp hH i) j, fderiv_apply hH i]
+  rfl
+
+/-- For every chart direction v the genuine Fréchet differential is −A·(dG v)·A. -/
+theorem inverse_fderiv_apply {G : V → ι → ι → ℝ} {x : V}
+    (hG : DifferentiableAt ℝ G x) (hinv : (Matrix.of (G x)).det ≠ 0) (v : V) :
+    Matrix.of (fderiv ℝ (fun y => inverseEntries (G y)) x v) =
+      -((Matrix.of (G x))⁻¹ * Matrix.of (fderiv ℝ G x v) * (Matrix.of (G x))⁻¹) := by
+  let A : V → ι → ι → ℝ := fun y => inverseEntries (G y)
+  have hA : DifferentiableAt ℝ A x := inverse_differentiableAt hG hinv
+  have hcont : ContinuousAt (fun y => (Matrix.of (G y)).det) x := by
+    have hc : Continuous (fun z : ι → ι → ℝ => (Matrix.of z).det) :=
+      (continuous_id : Continuous (id : Matrix ι ι ℝ → Matrix ι ι ℝ)).matrix_det
+    exact hc.continuousAt.comp hG.continuousAt
+  have hprod : Matrix.of (fderiv ℝ G x v) * Matrix.of (A x) +
+      Matrix.of (G x) * Matrix.of (fderiv ℝ A x v) = 0 := by
+    ext i j
+    have hdG (l : ι) := differentiableAt_pi.mp (differentiableAt_pi.mp hG i) l
+    have hdA (l : ι) := differentiableAt_pi.mp (differentiableAt_pi.mp hA l) j
+    have heq : (fun y => ∑ l, G y i l * A y l j) =ᶠ[𝓝 x]
+        (fun _ => (1 : Matrix ι ι ℝ) i j) := by
+      filter_upwards [hcont.eventually_ne hinv] with y hy
+      exact congrArg (fun M : Matrix ι ι ℝ => M i j)
+        ((Matrix.of (G y)).mul_nonsing_inv (isUnit_iff_ne_zero.mpr hy))
+    have he := congrArg (fun D : V →L[ℝ] ℝ => D v) (heq.fderiv_eq (𝕜 := ℝ))
+    rw [fderiv_fun_sum (u := Finset.univ) (A := fun l y => G y i l * A y l j) (fun l _ => (hdG l).mul (hdA l)), (hasFDerivAt_const (𝕜 := ℝ) ((1 : Matrix ι ι ℝ) i j) x).fderiv] at he
+    simp only [_root_.sum_apply, _root_.zero_apply,
+      fderiv_fun_mul (hdG _) (hdA _), _root_.add_apply,
+      _root_.smul_apply, smul_eq_mul, fderiv_entry hG, fderiv_entry hA,
+      Finset.sum_add_distrib] at he
+    simp only [Matrix.add_apply, Matrix.mul_apply, Matrix.of_apply, Matrix.zero_apply]
+    convert he using 1; simp [add_comm, mul_comm]
+  have left := congrArg ((Matrix.of (G x))⁻¹ * ·) hprod
+  rw [mul_add, ← mul_assoc, ← mul_assoc, (Matrix.of (G x)).nonsing_inv_mul (isUnit_iff_ne_zero.mpr hinv),
+    one_mul, mul_zero] at left
+  exact eq_neg_of_add_eq_zero_right left
+
+
+/-- The Levi-Civita connection annihilates the actual contravariant metric in chart
+coordinates. Metric symmetry on a neighborhood implies symmetry of the first derivatives. -/
+theorem inverse_metric_compatibility {n : ℕ} {G : MetricField n} {x : Density.Chart n}
+    (hG : DifferentiableAt ℝ G x) (hs : ∀ᶠ y in 𝓝 x, (Matrix.of (G y)).IsSymm)
+    (hinv : (Matrix.of (G x)).det ≠ 0) (k i j : Fin n) :
+    Density.partialD (fun y => inverseEntries (G y) i j) x k +
+      ∑ l, (christoffel G i k l x * inverseEntries (G x) l j +
+        christoffel G j k l x * inverseEntries (G x) i l) = 0 := by
+  have hjet := inverse_fderiv_apply hG hinv (Pi.single k 1)
+  have hentry := congrArg (fun M : Matrix (Fin n) (Fin n) ℝ => M i j) hjet
+  have hcov := inverse_metric_compat (Matrix.of (G x)) (Matrix.of (G x))⁻¹ hs.self_of_nhds
+    ((Matrix.of (G x)).mul_nonsing_inv (isUnit_iff_ne_zero.mpr hinv))
+    (metricDerivative G x) (metricDerivative_symm hG hs) k i j
+  unfold Density.partialD
+  rw [fderiv_entry (inverse_differentiableAt hG hinv)]
+  change fderiv ℝ (fun y => inverseEntries (G y)) x (Pi.single k 1) i j =
+    inverseJet (Matrix.of (G x))⁻¹ (metricDerivative G x) k i j at hentry
+  rw [hentry]
+  exact hcov
+
+end
+end Penrose.InverseDerivative
+
+end InverseDerivative
+
+section StationaryRicci
+
+/-! Finite coordinate contractions of a stationary connection, with the
+curvature sign fixed by the explicit definition of `ricciTime`. -/
+
+namespace Penrose.StationaryRicci
+
+open Penrose.ConnectionTrace Penrose.InverseConnection
+open scoped BigOperators
+
+noncomputable section
+
+variable {ι : Type*} [Fintype ι]
+
+def connTrace (Γ : ι → ι → ι → ℝ) (i : ι) : ℝ := ∑ l, Γ l l i
+
+def raisedConnection (A : Matrix ι ι ℝ) (Γ : ι → ι → ι → ℝ)
+    (time a j : ι) : ℝ := ∑ b, A j b * Γ a b time
+
+def raisedConnectionJet (A : Matrix ι ι ℝ) (dA : ι → Matrix ι ι ℝ)
+    (Γ : ι → ι → ι → ℝ) (dΓ : ι → ι → ι → ι → ℝ) (time i a j : ι) : ℝ :=
+  ∑ b, (dA i j b * Γ a b time + A j b * dΓ i a b time)
+
+/-- The `(b,time)` component after the time derivative vanishes. -/
+def ricciTime (Γ : ι → ι → ι → ℝ) (dΓ : ι → ι → ι → ι → ℝ) (time b : ι) : ℝ :=
+  ∑ a, (dΓ a a b time + connTrace Γ a * Γ a b time - ∑ d, Γ d a b * Γ a d time)
+
+private theorem symmetric_skew_contraction (S T : ι → ι → ℝ)
+    (hS : ∀ i j, S i j = S j i) (hT : ∀ i j, T i j = -T j i) :
+    (∑ i, ∑ j, S i j * T i j) = 0 := by
+  have h : (∑ i, ∑ j, S i j * T i j) = -(∑ i, ∑ j, S i j * T i j) := by
+    calc
+      _ = ∑ j, ∑ i, S i j * T i j := Finset.sum_comm
+      _ = ∑ j, ∑ i, -(S j i * T j i) := by
+        exact Finset.sum_congr rfl fun j _ => Finset.sum_congr rfl fun i _ => by
+          rw [hS i j, hT i j, mul_neg]
+      _ = _ := by simp only [Finset.sum_neg_distrib]
+  linarith only [h]
+
+theorem stationary_divergence_eq_ricci (A : Matrix ι ι ℝ) (dA : ι → Matrix ι ι ℝ)
+    (Γ : ι → ι → ι → ℝ) (dΓ : ι → ι → ι → ι → ℝ) (time j : ι)
+    (compat : ∀ k i l, dA k i l + ∑ d, (Γ i k d * A d l + Γ l k d * A i d) = 0)
+    (torsionFree : ∀ i a d, Γ i a d = Γ i d a)
+    (skew : ∀ a d, raisedConnection A Γ time a d = -raisedConnection A Γ time d a) :
+    (∑ a, (raisedConnectionJet A dA Γ dΓ time a a j +
+        connTrace Γ a * raisedConnection A Γ time a j)) =
+      ∑ b, A j b * ricciTime Γ dΓ time b := by
+  have dA_eq (a b : ι) : dA a j b = -∑ d, (Γ j a d * A d b + Γ b a d * A j d) :=
+    eq_neg_of_add_eq_zero_left (compat a j b)
+  have invTerm (a : ι) : (∑ b, dA a j b * Γ a b time) =
+      -(∑ d, Γ j a d * raisedConnection A Γ time a d) -
+        ∑ b, A j b * ∑ d, Γ d a b * Γ a d time := by
+    have h₁ : (∑ b, ∑ d, Γ j a d * A d b * Γ a b time) =
+        ∑ d, Γ j a d * raisedConnection A Γ time a d := by
+      rw [Finset.sum_comm]
+      simp only [raisedConnection, Finset.mul_sum, mul_assoc]
+    have h₂ : (∑ b, ∑ d, Γ b a d * A j d * Γ a b time) =
+        ∑ b, A j b * ∑ d, Γ d a b * Γ a d time := by
+      rw [Finset.sum_comm]
+      simp only [Finset.mul_sum]
+      exact Finset.sum_congr rfl fun d _ => Finset.sum_congr rfl fun b _ => by ring
+    simp only [dA_eq, neg_mul, Finset.sum_neg_distrib, Finset.sum_mul, add_mul,
+      Finset.sum_add_distrib, h₁, h₂]
+    ring
+  have pointwise (a : ι) :
+      raisedConnectionJet A dA Γ dΓ time a a j + connTrace Γ a * raisedConnection A Γ time a j =
+        (∑ b, A j b * (dΓ a a b time + connTrace Γ a * Γ a b time -
+          ∑ d, Γ d a b * Γ a d time)) - ∑ d, Γ j a d * raisedConnection A Γ time a d := by
+    have trTerm : connTrace Γ a * raisedConnection A Γ time a j =
+        ∑ b, A j b * (connTrace Γ a * Γ a b time) := by
+      unfold raisedConnection
+      rw [Finset.mul_sum]
+      exact Finset.sum_congr rfl fun b _ => mul_left_comm _ _ _
+    simp only [raisedConnectionJet, Finset.sum_add_distrib, trTerm, invTerm, mul_sub, mul_add,
+      Finset.sum_sub_distrib]
+    ring
+  have cancel := symmetric_skew_contraction (Γ j) (raisedConnection A Γ time) (torsionFree j) skew
+  simp only [pointwise, Finset.sum_sub_distrib, cancel, sub_zero]
+  rw [Finset.sum_comm]
+  simp only [ricciTime, Finset.mul_sum]
+
+/-- For a stationary metric jet the raised connection is automatically skew. -/
+theorem raisedConnection_metric_skew (A : Matrix ι ι ℝ) (dG : ι → Matrix ι ι ℝ)
+    (hs : ∀ k i j, dG k i j = dG k j i) (time : ι) (ht : dG time = 0) (a j : ι) :
+    raisedConnection A (secondKind A dG) time a j =
+      -raisedConnection A (secondKind A dG) time j a := by
+  let F := killingForm dG time
+  have hF (l b : ι) : F l b = -F b l := by
+    unfold F killingForm
+    ring
+  have hraised : raiseBoth A F a j = -raiseBoth A F j a := by
+    unfold raiseBoth
+    simp only [Finset.mul_sum]
+    rw [Finset.sum_comm (f := fun b l => A j b * (A a l * F l b))]
+    rw [← Finset.sum_neg_distrib]
+    apply Finset.sum_congr rfl
+    intro l _
+    rw [← Finset.sum_neg_distrib]
+    exact Finset.sum_congr rfl fun b _ => by rw [hF l b]; ring
+  unfold F at hraised
+  rw [raise_killingForm A dG hs time ht a j, raise_killingForm A dG hs time ht j a] at hraised
+  unfold raisedConnection
+  linarith only [hraised]
+
+/-- All algebraic compatibility, symmetry and skewness hypotheses in the
+contraction follow from the stationary metric data. -/
+theorem stationary_metric_divergence_eq_ricci [DecidableEq ι]
+    (G A : Matrix ι ι ℝ) (hG : G.IsSymm) (hinv : G * A = 1)
+    (dG : ι → Matrix ι ι ℝ) (hs : ∀ k i j, dG k i j = dG k j i)
+    (dΓ : ι → ι → ι → ι → ℝ) (time j : ι) (ht : dG time = 0) :
+    (∑ a, (raisedConnectionJet A (inverseJet A dG) (secondKind A dG) dΓ time a a j +
+        connTrace (secondKind A dG) a * raisedConnection A (secondKind A dG) time a j)) =
+      ∑ b, A j b * ricciTime (secondKind A dG) dΓ time b :=
+  stationary_divergence_eq_ricci A (inverseJet A dG) (secondKind A dG) dΓ time j
+    (inverse_metric_compat G A hG hinv dG hs) (secondKind_symm A dG hs)
+    (raisedConnection_metric_skew A dG hs time ht)
+
+end
+end Penrose.StationaryRicci
+
+end StationaryRicci
+
+section RaisedFieldProduct
+
+namespace Penrose.Density
+
+open Filter Matrix Penrose.ConnectionTrace Penrose.InverseConnection
+open scoped Topology
+
+noncomputable section
+
+variable {n : ℕ}
+
+/-- A coordinate derivative depends only on the germ of its scalar field. -/
+theorem partialD_congr_germ {f g : Chart n → ℝ} {x : Chart n}
+    (h : f =ᶠ[𝓝 x] g) (i : Fin n) : partialD f x i = partialD g x i := by
+  unfold partialD
+  rw [h.fderiv_eq]
+
+private theorem partialD_product_at {f g : Chart n → ℝ} {x : Chart n}
+    (hf : DifferentiableAt ℝ f x) (hg : DifferentiableAt ℝ g x) (i : Fin n) :
+    partialD (fun y => f y * g y) x i =
+      partialD f x i * g x + f x * partialD g x i := by
+  calc
+    _ = f x * partialD g x i + g x * partialD f x i := by
+      unfold partialD
+      rw [fderiv_fun_mul hf hg]
+      rfl
+    _ = _ := by ring
+
+variable (A : Chart n → Matrix (Fin n) (Fin n) ℝ)
+    (Γ : Fin n → Fin n → Fin n → Chart n → ℝ)
+
+/-- Differentiate the raised connection component; each displayed jet is
+evaluated as a Fréchet derivative on a chart coordinate vector. -/
+theorem partialD_raisedConnection_sum (x : Chart n) (t i a ν : Fin n)
+    (hA : ∀ b, DifferentiableAt ℝ (fun y => A y ν b) x)
+    (hΓ : ∀ b, DifferentiableAt ℝ (Γ a b t) x) :
+    partialD (fun y => ∑ b, A y ν b * Γ a b t y) x i =
+      ∑ b, (partialD (fun y => A y ν b) x i * Γ a b t x +
+        A x ν b * partialD (Γ a b t) x i) := by
+  calc
+    _ = ∑ b, partialD (fun y => A y ν b * Γ a b t y) x i := by
+      unfold partialD
+      rw [fderiv_fun_sum (u := Finset.univ)
+        (A := fun b y => A y ν b * Γ a b t y) (fun b _ => (hA b).mul (hΓ b))]
+      simp only [_root_.sum_apply]
+    _ = _ := Finset.sum_congr rfl fun b _ => partialD_product_at (hA b) (hΓ b) i
+
+/-- The weight and both fields in the stationary raised-form expression
+are differentiated; the component identity is used on a neighborhood. -/
+theorem partialD_weighted_raisedField (V F : Chart n → ℝ) (x : Chart n)
+    (t i a ν : Fin n) (hV : DifferentiableAt ℝ V x)
+    (hA : ∀ b, DifferentiableAt ℝ (fun y => A y ν b) x)
+    (hΓ : ∀ b, DifferentiableAt ℝ (Γ a b t) x)
+    (hlocal : F =ᶠ[𝓝 x] fun y => -2 * ∑ b, A y ν b * Γ a b t y) :
+    partialD (fun y => V y * F y) x i =
+      -2 * (partialD V x i * (∑ b, A x ν b * Γ a b t x) +
+        V x * ∑ b, (partialD (fun y => A y ν b) x i * Γ a b t x +
+          A x ν b * partialD (Γ a b t) x i)) := by
+  let K : Chart n → ℝ := fun y => ∑ b, A y ν b * Γ a b t y
+  have hK : DifferentiableAt ℝ K x :=
+    DifferentiableAt.fun_sum fun b _ => (hA b).mul (hΓ b)
+  have hVF : (fun y => V y * F y) =ᶠ[𝓝 x] fun y => V y * ((-2 : ℝ) * K y) :=
+    hlocal.mono fun y hy => congrArg (V y * ·) hy
+  have hc : DifferentiableAt ℝ (fun _ : Chart n => (-2 : ℝ)) x := differentiableAt_const _
+  have hz : partialD (fun _ : Chart n => (-2 : ℝ)) x i = 0 := by simp [partialD]
+  rw [partialD_congr_germ hVF,
+    partialD_product_at (f := V) (g := fun y => -2 * K y) hV (hc.mul hK) i,
+    partialD_product_at (f := fun _ => -2) (g := K) hc hK i, hz, zero_mul, zero_add]
+  dsimp only [K]
+  rw [partialD_raisedConnection_sum A Γ x t i a ν hA hΓ]
+  ring
+
+/-- Inverse-metric and connection component fields remain explicit. The
+stationary identity for the raised Killing form follows from the metric's
+actual coordinate derivatives on a neighborhood of the evaluation point. -/
+def metricPartialMatrix (G : Chart n → Matrix (Fin n) (Fin n) ℝ)
+    (y : Chart n) (r : Fin n) : Matrix (Fin n) (Fin n) ℝ :=
+  fun j k => partialD (fun z => G z j k) y r
+
+theorem partialD_stationary_raisedKillingForm
+    (G A : Chart n → Matrix (Fin n) (Fin n) ℝ) (V : Chart n → ℝ) (x : Chart n)
+    (t i a ν : Fin n) (hV : DifferentiableAt ℝ V x)
+    (hA : ∀ b, DifferentiableAt ℝ (fun y => A y ν b) x)
+    (hΓ : ∀ b, DifferentiableAt ℝ (fun y => secondKind (A y) (metricPartialMatrix G y) a b t) x)
+    (hs : ∀ᶠ y in 𝓝 x, (G y).IsSymm)
+    (ht : ∀ᶠ y in 𝓝 x, metricPartialMatrix G y t = 0) :
+    let Γ := fun j k l y => secondKind (A y) (metricPartialMatrix G y) j k l
+    partialD (fun y => V y * raiseBoth (A y) (killingForm (metricPartialMatrix G y) t) a ν) x i =
+      -2 * (partialD V x i * (∑ b, A x ν b * Γ a b t x) +
+        V x * ∑ b, (partialD (fun y => A y ν b) x i * Γ a b t x +
+          A x ν b * partialD (Γ a b t) x i)) := by
+  dsimp only
+  apply partialD_weighted_raisedField A
+    (fun j k l y => secondKind (A y) (metricPartialMatrix G y) j k l) V _ x t i a ν hV hA hΓ
+  filter_upwards [eventually_eventually_nhds.mpr hs, ht] with y hsym htime
+  apply raise_killingForm (A y) (metricPartialMatrix G y) _ t htime a ν
+  intro r j k
+  apply partialD_congr_germ (i := r)
+  exact hsym.mono fun z h => h.apply k j
+
+end
+end Penrose.Density
+
+end RaisedFieldProduct
+
+section RicciReduction
+
+/-! Stationary reduction of the coordinate Ricci tensor for a metric of
+arbitrary signature. The distinguished direction is a coordinate vector. -/
+
+namespace Penrose.RicciReduction
+
+open Filter Matrix Penrose.Density Penrose.ConnectionTrace Penrose.MetricDensity
+open scoped Topology BigOperators
+
+variable {n : ℕ}
+
+private theorem det_contDiffAt_of_entries {A : Chart n → Matrix (Fin n) (Fin n) ℝ}
+    {x : Chart n} (h : ∀ i j, ContDiffAt ℝ 1 (fun y => A y i j) x) :
+    ContDiffAt ℝ 1 (fun y => (A y).det) x := by
+  classical
+  simp only [Matrix.det_apply']
+  apply ContDiffAt.sum
+  intro σ _
+  apply ContDiffAt.mul contDiffAt_const
+  apply contDiffAt_prod
+  intro i _
+  exact h (σ i) i
+
+/-- C² regularity of the metric and pointwise nondegeneracy imply C¹
+regularity of its actual coordinate Christoffel functions. -/
+theorem christoffel_contDiffAt {G : MetricField n} {x : Chart n}
+    (hG : ContDiffAt ℝ 2 G x) (hinv : (Matrix.of (G x)).det ≠ 0) (a i k : Fin n) :
+    ContDiffAt ℝ 1 (christoffel G a i k) x := by
+  classical
+  have entries (l m : Fin n) : ContDiffAt ℝ 1 (fun y => G y l m) x :=
+    (contDiffAt_pi.mp (contDiffAt_pi.mp hG l) m).of_le (by norm_num)
+  have hd : ContDiffAt ℝ 1 (fun y => (Matrix.of (G y)).det) x :=
+    det_contDiffAt_of_entries entries
+  have inverseEntry (l m : Fin n) :
+      ContDiffAt ℝ 1 (fun y => (Matrix.of (G y))⁻¹ l m) x := by
+    simp only [Matrix.inv_def, Ring.inverse_eq_inv, Matrix.smul_apply, smul_eq_mul,
+      Matrix.adjugate_apply]
+    apply (hd.inv hinv).mul
+    apply det_contDiffAt_of_entries
+    intro i j
+    by_cases he : i = m
+    · subst i
+      simp only [Matrix.updateRow_self]
+      exact contDiffAt_const
+    · simpa only [Matrix.updateRow_ne he, Matrix.of_apply] using entries i j
+  have derivativeEntry (r l m : Fin n) :
+      ContDiffAt ℝ 1 (fun y => metricDerivative G y r l m) x := by
+    have hL : ContDiffAt ℝ 1 (fderiv ℝ G) x := hG.fderiv_right (by norm_num)
+    have heval : ContDiffAt ℝ 1 (fun y => fderiv ℝ G y (Pi.single r 1)) x :=
+      hL.clm_apply contDiffAt_const
+    exact contDiffAt_pi.mp (contDiffAt_pi.mp heval l) m
+  unfold christoffel secondKind firstKind
+  apply ContDiffAt.sum
+  intro l _
+  exact (inverseEntry a l).mul
+    ((((derivativeEntry i l k).add (derivativeEntry k l i)).sub
+      (derivativeEntry l i k)).div_const 2)
+
+/-- Stationarity kills the Fréchet derivative of the traced Christoffel
+function in every direction, by an identity on a neighborhood. -/
+theorem stationary_trace_fderiv {G : MetricField n} {x : Chart n} (t : Fin n)
+    (hs : ∀ᶠ y in 𝓝 x, (Matrix.of (G y)).IsSymm)
+    (hstat : ∀ᶠ y in 𝓝 x, metricDerivative G y t = 0) :
+    fderiv ℝ (fun y => ∑ a, christoffel G a a t y) x = 0 := by
+  have hloc : (fun y => ∑ a, christoffel G a a t y) =ᶠ[𝓝 x]
+      (fun _ : Chart n => (0 : ℝ)) := by
+    filter_upwards [hs, hstat] with y hsym hzero
+    change (∑ a, secondKind _ (metricDerivative G y) a a t) = 0
+    rw [secondKind_trace _ _ (fun i l => hsym.inv.apply l i) t, hzero]
+    simp
+  simpa using hloc.fderiv_eq (𝕜 := ℝ)
+
+/-- This is the sum of the derivatives of the individual symbols, as
+it occurs in the coordinate curvature formula. -/
+theorem stationary_trace_partial_sum {G : MetricField n} {x : Chart n} (t b : Fin n)
+    (hG : ContDiffAt ℝ 2 G x) (hinv : (Matrix.of (G x)).det ≠ 0)
+    (hs : ∀ᶠ y in 𝓝 x, (Matrix.of (G y)).IsSymm)
+    (hstat : ∀ᶠ y in 𝓝 x, metricDerivative G y t = 0) :
+    ∑ a, partialD (christoffel G a a t) x b = 0 := by
+  have he := congrArg (fun L : Chart n →L[ℝ] ℝ => L (Pi.single b 1))
+    (stationary_trace_fderiv t hs hstat)
+  rw [fderiv_fun_sum (fun i _ => (christoffel_contDiffAt hG hinv i i t).differentiableAt
+    (by norm_num))] at he
+  simpa only [_root_.sum_apply, _root_.zero_apply, partialD] using he
+
+/-- Coordinate Ricci convention with the differentiated connection in the
+first two terms and the two quadratic connection terms. -/
+noncomputable def coordinateRicci (G : MetricField n) (x : Chart n) (t b : Fin n) : ℝ :=
+  ∑ a, (partialD (christoffel G a b t) x a - partialD (christoffel G a a t) x b +
+    ∑ d, (christoffel G a a d x * christoffel G d b t x -
+      christoffel G a b d x * christoffel G d a t x))
+
+theorem stationary_coordinateRicci {G : MetricField n} {x : Chart n} (t b : Fin n)
+    (hG : ContDiffAt ℝ 2 G x) (hinv : (Matrix.of (G x)).det ≠ 0)
+    (hs : ∀ᶠ y in 𝓝 x, (Matrix.of (G y)).IsSymm)
+    (hstat : ∀ᶠ y in 𝓝 x, metricDerivative G y t = 0) :
+    coordinateRicci G x t b =
+      ∑ a, (partialD (christoffel G a b t) x a +
+        (∑ d, christoffel G d d a x) * christoffel G a b t x -
+        ∑ d, christoffel G d a b x * christoffel G a d t x) := by
+  have htrace := stationary_trace_partial_sum t b hG hinv hs hstat
+  have hsym (d a k : Fin n) : christoffel G d a k x = christoffel G d k a x :=
+    secondKind_symm _ _ (metricDerivative_symm (hG.differentiableAt (by norm_num)) hs) d a k
+  have traceProd : (∑ a, ∑ d, christoffel G a a d x * christoffel G d b t x) =
+      ∑ a, (∑ d, christoffel G d d a x) * christoffel G a b t x := by
+    simp_rw [Finset.sum_mul]
+    exact Finset.sum_comm
+  have crossProd : (∑ a, ∑ d, christoffel G a b d x * christoffel G d a t x) =
+      ∑ a, ∑ d, christoffel G d a b x * christoffel G a d t x := by
+    rw [Finset.sum_comm]
+    exact Finset.sum_congr rfl fun a _ => Finset.sum_congr rfl fun d _ => by rw [hsym d b a]
+  simp only [coordinateRicci, Finset.sum_add_distrib, Finset.sum_sub_distrib, htrace,
+    sub_zero, traceProd, crossProd]
+  ring
+
+end Penrose.RicciReduction
+
+end RicciReduction
+
+section KillingMetric
+
+/-! The divergence of the metric Killing two-form on a stationary coordinate chart. -/
+namespace Penrose.KillingMetric
+
+open Matrix Filter Penrose.Density Penrose.MetricDensity Penrose.InverseDerivative
+  Penrose.InverseConnection Penrose.ConnectionTrace Penrose.StationaryRicci Penrose.RicciReduction
+open scoped Topology
+
+noncomputable section
+
+variable {n : ℕ}
+
+/-- Both indices of the exterior derivative of the time covector are raised by the metric. -/
+def raisedKilling (G : MetricField n) (time : Fin n) (y : Chart n) :
+    Matrix (Fin n) (Fin n) ℝ :=
+  let A := (Matrix.of (G y))⁻¹
+  A * killingForm (metricDerivative G y) time * Aᵀ
+
+/-- The two-form used in the theorem consists of the actual coordinate
+partial derivatives of the entries of the metric dual of the time field. -/
+theorem killingForm_eq_partials (G : MetricField n) (time a b : Fin n) (x : Chart n)
+    (hd : DifferentiableAt ℝ G x) :
+    killingForm (metricDerivative G x) time a b =
+      partialD (fun y => G y time b) x a - partialD (fun y => G y time a) x b := by
+  unfold partialD
+  rw [fderiv_apply (differentiableAt_pi.mp hd time) b,
+    fderiv_apply (differentiableAt_pi.mp hd time) a, fderiv_apply hd time]
+  rfl
+
+private def K (G : MetricField n) (time a j : Fin n) (y : Chart n) : ℝ :=
+  raisedConnection (Matrix.of (G y))⁻¹ (fun r b l => christoffel G r b l y) time a j
+
+private theorem raisedKilling_eq (G : MetricField n) (time a j : Fin n) (y : Chart n)
+    (hG : DifferentiableAt ℝ G y) (hs : ∀ᶠ z in 𝓝 y, (Matrix.of (G z)).IsSymm)
+    (ht : metricDerivative G y time = 0) :
+    raisedKilling G time y a j = -2 * K G time a j y := by
+  unfold raisedKilling
+  rw [← raiseBoth_eq_matrix, raise_killingForm _ _ (metricDerivative_symm hG hs) time ht]
+  rfl
+
+/-- For a C² nondegenerate symmetric metric on an open chart, coordinate
+stationarity gives the divergence of the actual raised Killing two-form. -/
+theorem stationary_metric_killing_divergence {U : Set (Chart n)} (hU : IsOpen U)
+    (G : MetricField n) (hG : ContDiffOn ℝ 2 G U)
+    (hs : ∀ y ∈ U, (Matrix.of (G y)).IsSymm)
+    (hn : ∀ y ∈ U, (Matrix.of (G y)).det ≠ 0)
+    (time : Fin n) (ht : ∀ y ∈ U, metricDerivative G y time = 0)
+    {x : Chart n} (hx : x ∈ U) (j : Fin n) :
+    (∑ i, partialD (fun y => density G y * raisedKilling G time y i j) x i) =
+      (-2 * density G x) * ∑ b, (Matrix.of (G x))⁻¹ j b * coordinateRicci G x time b := by
+  let A : Chart n → Matrix (Fin n) (Fin n) ℝ := fun y => (Matrix.of (G y))⁻¹
+  let Γ := christoffel G
+  let Γx := fun r b l => Γ r b l x
+  let dA := fun k => Matrix.of (fun i l => partialD (fun y => A y i l) x k)
+  let dΓ := fun k i l b => partialD (Γ i l b) x k
+  have hreg (y : Chart n) (hy : y ∈ U) : ContDiffAt ℝ 2 G y :=
+    (hG y hy).contDiffAt (hU.mem_nhds hy)
+  have hreg₁ : ContDiffAt ℝ 1 G x := (hreg x hx).of_le (by norm_num)
+  have hdG := hreg₁.differentiableAt (by norm_num)
+  have hsym (y : Chart n) (hy : y ∈ U) : ∀ᶠ z in 𝓝 y, (Matrix.of (G z)).IsSymm :=
+    Filter.Eventually.mono (hU.mem_nhds hy) fun z hz => hs z hz
+  have hstat : ∀ᶠ z in 𝓝 x, metricDerivative G z time = 0 :=
+    Filter.Eventually.mono (hU.mem_nhds hx) fun z hz => ht z hz
+  have hAd := inverse_differentiableAt hdG (hn x hx)
+  have hAe (i b : Fin n) : DifferentiableAt ℝ (fun y => A y i b) x :=
+    differentiableAt_pi.mp (differentiableAt_pi.mp hAd i) b
+  have hΓ (i b l : Fin n) : DifferentiableAt ℝ (Γ i b l) x :=
+    (christoffel_contDiffAt (hreg x hx) (hn x hx) i b l).differentiableAt (by norm_num)
+  have hdens := (density_contDiffAt hreg₁ (hn x hx)).differentiableAt (by norm_num)
+  have one (a : Fin n) : partialD (fun y => density G y * raisedKilling G time y a j) x a =
+      (-2 * density G x) * (raisedConnectionJet (A x) dA Γx dΓ time a a j +
+        connTrace Γx a * raisedConnection (A x) Γx time a j) := by
+    have heq : (fun y => raisedKilling G time y a j) =ᶠ[𝓝 x]
+        (fun y => -2 * ∑ b, A y j b * Γ a b time y) := by
+      filter_upwards [hU.mem_nhds hx] with y hy
+      exact raisedKilling_eq G time a j y ((hreg y hy).differentiableAt (by norm_num))
+        (hsym y hy) (ht y hy)
+    rw [partialD_weighted_raisedField A Γ (density G) _ x time a a j hdens (hAe j)
+      (fun b => hΓ a b time) heq, partialD_density hdG (hs x hx) (hn x hx)]
+    unfold connTrace raisedConnection raisedConnectionJet
+    dsimp only [Γx, dA, dΓ, Matrix.of_apply, Γ]
+    ring
+  have hcontract := stationary_divergence_eq_ricci (A x) dA Γx dΓ time j
+    (inverse_metric_compatibility hdG (hsym x hx) (hn x hx))
+    (secondKind_symm _ _ (metricDerivative_symm hdG (hsym x hx)))
+    (raisedConnection_metric_skew _ _ (metricDerivative_symm hdG (hsym x hx)) time (ht x hx))
+  have reduced (b : Fin n) : ricciTime Γx dΓ time b = coordinateRicci G x time b :=
+    (stationary_coordinateRicci time b (hreg x hx) (hn x hx) (hsym x hx) hstat).symm
+  simp_rw [one]
+  rw [← Finset.mul_sum, hcontract]
+  simp_rw [reduced]
+  rfl
+
+end
+end Penrose.KillingMetric
+
+end KillingMetric
+
+namespace Penrose.KillingMetric
+
+open Filter Matrix MeasureTheory Penrose.Density Penrose.MetricDensity Penrose.RicciReduction
+open scoped Topology
+
+noncomputable section
+
+/-- Projection from stationary spacetime coordinates to their spatial part. -/
+def spatialProjection : Chart 4 →L[ℝ] Chart3 :=
+  ContinuousLinearMap.pi fun i : Fin 3 => ContinuousLinearMap.proj i.succ
+
+abbrev SliceMetric := Chart3 → Fin 4 → Fin 4 → ℝ
+
+def stationaryLift (g : SliceMetric) : MetricField 4 := g ∘ spatialProjection
+
+private theorem projection_time : spatialProjection (Pi.single 0 1) = 0 := by
+  funext i
+  change (Pi.single 0 1 : Chart 4) i.succ = 0
+  simp
+
+private theorem projection_space (i : Fin 3) :
+    spatialProjection (Pi.single i.succ 1) = Pi.single i 1 := by
+  funext j
+  change (Pi.single i.succ 1 : Chart 4) j.succ = (Pi.single i 1 : Chart3) j
+  simp [Pi.single_apply]
+
+/-- Coefficients of the spacetime current written using only the spatial
+coordinate derivatives of the metric. The time index is zero. -/
+def sliceCurrent (g : SliceMetric) (i j : Fin 4) (x : Chart3) : ℝ :=
+  let inv := (Matrix.of (g x))⁻¹
+  let dg := fun k : Fin 4 =>
+    Matrix.of (fderiv ℝ g x (spatialProjection (Pi.single k 1)))
+  Real.sqrt |(Matrix.of (g x)).det| *
+    (inv * Penrose.InverseConnection.killingForm dg 0 * invᵀ) i j
+
+private theorem lift_derivative (g : SliceMetric) (y : Chart 4)
+    (hd : DifferentiableAt ℝ g (spatialProjection y)) (k : Fin 4) :
+    metricDerivative (stationaryLift g) y k =
+      Matrix.of (fderiv ℝ g (spatialProjection y) (spatialProjection (Pi.single k 1))) := by
+  unfold metricDerivative stationaryLift
+  rw [(hd.hasFDerivAt.comp y spatialProjection.hasFDerivAt).fderiv]
+  rfl
+
+/-- A C¹ representative Q of the density on an open spatial chart has
+zero spatial divergence wherever the stationary Ricci row vanishes.
+The values of the representative outside the chart are arbitrary. -/
+theorem stationarySliceDivergence {D : Set Chart3} (hD : IsOpen D)
+    (g : SliceMetric) (hg : ContDiffOn ℝ 2 g D)
+    (hs : ∀ x ∈ D, (Matrix.of (g x)).IsSymm)
+    (hn : ∀ x ∈ D, (Matrix.of (g x)).det ≠ 0)
+    (Q : Fin 4 → Chart3 → ℝ) (j : Fin 4)
+    (hQ : ∀ i, ContDiff ℝ 1 (Q i))
+    (hrep : ∀ i x, x ∈ D → Q i x = sliceCurrent g i j x)
+    {x : Chart3} (hx : x ∈ D)
+    (hric : ∀ b, coordinateRicci (stationaryLift g) (Fin.cons 0 x) 0 b = 0) :
+    ∑ i : Fin 3, coordinateDerivative i (Q i.succ) x = 0 := by
+  let U := spatialProjection ⁻¹' D
+  let y : Chart 4 := Fin.cons 0 x
+  have hy : spatialProjection y = x := by
+    funext i
+    exact Fin.cons_succ (α := fun _ => ℝ) 0 x i
+  have hyU : y ∈ U := show spatialProjection y ∈ D from hy.symm ▸ hx
+  have hu : IsOpen U := hD.preimage spatialProjection.continuous
+  have hgd (z : Chart 4) (hz : z ∈ U) : DifferentiableAt ℝ g (spatialProjection z) :=
+    ((hg _ hz).contDiffAt (hD.mem_nhds hz)).differentiableAt (by norm_num)
+  have ht (z : Chart 4) (hz : z ∈ U) : metricDerivative (stationaryLift g) z 0 = 0 := by
+    rw [lift_derivative g z (hgd z hz), projection_time, map_zero]
+    rfl
+  have hG : ContDiffOn ℝ 2 (stationaryLift g) U :=
+    hg.comp spatialProjection.contDiff.contDiffOn (fun _ hz => hz)
+  have hv := stationary_metric_killing_divergence hu (stationaryLift g) hG
+    (fun z hz => hs _ hz) (fun z hz => hn _ hz) 0 ht hyU j
+  have hpart (i : Fin 4) :
+      partialD (fun z => density (stationaryLift g) z *
+        raisedKilling (stationaryLift g) 0 z i j) y i =
+      fderiv ℝ (Q i) x (spatialProjection (Pi.single i 1)) := by
+    have he : (fun z => density (stationaryLift g) z *
+        raisedKilling (stationaryLift g) 0 z i j) =ᶠ[𝓝 y] Q i ∘ spatialProjection := by
+      filter_upwards [hu.mem_nhds hyU] with z hz
+      rw [Function.comp_apply, hrep i _ hz]
+      unfold raisedKilling
+      rw [show metricDerivative (stationaryLift g) z = _ from funext (lift_derivative g z (hgd z hz))]
+      rfl
+    have hd := ((hQ i).differentiable (by norm_num) (spatialProjection y)).hasFDerivAt
+    unfold partialD
+    rw [he.fderiv_eq, (hd.comp y spatialProjection.hasFDerivAt).fderiv]
+    simp only [ContinuousLinearMap.comp_apply, hy]
+  have hr (b : Fin 4) : coordinateRicci (stationaryLift g) y 0 b = 0 := hric b
+  simp only [hpart, hr, mul_zero, Finset.sum_const_zero] at hv
+  rw [Fin.sum_univ_succ, projection_time, map_zero, zero_add] at hv
+  simp_rw [projection_space] at hv
+  exact hv
+
+/-- Green's formula for the three spatial columns of a stationary metric
+current, with Ricci contraction required only where the cutoff is nonzero. -/
+theorem stationaryMetricGreenInChart {D : Set Chart3} (hD : IsOpen D)
+    (g : SliceMetric) (hg : ContDiffOn ℝ 2 g D)
+    (hs : ∀ x ∈ D, (Matrix.of (g x)).IsSymm)
+    (hn : ∀ x ∈ D, (Matrix.of (g x)).det ≠ 0)
+    (Q : Fin 3 → Fin 4 → Chart3 → ℝ) (χ : Chart3 → ℝ) (β : Fin 3 → Chart3 → ℝ)
+    (hQ : ∀ j i, ContDiff ℝ 1 (Q j i))
+    (hrep : ∀ j i x, x ∈ D → Q j i x = sliceCurrent g i j.succ x)
+    (hχ : ContDiff ℝ 1 χ) (hβ : ∀ j, ContDiff ℝ 1 (β j)) (hc : HasCompactSupport χ)
+    (hinside : ∀ x, χ x ≠ 0 → x ∈ D)
+    (hric : ∀ x, χ x ≠ 0 → ∀ b, coordinateRicci (stationaryLift g) (Fin.cons 0 x) 0 b = 0) :
+    (∫ x, χ x * ∑ j, ∑ i : Fin 3, Q j i.succ x * coordinateDerivative i (β j) x) =
+      -(∫ x, ∑ j, β j x * ∑ i : Fin 3, Q j i.succ x * coordinateDerivative i χ x) :=
+  spatialCutoffGreenInChart (fun j i => Q j i.succ) χ β
+    (fun j i => hQ j i.succ) hχ hβ hc (fun j x hx =>
+      stationarySliceDivergence hD g hg hs hn (Q j) j.succ (hQ j) (hrep j)
+        (hinside x hx) (hric x hx))
+
+end
+end Penrose.KillingMetric
+
+namespace Penrose.KillingMetric
+
+open Set MeasureTheory Filter Function
+open scoped Manifold ContDiff Topology
+
+noncomputable section
+
+local notation "I₃" => 𝓘(ℝ, Chart3)
+
+variable {M : Type*} [TopologicalSpace M] [ChartedSpace Chart3 M]
+
+/-- The scalar and vector terms of a first order test in the spatial metric. -/
+def greenValue (F : M → ℝ) (J : (x : M) → TangentSpace I₃ x)
+    (b : M → ℝ) (x : M) : ℝ :=
+  b x * F x + scalarDifferential I₃ b x (J x)
+
+set_option backward.isDefEq.respectTransparency false in
+private theorem greenValue_off_support (F : M → ℝ) (J : (x : M) → TangentSpace I₃ x)
+    (b : M → ℝ) {x : M} (hx : x ∉ tsupport b) : greenValue F J b x = 0 := by
+  have he : b =ᶠ[𝓝 x] (fun _ => (0 : ℝ)) := notMem_tsupport_iff_eventuallyEq.mp hx
+  unfold greenValue scalarDifferential
+  rw [he.eq_of_nhds, he.mfderiv_eq, mfderiv_const, ContinuousLinearMap.comp_zero]
+  simp
+
+set_option backward.isDefEq.respectTransparency false in
+private theorem greenValue_sum {ι : Type*} (s : Finset ι)
+    (F : M → ℝ) (J : (x : M) → TangentSpace I₃ x) (u : ι → M → ℝ)
+    (hu : ∀ i, ContMDiff I₃ 𝓘(ℝ) 1 (u i)) (x : M) :
+    greenValue F J (∑ i ∈ s, u i) x = ∑ i ∈ s, greenValue F J (u i) x := by
+  classical
+  have hd (t : Finset ι) : MDifferentiableAt I₃ 𝓘(ℝ) (∑ i ∈ t, u i) x := by
+    induction t using Finset.induction_on with
+    | empty =>
+      rw [Finset.sum_empty]
+      exact (hasMFDerivAt_const (I := I₃) (I' := 𝓘(ℝ)) (0 : ℝ) x).mdifferentiableAt
+    | @insert a t ha ih =>
+      rw [Finset.sum_insert ha]
+      exact ((hu a).mdifferentiable (by simp) x).add ih
+  induction s using Finset.induction_on with
+  | empty =>
+    rw [Finset.sum_empty, Finset.sum_empty]
+    change greenValue F J (fun _ => 0) x = 0
+    simp [greenValue, scalarDifferential, mfderiv_const]
+  | @insert a s ha ih =>
+    rw [Finset.sum_insert ha, Finset.sum_insert ha, ← ih]
+    unfold greenValue scalarDifferential
+    rw [mfderiv_add ((hu a).mdifferentiable (by simp) x) (hd s)]
+    change (u a x + (∑ i ∈ s, u i) x) * F x +
+      (scalarDifferential I₃ (u a) x (J x) + scalarDifferential I₃ (∑ i ∈ s, u i) x (J x)) =
+      (u a x * F x + scalarDifferential I₃ (u a) x (J x)) +
+      ((∑ i ∈ s, u i) x * F x + scalarDifferential I₃ (∑ i ∈ s, u i) x (J x))
+    ring
+
+variable [IsManifold I₃ ∞ M] [T2Space M] [MeasurableSpace M] [BorelSpace M]
+
+/-- Compact scalar tests can be checked chart by chart. Summing the
+differentials of the partitioned tests recovers the original differential. -/
+theorem greenFromChartTests (μ : Measure M) [IsFiniteMeasureOnCompacts μ]
+    (F : M → ℝ) (J : (x : M) → TangentSpace I₃ x)
+    (hcont : ∀ b, ContMDiff I₃ 𝓘(ℝ) 1 b → Continuous (greenValue F J b))
+    (hlocal : ∀ (c : M) (b : M → ℝ), ContMDiff I₃ 𝓘(ℝ) 1 b → HasCompactSupport b →
+      tsupport b ⊆ (chartAt Chart3 c).source → (∫ x, greenValue F J b x ∂μ) = 0)
+    (b : M → ℝ) (hb : ContMDiff I₃ 𝓘(ℝ) 1 b) (hc : HasCompactSupport b) :
+    (∫ x, greenValue F J b x ∂μ) = 0 := by
+  classical
+  obtain ⟨t, ρ, _, hp, hsum⟩ := compactTest_finite_chart_partition I₃ b hb hc
+  let u (i : ↥t) (x : M) := ρ i x * b x
+  have hu (i : ↥t) : ContMDiff I₃ 𝓘(ℝ) 1 (u i) := (hp i).1
+  have hv (i : ↥t) : Integrable (greenValue F J (u i)) μ :=
+    (hcont _ (hu i)).integrable_of_hasCompactSupport
+      (HasCompactSupport.intro (hp i).2.1 (fun _ hx => greenValue_off_support F J _ hx))
+  have ht : (∑ i : ↥t, u i) = b := by
+    funext x
+    rw [Finset.sum_apply]
+    exact hsum x
+  have hsplit (x : M) : greenValue F J b x = ∑ i : ↥t, greenValue F J (u i) x := by
+    rw [← greenValue_sum Finset.univ F J u hu x, ht]
+  simp_rw [hsplit]
+  rw [integral_finsetSum _ (fun i _ => hv i)]
+  exact Finset.sum_eq_zero fun i _ => hlocal i.1.1 _ (hu i) (hp i).2.1 (hp i).2.2
+
+
+omit [T2Space M] [MeasurableSpace M] [BorelSpace M] in
+set_option backward.isDefEq.respectTransparency false in
+/-- Extend a test by zero beyond the target of its supporting coordinate chart. -/
+theorem compactChartTest (c : M) (b : M → ℝ) (hb : ContMDiff I₃ 𝓘(ℝ) 1 b)
+    (hc : HasCompactSupport b) (hs : tsupport b ⊆ (chartAt Chart3 c).source) :
+    ∃ χ : Chart3 → ℝ, ContDiff ℝ 1 χ ∧ HasCompactSupport χ ∧
+      tsupport χ ⊆ (chartAt Chart3 c) '' tsupport b ∧
+      ∀ x ∈ (chartAt Chart3 c).source,
+        χ (chartAt Chart3 c x) = b x ∧
+        ∀ v : TangentSpace I₃ x, scalarDifferential I₃ b x v =
+          fderiv ℝ χ (chartAt Chart3 c x) (mfderiv I₃ I₃ (chartAt Chart3 c) x v) := by
+  classical
+  let e := chartAt Chart3 c
+  let χ := e.target.indicator (b ∘ e.symm)
+  have hK : IsCompact (e '' tsupport b) := hc.image_of_continuousOn (e.continuousOn.mono hs)
+  have hsup : tsupport χ ⊆ e '' tsupport b := by
+    apply closure_minimal _ hK.isClosed
+    intro y hy
+    by_cases ht : y ∈ e.target
+    · refine ⟨e.symm y, subset_tsupport b ?_, e.right_inv ht⟩
+      simpa [mem_support, χ, ht] using hy
+    · exact (hy (indicator_of_notMem ht _)).elim
+  have hreg : ContDiff ℝ 1 χ := by
+    apply contDiff_iff_contDiffAt.mpr
+    intro y
+    by_cases hyt : y ∈ e.target
+    · have he : ContMDiffAt I₃ I₃ 1 e.symm y :=
+        (contMDiffOn_chart_symm (I := I₃) (x := c)).contMDiffAt (e.open_target.mem_nhds hyt)
+      apply (contMDiffAt_iff_contDiffAt.mp ((hb _).comp y he)).congr_of_eventuallyEq
+      filter_upwards [e.open_target.mem_nhds hyt] with z hz
+      exact indicator_of_mem hz _
+    · have hnot : y ∉ tsupport χ := by
+        intro hy
+        obtain ⟨x, hx, rfl⟩ := hsup hy
+        exact hyt (e.map_source (hs hx))
+      exact (contDiffAt_const (c := (0 : ℝ))).congr_of_eventuallyEq
+        (notMem_tsupport_iff_eventuallyEq.mp hnot)
+  refine ⟨χ, hreg, hK.of_isClosed_subset (isClosed_tsupport _) hsup, hsup, ?_⟩
+  intro x hx
+  have heq : b =ᶠ[𝓝 x] χ ∘ e := by
+    filter_upwards [e.open_source.mem_nhds hx] with z hz
+    simp [χ, e.map_source hz, e.left_inv hz]
+  refine ⟨heq.eq_of_nhds.symm, ?_⟩
+  intro v
+  have he : ContMDiffAt I₃ I₃ 1 e x :=
+    (contMDiffOn_chart (I := I₃) (x := c)).contMDiffAt (e.open_source.mem_nhds hx)
+  have hχ := ((hreg.differentiable (by norm_num)) (e x)).hasFDerivAt.hasMFDerivAt
+  have hd := hχ.comp x (he.mdifferentiableAt (by simp)).hasMFDerivAt
+  unfold scalarDifferential
+  rw [(hd.congr_of_eventuallyEq heq).mfderiv]
+  rfl
+
+
+/-- Coordinate data of a scalar density and a vector density. The two pointwise
+equalities are needed only near the support of the test. -/
+structure ChartDensities (μ : Measure M) (F : M → ℝ)
+    (J : (x : M) → TangentSpace I₃ x) (c : M) (D : Set Chart3)
+    (f : Chart3 → ℝ) (q : Fin 3 → Chart3 → ℝ) where
+  σ : Chart3 → ℝ
+  measurable : Measurable σ
+  nonneg : ∀ y, 0 ≤ σ y
+  volumeChart : μ.restrict (chartAt Chart3 c).source =
+    Measure.map (chartAt Chart3 c).symm
+      ((volume.restrict (chartAt Chart3 c).target).withDensity (fun y => ENNReal.ofReal (σ y)))
+  scalar : ∀ x ∈ (chartAt Chart3 c).source, chartAt Chart3 c x ∈ D →
+    σ (chartAt Chart3 c x) * F x = f (chartAt Chart3 c x)
+  vector : ∀ x ∈ (chartAt Chart3 c).source, chartAt Chart3 c x ∈ D → ∀ i,
+    σ (chartAt Chart3 c x) * (mfderiv I₃ I₃ (chartAt Chart3 c) x (J x) : Chart3) i =
+      q i (chartAt Chart3 c x)
+
+private theorem zeroChartJet (χ : Chart3 → ℝ) {y : Chart3} (hy : y ∉ tsupport χ) :
+    χ y = 0 ∧ ∀ i, coordinateDerivative i χ y = 0 := by
+  have he : χ =ᶠ[𝓝 y] fun _ => (0 : ℝ) := notMem_tsupport_iff_eventuallyEq.mp hy
+  refine ⟨he.eq_of_nhds, fun i => ?_⟩
+  unfold coordinateDerivative
+  rw [he.fderiv_eq, fderiv_const_apply]
+  rfl
+
+omit [T2Space M] in
+set_option backward.isDefEq.respectTransparency false in
+/-- Transport the complete first order test to one chart with its volume
+density. This uses the pushforward of the volume and pointwise coefficients. -/
+theorem greenValue_chart_integral {μ : Measure M} {F : M → ℝ}
+    {J : (x : M) → TangentSpace I₃ x} {c : M} {D : Set Chart3}
+    {f : Chart3 → ℝ} {q : Fin 3 → Chart3 → ℝ}
+    (data : ChartDensities μ F J c D f q)
+    (b : M → ℝ) (hb : ContMDiff I₃ 𝓘(ℝ) 1 b)
+    (hc : HasCompactSupport b) (hs : tsupport b ⊆ (chartAt Chart3 c).source)
+    (hD : (chartAt Chart3 c) '' tsupport b ⊆ D)
+    (hcont : Continuous (greenValue F J b)) :
+    ∃ χ : Chart3 → ℝ, ContDiff ℝ 1 χ ∧ HasCompactSupport χ ∧ tsupport χ ⊆ D ∧
+      (∫ x, greenValue F J b x ∂μ) =
+        ∫ y, χ y * f y + ∑ i, q i y * coordinateDerivative i χ y := by
+  classical
+  let e := chartAt Chart3 c
+  obtain ⟨χ, hχ, hcompact, hsup, heq⟩ := compactChartTest c b hb hc hs
+  refine ⟨χ, hχ, hcompact, hsup.trans hD, ?_⟩
+  let T (y : Chart3) := χ y * f y + ∑ i, q i y * coordinateDerivative i χ y
+  have htarget : tsupport χ ⊆ e.target := by
+    rintro y hy
+    obtain ⟨x, hx, rfl⟩ := hsup hy
+    exact e.map_source (hs hx)
+  have hT (y : Chart3) (hy : y ∉ tsupport χ) : T y = 0 := by
+    obtain ⟨hz, hd⟩ := zeroChartJet χ hy
+    simp [T, hz, hd]
+  have hpoint (x : M) (hx : x ∈ e.source) :
+      data.σ (e x) * greenValue F J b x = T (e x) := by
+    by_cases hxb : x ∈ tsupport b
+    · have hxe : e x ∈ D := hD ⟨x, hxb, rfl⟩
+      obtain ⟨he, hd⟩ := heq x hx
+      unfold T greenValue
+      rw [← data.scalar x hx hxe, he, hd, chartDerivativeOnVector, mul_add, Finset.mul_sum]
+      congr 1
+      · ring
+      · apply Finset.sum_congr rfl
+        intro i _
+        rw [← mul_assoc, data.vector x hx hxe i]
+    · have hnot : e x ∉ tsupport χ := by
+        intro h
+        obtain ⟨z, hz, hzx⟩ := hsup h
+        exact hxb ((e.injOn (hs hz) hx hzx) ▸ hz)
+      rw [greenValue_off_support F J b hxb, mul_zero, hT _ hnot]
+  have hm : AEMeasurable e.symm
+      ((volume.restrict e.target).withDensity (fun y => ENNReal.ofReal (data.σ y))) :=
+    (e.continuousOn_symm.aemeasurable e.open_target.measurableSet).mono_ac
+      (withDensity_absolutelyContinuous _ _)
+  calc
+    _ = ∫ x in e.source, greenValue F J b x ∂μ :=
+      (setIntegral_eq_integral_of_forall_compl_eq_zero fun x hx =>
+        greenValue_off_support F J b (fun h => hx (hs h))).symm
+    _ = ∫ y in e.target, (ENNReal.ofReal (data.σ y)).toReal • greenValue F J b (e.symm y) := by
+      rw [show μ.restrict e.source = _ from data.volumeChart, integral_map hm hcont.aestronglyMeasurable]
+      exact integral_withDensity_eq_integral_toReal_smul data.measurable.ennreal_ofReal
+        (Eventually.of_forall fun _ => ENNReal.ofReal_lt_top) _
+    _ = ∫ y in e.target, T y := by
+      apply setIntegral_congr_fun e.open_target.measurableSet
+      intro y hy
+      change (ENNReal.ofReal (data.σ y)).toReal • greenValue F J b (e.symm y) = T y
+      rw [ENNReal.toReal_ofReal (data.nonneg y), smul_eq_mul]
+      simpa only [e.right_inv hy] using hpoint (e.symm y) (e.map_target hy)
+    _ = ∫ y, T y := setIntegral_eq_integral_of_forall_compl_eq_zero fun y hy =>
+      hT y (fun h => hy (htarget h))
+
+
+/-- A stationary metric and a covector in one coordinate neighborhood.
+Only their restrictions to D are geometrically relevant. The functions Q
+and β may be extended by cutoffs outside D for Euclidean integration. -/
+structure StationaryPatch (D : Set Chart3) where
+  g : SliceMetric
+  smooth : ContDiffOn ℝ 2 g D
+  symmetric : ∀ x ∈ D, (Matrix.of (g x)).IsSymm
+  regular : ∀ x ∈ D, (Matrix.of (g x)).det ≠ 0
+  ricci : ∀ x ∈ D, ∀ b, RicciReduction.coordinateRicci (stationaryLift g) (Fin.cons 0 x) 0 b = 0
+  Q : Fin 4 → Fin 4 → Chart3 → ℝ
+  β : Fin 4 → Chart3 → ℝ
+  smoothQ : ∀ j i, ContDiff ℝ 1 (Q j i)
+  smoothβ : ∀ j, ContDiff ℝ 1 (β j)
+  represents : ∀ j i x, x ∈ D → Q j i x = sliceCurrent g i j x
+
+namespace StationaryPatch
+
+variable {D : Set Chart3}
+
+def scalar (p : StationaryPatch D) (x : Chart3) : ℝ :=
+  ∑ j, ∑ i : Fin 3, p.Q j i.succ x * coordinateDerivative i (p.β j) x
+
+def vector (p : StationaryPatch D) (i : Fin 3) (x : Chart3) : ℝ :=
+  ∑ j, p.Q j i.succ x * p.β j x
+
+/-- Integration by parts for all four columns at once. The term with
+column zero also gives the temporal current identity by a constant test. -/
+theorem test (p : StationaryPatch D) (ho : IsOpen D)
+    (χ : Chart3 → ℝ) (hχ : ContDiff ℝ 1 χ) (hc : HasCompactSupport χ)
+    (hs : tsupport χ ⊆ D) :
+    (∫ y, χ y * p.scalar y + ∑ i, p.vector i y * coordinateDerivative i χ y) = 0 := by
+  classical
+  let V (j : Fin 4) (y : Chart3) :=
+    ∑ i : Fin 3, p.Q j i.succ y * coordinateDerivative i (χ * p.β j) y
+  have hd (j) : ContDiff ℝ 1 (χ * p.β j) := hχ.mul (p.smoothβ j)
+  have hcomp (j) : HasCompactSupport (χ * p.β j) := hc.mul_right
+  have hv (j : Fin 4) : Integrable (V j) := by
+    apply integrable_finsetSum
+    intro i _
+    have hder : Continuous (coordinateDerivative i (χ * p.β j)) :=
+      (contDiff_one_iff_fderiv.mp (hd j)).2.clm_apply continuous_const
+    have hsup : HasCompactSupport (coordinateDerivative i (χ * p.β j)) :=
+      HasCompactSupport.fderiv_apply ℝ (hcomp j) (Pi.single i (1 : ℝ))
+    exact ((p.smoothQ j i.succ).continuous.mul hder).integrable_of_hasCompactSupport
+      (hsup.mul_left (f := p.Q j i.succ))
+  have hz (j : Fin 4) : (∫ y, V j y) = 0 := by
+    apply weakCurrentInChart (fun i => p.Q j i.succ) (χ * p.β j)
+      (fun i => p.smoothQ j i.succ) (hd j) (hcomp j)
+    intro x hx
+    have hxD := hs (subset_tsupport χ (show χ x ≠ 0 from
+      fun h => hx (by simp [Pi.mul_apply, h])))
+    exact stationarySliceDivergence ho p.g p.smooth p.symmetric p.regular (p.Q j) j
+      (p.smoothQ j) (p.represents j) hxD (p.ricci x hxD)
+  have hproduct (j i) (y : Chart3) :
+      coordinateDerivative i (χ * p.β j) y =
+        χ y * coordinateDerivative i (p.β j) y + p.β j y * coordinateDerivative i χ y := by
+    simp only [coordinateDerivative, fderiv_mul
+      ((contDiff_one_iff_fderiv.mp hχ).1 y) ((contDiff_one_iff_fderiv.mp (p.smoothβ j)).1 y),
+      add_apply, smul_apply, smul_eq_mul]
+  have hexpand (y : Chart3) :
+      χ y * p.scalar y + ∑ i, p.vector i y * coordinateDerivative i χ y = ∑ j, V j y := by
+    unfold scalar vector V
+    simp only [Finset.mul_sum, Finset.sum_mul, hproduct]
+    rw [Finset.sum_comm (f := fun i : Fin 3 => fun j : Fin 4 =>
+      p.Q j i.succ y * p.β j y * coordinateDerivative i χ y), ← Finset.sum_add_distrib]
+    apply Finset.sum_congr rfl
+    intro j _
+    rw [← Finset.sum_add_distrib]
+    apply Finset.sum_congr rfl
+    intro i _
+    ring
+  simp_rw [hexpand]
+  rw [integral_finsetSum _ (fun j _ => hv j)]
+  exact Finset.sum_eq_zero fun j _ => hz j
+
+end StationaryPatch
+
+/-- On each compact part of each chart the two densities are the local
+contractions of a stationary metric current. This requires only the chart
+volume and pointwise tensor representations, with no integrated identities. -/
+def HasStationaryCharts (μ : Measure M) (F : M → ℝ) (J : (x : M) → TangentSpace I₃ x) : Prop :=
+  ∀ (c : M) (K : Set Chart3), IsCompact K → K ⊆ (chartAt Chart3 c).target →
+    ∃ (D : Set Chart3) (p : StationaryPatch D), IsOpen D ∧ K ⊆ D ∧
+      Nonempty (ChartDensities μ F J c D p.scalar p.vector)
+
+/-- Global weak testing on the entire manifold from stationary coordinate
+data. No orientation or single chart covering the support is required. -/
+theorem stationaryMetricGreen (μ : Measure M) [IsFiniteMeasureOnCompacts μ]
+    (F : M → ℝ) (J : (x : M) → TangentSpace I₃ x)
+    (hcont : ∀ b, ContMDiff I₃ 𝓘(ℝ) 1 b → Continuous (greenValue F J b))
+    (hcharts : HasStationaryCharts μ F J)
+    (b : M → ℝ) (hb : ContMDiff I₃ 𝓘(ℝ) 1 b) (hc : HasCompactSupport b) :
+    (∫ x, greenValue F J b x ∂μ) = 0 := by
+  refine greenFromChartTests μ F J hcont ?_ b hb hc
+  intro c a ha hca hsa
+  let e := chartAt Chart3 c
+  have hK : IsCompact (e '' tsupport a) :=
+    hca.image_of_continuousOn (e.continuousOn.mono hsa)
+  have ht : e '' tsupport a ⊆ e.target := image_subset_iff.mpr fun _ hx => e.map_source (hsa hx)
+  obtain ⟨D, p, ho, hsub, ⟨data⟩⟩ := hcharts c _ hK ht
+  obtain ⟨χ, hχ, hχc, hχs, he⟩ :=
+    greenValue_chart_integral data a ha hca hsa hsub (hcont a ha)
+  exact he.trans (p.test ho χ hχ hχc hχs)
+
+end
+end Penrose.KillingMetric
+
+namespace Penrose.KillingMetric
+
+open Set MeasureTheory Filter Function Matrix
+open scoped Manifold ContDiff Topology
+
+noncomputable section
+
+local notation "I₃" => 𝓘(ℝ, Chart3)
+
+/-- The time-independent current formed from a C² metric is C¹ on its
+nondegenerate locus, even though its definition uses the metric inverse. -/
+theorem sliceCurrent_contDiffAt {g : SliceMetric} {x : Chart3}
+    (hg : ContDiffAt ℝ 2 g x) (hn : (Matrix.of (g x)).det ≠ 0) (i j : Fin 4) :
+    ContDiffAt ℝ 1 (sliceCurrent g i j) x := by
+  have hg₁ : ContDiffAt ℝ 1 g x := hg.of_le (by norm_num)
+  have ha := InverseDerivative.inverse_contDiffAt hg₁ hn
+  have hi (s t : Fin 4) : ContDiffAt ℝ 1 (fun y => (Matrix.of (g y))⁻¹ s t) x :=
+    contDiffAt_pi.mp (contDiffAt_pi.mp ha s) t
+  have he (k s t : Fin 4) : ContDiffAt ℝ 1
+      (fun y => fderiv ℝ g y (spatialProjection (Pi.single k 1)) s t) x := by
+    have hL : ContDiffAt ℝ 1 (fderiv ℝ g) x := hg.fderiv_right (by norm_num)
+    have h := hL.clm_apply (contDiffAt_const (c := spatialProjection (Pi.single k 1)))
+    exact contDiffAt_pi.mp (contDiffAt_pi.mp h s) t
+  have hdet : ContDiffAt ℝ 1 (fun y => (Matrix.of (g y)).det) x := by
+    simp only [Matrix.det_apply']
+    apply ContDiffAt.sum
+    intro σ _
+    apply ContDiffAt.mul contDiffAt_const
+    apply contDiffAt_prod
+    intro s _
+    exact contDiffAt_pi.mp (contDiffAt_pi.mp hg₁ (σ s)) s
+  have hvol : ContDiffAt ℝ 1 (fun y => Real.sqrt |(Matrix.of (g y)).det|) x := by
+    have habs : ContDiffAt ℝ 1 (fun y => |(Matrix.of (g y)).det|) x := by
+      rcases hn.lt_or_gt with h | h
+      · apply hdet.neg.congr_of_eventuallyEq
+        filter_upwards [hdet.continuousAt.eventually (gt_mem_nhds h)] with y hy
+        exact abs_of_neg hy
+      · apply hdet.congr_of_eventuallyEq
+        filter_upwards [hdet.continuousAt.eventually (lt_mem_nhds h)] with y hy
+        exact abs_of_pos hy
+    exact habs.sqrt (abs_ne_zero.mpr hn)
+  unfold sliceCurrent
+  apply hvol.mul
+  simp only [Matrix.mul_apply, Matrix.transpose_apply, InverseConnection.killingForm, of_apply]
+  apply ContDiffAt.sum
+  intro r _
+  refine ContDiffAt.mul ?_ (hi j r)
+  apply ContDiffAt.sum
+  intro s _
+  exact (hi i s).mul ((he s 0 r).sub (he r 0 s))
+
+private theorem simultaneousChartCutoff {U K : Set Chart3}
+    (ho : IsOpen U) (hc : IsCompact K) (hs : K ⊆ U) :
+    ∃ (D : Set Chart3) (η : Chart3 → ℝ), IsOpen D ∧ K ⊆ D ∧ D ⊆ U ∧
+      (∀ x ∈ D, η x = 1) ∧
+      ∀ f : Chart3 → ℝ, ContDiffOn ℝ 1 f U → ContDiff ℝ 1 (η * f) := by
+  have hdisj : Disjoint Uᶜ K := Set.disjoint_left.mpr fun _ hx hy => hx (hs hy)
+  obtain ⟨η, h₀, h₁, _⟩ := exists_contMDiffMap_zero_one_nhds_of_isClosed
+    (n := 1) I₃ ho.isClosed_compl hc.isClosed hdisj
+  obtain ⟨V, hV, hKV, hsub⟩ := mem_nhdsSet_iff_exists.mp h₁
+  refine ⟨U ∩ V, η, ho.inter hV, subset_inter hs hKV, inter_subset_left,
+    fun x hx => hsub hx.2, ?_⟩
+  intro f hf
+  apply contDiff_iff_contDiffAt.mpr
+  intro x
+  by_cases hx : x ∈ U
+  · exact (η.contMDiff.contDiff.contDiffAt).mul ((hf x hx).contDiffAt (ho.mem_nhds hx))
+  · apply (contDiffAt_const (c := (0 : ℝ))).congr_of_eventuallyEq
+    have hz : ∀ᶠ y in 𝓝 x, η y = 0 := h₀.filter_mono (nhds_le_nhdsSet (show x ∈ Uᶜ from hx))
+    filter_upwards [hz] with y hy
+    simp [hy]
+
+variable {M : Type*} [TopologicalSpace M] [ChartedSpace Chart3 M] [MeasurableSpace M]
+
+/-- Chart expressions for the physical volume, the stationary metric, and
+a covector. All smoothness assumptions are local to the chart target. -/
+structure StationaryCoordinates (μ : Measure M) (F : M → ℝ)
+    (J : (x : M) → TangentSpace I₃ x) (c : M) where
+  g : SliceMetric
+  β : Fin 4 → Chart3 → ℝ
+  smooth : ContDiffOn ℝ 2 g (chartAt Chart3 c).target
+  smoothβ : ∀ j, ContDiffOn ℝ 1 (β j) (chartAt Chart3 c).target
+  symmetric : ∀ x ∈ (chartAt Chart3 c).target, (Matrix.of (g x)).IsSymm
+  regular : ∀ x ∈ (chartAt Chart3 c).target, (Matrix.of (g x)).det ≠ 0
+  ricci : ∀ x ∈ (chartAt Chart3 c).target, ∀ b,
+    RicciReduction.coordinateRicci (stationaryLift g) (Fin.cons 0 x) 0 b = 0
+  components : ChartDensities μ F J c (chartAt Chart3 c).target
+    (fun y => ∑ j, ∑ i : Fin 3, sliceCurrent g i.succ j y * coordinateDerivative i (β j) y)
+    (fun i y => ∑ j, sliceCurrent g i.succ j y * β j y)
+
+/-- Construct the C¹ extensions needed for compact integration directly
+from the local metric. Both contractions are preserved on an open
+neighborhood of each compact, including the derivatives of the test form. -/
+theorem hasStationaryChartsOfCoordinates {μ : Measure M} {F : M → ℝ}
+    {J : (x : M) → TangentSpace I₃ x} (d : ∀ c, StationaryCoordinates μ F J c) :
+    HasStationaryCharts μ F J := by
+  intro c K hK hsub
+  let a := d c
+  let U := (chartAt Chart3 c).target
+  have ho : IsOpen U := (chartAt Chart3 c).open_target
+  obtain ⟨D, η, hd, hkd, hdu, hone, hcut⟩ := simultaneousChartCutoff ho hK hsub
+  have hQ (i j : Fin 4) : ContDiffOn ℝ 1 (sliceCurrent a.g i j) U := by
+    intro x hx
+    exact (sliceCurrent_contDiffAt ((a.smooth x hx).contDiffAt (ho.mem_nhds hx))
+      (a.regular x hx) i j).contDiffWithinAt
+  let p : StationaryPatch D := {
+    g := a.g
+    smooth := a.smooth.mono hdu
+    symmetric := fun x hx => a.symmetric x (hdu hx)
+    regular := fun x hx => a.regular x (hdu hx)
+    ricci := fun x hx => a.ricci x (hdu hx)
+    Q := fun j i => η * sliceCurrent a.g i j
+    β := fun j => η * a.β j
+    smoothQ := fun j i => hcut _ (hQ i j)
+    smoothβ := fun j => hcut _ (a.smoothβ j)
+    represents := fun j i x hx => by simp [hone x hx] }
+  have he (j : Fin 4) (y : Chart3) (hy : y ∈ D) :
+      p.β j =ᶠ[𝓝 y] a.β j := by
+    filter_upwards [hd.mem_nhds hy] with z hz
+    change η z * a.β j z = a.β j z
+    rw [hone z hz, one_mul]
+  refine ⟨D, p, hd, hkd, ⟨{
+    σ := a.components.σ
+    measurable := a.components.measurable
+    nonneg := a.components.nonneg
+    volumeChart := a.components.volumeChart
+    scalar := ?_
+    vector := ?_ }⟩⟩
+  · intro x hx hy
+    rw [a.components.scalar x hx (hdu hy)]
+    unfold StationaryPatch.scalar
+    apply Finset.sum_congr rfl
+    intro j _
+    apply Finset.sum_congr rfl
+    intro i _
+    rw [p.represents j i.succ _ hy]
+    unfold coordinateDerivative
+    rw [(he j _ hy).fderiv_eq]
+  · intro x hx hy i
+    rw [a.components.vector x hx (hdu hy) i]
+    unfold StationaryPatch.vector
+    apply Finset.sum_congr rfl
+    intro j _
+    rw [p.represents j i.succ _ hy, (he j _ hy).eq_of_nhds]
+
+variable [IsManifold I₃ ∞ M] [T2Space M] [BorelSpace M]
+
+/-- An exhaustion described by volume growth and pointwise estimates on
+the derivative of its cutoffs. The two constants may depend on the fixed
+regularization of the spatial covector. -/
+structure StationaryExhaustion (μ : Measure M) (F : M → ℝ) (q : ℝ) where
+  J : (x : M) → TangentSpace I₃ x
+  coordinates : ∀ c, StationaryCoordinates μ F J c
+  continuousTest : ∀ b, ContMDiff I₃ 𝓘(ℝ) 1 b → Continuous (greenValue F J b)
+  integrable : Integrable F μ
+  cutoff : ℕ → M → ℝ
+  smooth : ∀ k, ContMDiff I₃ 𝓘(ℝ) 1 (cutoff k)
+  compact : ∀ k, HasCompactSupport (cutoff k)
+  bounds : ∀ k x, 0 ≤ cutoff k x ∧ cutoff k x ≤ 1
+  limit : ∀ᵐ x ∂μ, Tendsto (fun k => cutoff k x) atTop (𝓝 1)
+  distance : M → ℝ
+  collar : M → ℝ
+  collarIntegrable : Integrable collar μ
+  collarNonneg : ∀ x, 0 ≤ collar x
+  annulus : ℕ → Set M
+  measurable : ∀ k, MeasurableSet (annulus k)
+  finite : ∀ k, μ (annulus k) < ⊤
+  C : ℝ
+  Cpos : 0 ≤ C
+  growth : ∀ k, μ.real (annulus k) ≤ C * ((k : ℝ) + 1) ^ (3 : ℕ)
+  decay : ∀ k x, x ∈ annulus k →
+    ‖scalarDifferential I₃ (cutoff k) x (J x)‖ ≤ C * ((k : ℝ) + 1) ^ (-2 - 2*q)
+  near : ∀ k x, x ∉ annulus k →
+    ‖scalarDifferential I₃ (cutoff k) x (J x)‖ ≤ collar x
+  support : ∀ k x, x ∉ annulus k → scalarDifferential I₃ (cutoff k) x (J x) ≠ 0 →
+    0 < distance x ∧ distance x ≤ 1 / ((k : ℝ) + 1)
+
+/-- The global Green identity and both error terms follow from the local
+metric equations and the geometry of the exhaustion. -/
+def StationaryExhaustion.toCompactTests {μ : Measure M} [IsFiniteMeasureOnCompacts μ]
+    {F : M → ℝ} {q : ℝ} (d : StationaryExhaustion μ F q) : CompactFluxTests μ F q := by
+  classical
+  let L (k : ℕ) (x : M) := scalarDifferential I₃ (d.cutoff k) x (d.J x)
+  let inner (k : ℕ) := (d.annulus k)ᶜ.indicator (L k)
+  have hi (k : ℕ) : Integrable (fun x => d.cutoff k x * F x) μ := by
+    apply d.integrable.bdd_mul (c := 1) (d.smooth k).continuous.aestronglyMeasurable
+    filter_upwards with x
+    rw [Real.norm_eq_abs, abs_of_nonneg (d.bounds k x).1]
+    exact (d.bounds k x).2
+  have hL (k : ℕ) : Integrable (L k) μ := by
+    have ht : Integrable (greenValue F d.J (d.cutoff k)) μ :=
+      (d.continuousTest _ (d.smooth k)).integrable_of_hasCompactSupport
+        (HasCompactSupport.intro (d.compact k) (fun _ hx => greenValue_off_support F d.J _ hx))
+    apply (ht.sub (hi k)).congr
+    filter_upwards with x
+    simp [greenValue, L]
+  refine {
+    cutoff := d.cutoff, collarDistance := d.distance, collarError := inner,
+    collarMajorant := d.collar, endError := fun k => ∫ x in d.annulus k, L k x ∂μ,
+    endConstant := d.C * d.C, integrable := d.integrable, majorantIntegrable := d.collarIntegrable,
+    compact := d.compact,
+    cutoffMeasurable := fun k => (d.smooth k).continuous.aestronglyMeasurable,
+    errorMeasurable := fun k => ((hL k).indicator (d.measurable k).compl).aestronglyMeasurable,
+    cutoffBounds := fun k => Eventually.of_forall (d.bounds k), cutoffLimit := d.limit,
+    errorBound := ?_, collarSupport := ?_, endBound := ?_, compactIdentity := ?_ }
+  · intro k
+    filter_upwards with x
+    by_cases hx : x ∈ d.annulus k
+    · simpa [inner, hx] using d.collarNonneg x
+    · simpa [inner, L, hx] using d.near k x hx
+  · intro k
+    filter_upwards with x
+    by_cases hx : x ∈ d.annulus k
+    · simp [inner, hx]
+    · simpa [inner, L, hx] using d.support k x hx
+  · intro k
+    let R : ℝ := (k : ℝ) + 1
+    have hr : 0 < R := by unfold R; positivity
+    have hC := d.Cpos
+    have h := norm_setIntegral_le_of_norm_le_const (f := L k) (d.finite k) (d.decay k)
+    rw [Real.norm_eq_abs] at h
+    refine h.trans ((mul_le_mul_of_nonneg_left (d.growth k) (by positivity)).trans ?_)
+    change d.C * R ^ (-2 - 2*q) * (d.C * R ^ (3 : ℕ)) ≤ d.C * d.C * R ^ (1 - 2*q)
+    apply le_of_eq
+    calc
+      _ = d.C * d.C * (R ^ (-2 - 2*q) * R ^ (3 : ℝ)) := by norm_num; ring
+      _ = _ := by rw [← Real.rpow_add hr]; ring_nf
+  · intro k
+    have h := stationaryMetricGreen μ F d.J d.continuousTest (hasStationaryChartsOfCoordinates d.coordinates)
+      (d.cutoff k) (d.smooth k) (d.compact k)
+    unfold greenValue at h
+    rw [integral_add (hi k) (hL k)] at h
+    have hs := integral_add_compl (d.measurable k) (hL k)
+    unfold inner
+    rw [integral_indicator (d.measurable k).compl]
+    change (∫ x, d.cutoff k x * F x ∂μ) + (∫ x, L k x ∂μ) = 0 at h
+    linarith only [h, hs]
+
+
+open scoped Matrix
+
+/-- In a stationary exterior, the local Ricci equations, representations of
+the currents and cutoff estimates force the Frobenius equation everywhere.
+The frame used to express the vectors may be chosen separately at each point.
+Only the squared norm of the obstruction needs to be continuous. -/
+theorem twistFromStationaryCharts (μ : Measure M) [μ.IsOpenPosMeasure]
+    [IsFiniteMeasureOnCompacts μ] (u W : M → ℝ) (X p b : M → Chart3)
+    {q : ℝ} (hq : 1 / 2 < q) (hu : ∀ x, 0 < u x) (hW : ∀ x, 0 ≤ W x)
+    (hlapse : ∀ x, W x + squareSum (X x) = u x ^ 2)
+    (hR : Continuous (fun x => twistLowerDensity (u x) (W x) (X x) (p x) (b x)))
+    (henergy : Integrable (fun x => squareSum (b x) / (2 * u x)) μ)
+    (geom : ∀ n, StationaryExhaustion μ
+      (fun x => spatialFluxDensity (u x) (W x) (spatialScale n) (X x) (p x) (b x)) q) :
+    ∀ x, W x • b x = p x ⨯₃ X x := by
+  have hae := stationaryTwistFromCompactTests μ u W X p b hq hu hW hlapse
+    (hR.div_const 2).aestronglyMeasurable henergy (fun n => (geom n).toCompactTests)
+  have hzero : (fun x => twistLowerDensity (u x) (W x) (X x) (p x) (b x)) =ᵐ[μ]
+      (fun _ => (0 : ℝ)) := by
+    filter_upwards [hae] with x hx
+    simp [twistLowerDensity, hx, squareSum]
+  intro x
+  have hx := congrFun (Measure.eq_of_ae_eq hzero hR continuous_const) x
+  have hd : 0 < u x * (W x + 1) ^ 2 :=
+    mul_pos (hu x) (sq_pos_of_pos (add_pos_of_nonneg_of_pos (hW x) one_pos))
+  have hs := (div_eq_zero_iff.mp hx).resolve_right hd.ne'
+  apply sub_eq_zero.mp
+  funext i
+  have hi : (W x • b x - p x ⨯₃ X x) i ^ 2 ≤ squareSum (W x • b x - p x ⨯₃ X x) :=
+    Finset.single_le_sum (f := fun j => (W x • b x - p x ⨯₃ X x) j ^ 2)
+      (fun j _ => sq_nonneg _) (Finset.mem_univ i)
+  rw [hs] at hi
+  exact sq_eq_zero_iff.mp (le_antisymm hi (sq_nonneg _))
+
+/-- The smooth temporal column rules out every interior zero of W once a
+positive horizon collar and a positive end confine the possible zero set.
+No division by W or regularity of its zero set enters the proof. -/
+theorem stationaryNormPositive [PreconnectedSpace M] (μ : Measure M)
+    [μ.IsOpenPosMeasure] [IsFiniteMeasureOnCompacts μ]
+    (u W : M → ℝ) (X p b : M → Chart3)
+    (hu : ∀ x, 0 < u x) (hW : ∀ x, 0 ≤ W x) (hd : ContMDiff I₃ 𝓘(ℝ) 1 W)
+    (htwist : ∀ x, W x • b x = p x ⨯₃ X x)
+    (J : (x : M) → TangentSpace I₃ x)
+    (hcont : ∀ a, ContMDiff I₃ 𝓘(ℝ) 1 a → Continuous (greenValue (fun _ => 0) J a))
+    (coordinates : ∀ c, StationaryCoordinates μ (fun _ => 0) J c)
+    (hp : ∀ x, squareSum (p x) = 0 → mfderiv I₃ 𝓘(ℝ) W x = 0)
+    (hcurrent : ∀ x, scalarDifferential I₃ W x (J x) =
+      ((p x + X x ⨯₃ b x) ⬝ᵥ p x) / u x)
+    (U K : Set M) (ho : IsOpen U) (hc : IsCompact K) (hKU : K ⊆ U)
+    (a : ℝ) (ha : 0 < a) (hcollar : ∀ x ∈ U, x ∉ K → a ≤ W x)
+    (hanchor : ∃ y, y ∉ K) (hout : ∀ x ∉ U, 0 < W x) :
+    ∀ x, 0 < W x := by
+  have hpair : Continuous (fun x => scalarDifferential I₃ W x (J x)) := by
+    have hzero : greenValue (fun _ => 0) J W =
+        (fun x => scalarDifferential I₃ W x (J x)) := by
+      funext x
+      simp [greenValue]
+    rw [← hzero]
+    exact hcont W hd
+  have weak (f : M → ℝ) (hf : ContMDiff I₃ 𝓘(ℝ) 1 f) (hfc : HasCompactSupport f) :
+      (∫ x, scalarDifferential I₃ f x (J x) ∂μ) = 0 := by
+    simpa only [greenValue, mul_zero, zero_add] using
+      stationaryMetricGreen μ _ J hcont (hasStationaryChartsOfCoordinates coordinates) f hf hfc
+  have hpos (x : M) (_ : x ∈ U) (_ : W x < a) :
+      0 ≤ scalarDifferential I₃ W x (J x) ∧
+      (scalarDifferential I₃ W x (J x) = 0 → mfderiv I₃ 𝓘(ℝ) W x = 0) := by
+    rw [hcurrent, timeCurrentPairing _ _ _ _ (htwist x)]
+    have hb := mul_nonneg (hW x) (squareSumNonneg (b x))
+    refine ⟨div_nonneg (add_nonneg (squareSumNonneg _) hb) (hu x).le, ?_⟩
+    intro he
+    have hsum := (div_eq_zero_iff.mp he).resolve_right (hu x).ne'
+    exact hp x (le_antisymm (by linarith only [hsum, hb]) (squareSumNonneg _))
+  intro x
+  by_cases hx : x ∈ U
+  · exact ha.trans_le (manifold_no_local_sublevel μ W J a hd hpair weak U K
+      ho hc hKU hcollar hanchor hpos x hx)
+  · exact hout x hx
+
+
+/-- Neither a connected null frontier nor any differentiability of that
+frontier is required. A single positive point and compactness of the zero
+set suffice to apply the local sublevel argument to the temporal column. -/
+theorem staticityFromStationaryCharts [PreconnectedSpace M] [LocallyCompactSpace M]
+    (μ : Measure M) [μ.IsOpenPosMeasure] [IsFiniteMeasureOnCompacts μ]
+    (u W : M → ℝ) (X p b : M → Chart3) {q : ℝ} (hq : 1 / 2 < q)
+    (hu : ∀ x, 0 < u x) (hW : ∀ x, 0 ≤ W x) (hd : ContMDiff I₃ 𝓘(ℝ) 1 W)
+    (hlapse : ∀ x, W x + squareSum (X x) = u x ^ 2)
+    (hR : Continuous (fun x => twistLowerDensity (u x) (W x) (X x) (p x) (b x)))
+    (henergy : Integrable (fun x => squareSum (b x) / (2 * u x)) μ)
+    (geom : ∀ n, StationaryExhaustion μ
+      (fun x => spatialFluxDensity (u x) (W x) (spatialScale n) (X x) (p x) (b x)) q)
+    (J : (x : M) → TangentSpace I₃ x)
+    (hcont : ∀ a, ContMDiff I₃ 𝓘(ℝ) 1 a → Continuous (greenValue (fun _ => 0) J a))
+    (coordinates : ∀ c, StationaryCoordinates μ (fun _ => 0) J c)
+    (hp : ∀ x, squareSum (p x) = 0 → mfderiv I₃ 𝓘(ℝ) W x = 0)
+    (hcurrent : ∀ x, scalarDifferential I₃ W x (J x) =
+      ((p x + X x ⨯₃ b x) ⬝ᵥ p x) / u x)
+    (hzero : IsCompact {x | W x = 0}) (hanchor : ∃ y, 0 < W y) :
+    (∀ x, W x • b x = p x ⨯₃ X x) ∧ ∀ x, 0 < W x := by
+  have htwist := twistFromStationaryCharts μ u W X p b hq hu hW hlapse hR henergy geom
+  refine ⟨htwist, ?_⟩
+  obtain ⟨y, hy⟩ := hanchor
+  have hyz : {x | W x = 0} ⊆ ({y} : Set M)ᶜ := by
+    intro x hx he
+    have hxy : x = y := he
+    exact hy.ne' (hxy ▸ (show W x = 0 from hx))
+  obtain ⟨U, ho, hzU, hcl, hcompact⟩ :=
+    exists_open_between_and_isCompact_closure hzero isClosed_singleton.isOpen_compl hyz
+  have hout (x : M) (hx : x ∉ U) : 0 < W x :=
+    lt_of_le_of_ne (hW x) (fun he => hx (hzU he.symm))
+  have ha : ∃ a : ℝ, 0 < a ∧ ∀ x ∈ closure U \ U, a < W x := by
+    by_cases he : (closure U \ U).Nonempty
+    · obtain ⟨x, hx, hmin⟩ := (hcompact.diff ho).exists_isMinOn he hd.continuous.continuousOn
+      obtain ⟨a, hap, hax⟩ := exists_between (hout x hx.2)
+      exact ⟨a, hap, fun z hz => hax.trans_le (hmin hz)⟩
+    · exact ⟨1, one_pos, fun x hx => (he ⟨x, hx⟩).elim⟩
+  obtain ⟨a, hap, hab⟩ := ha
+  let K := closure U ∩ {x | W x ≤ a}
+  have hK : IsCompact K := hcompact.inter_right (isClosed_le hd.continuous continuous_const)
+  have hKU : K ⊆ U := by
+    intro x hx
+    by_contra h
+    exact (hab x ⟨hx.1, h⟩).not_ge hx.2
+  have hsmall (x : M) (hx : x ∈ U) (hn : x ∉ K) : a ≤ W x :=
+    le_of_not_gt fun h => hn ⟨subset_closure hx, h.le⟩
+  have hyK : y ∉ K := fun h => (hcl h.1) (mem_singleton y)
+  exact stationaryNormPositive μ u W X p b hu hW hd htwist J hcont coordinates hp hcurrent
+    U K ho hK hKU a hap hsmall ⟨y, hyK⟩ hout
+
+
+end
+end Penrose.KillingMetric
+
+namespace Penrose.FixedPoint
+
+open Finset
+
+/-- A least-cardinality nonempty forward-closed set containing every invariant
+set is itself invariant. The restriction of the map to this set is a permutation. -/
+private theorem invariantCore {I : Type} [Fintype I] [Nonempty I] [DecidableEq I]
+    (f : I → I) :
+    ∃ D : Finset I, D.Nonempty ∧ D.image f = D ∧ ∀ C : Finset I, C.image f = C → C ⊆ D := by
+  classical
+  let P (D : Finset I) := D.Nonempty ∧ D.image f ⊆ D ∧
+    ∀ C : Finset I, C.image f = C → C ⊆ D
+  have hU : P univ := ⟨univ_nonempty, subset_univ _, fun C _ => subset_univ C⟩
+  obtain ⟨D, hD, hmin⟩ := (univ.filter P).exists_min_image Finset.card
+    ⟨univ, mem_filter.mpr ⟨mem_univ _, hU⟩⟩
+  obtain ⟨hne, hclosed, hall⟩ := (mem_filter.mp hD).2
+  have himage : P (D.image f) := by
+    refine ⟨hne.image f, image_mono f hclosed, ?_⟩
+    intro C hC
+    exact hC ▸ image_mono f (hall C hC)
+  exact ⟨D, hne, eq_of_subset_of_card_le hclosed
+    (hmin _ (mem_filter.mpr ⟨mem_univ _, himage⟩)), hall⟩
+
+/-- Every self-map of a nonempty finite type has an odd number of nonempty
+invariant subsets. Complement inside the invariant core pairs all invariant
+subsets, including the empty set, without a fixed point. -/
+theorem invariantParity {I : Type} [Fintype I] [Nonempty I] [DecidableEq I] (f : I → I) :
+    (∑ C : Finset I, if C.Nonempty ∧ C.image f = C then (1 : ZMod 2) else 0) = 1 := by
+  obtain ⟨D, ⟨x, hx⟩, hd, hall⟩ := invariantCore f
+  have hinj : Set.InjOn f D := card_image_iff.mp (congrArg Finset.card hd)
+  have htwo : (1 : ZMod 2) + 1 = 0 := by decide
+  have htotal : (∑ C : Finset I, if C.image f = C then (1 : ZMod 2) else 0) = 0 := by
+    rw [← sum_filter]
+    apply sum_involution (fun C _ => D \ C)
+    · exact fun _ _ => htwo
+    · intro C _ _ heq
+      have he : x ∈ D \ C ↔ x ∈ C := by rw [heq]
+      simp [hx] at he
+    · intro C hC
+      have hc := (mem_filter.mp hC).2
+      apply mem_filter.mpr
+      refine ⟨mem_univ _, ?_⟩
+      rw [image_sdiff_of_injOn hinj (hall C hc), hd, hc]
+    · intro C hC
+      exact Finset.sdiff_sdiff_eq_self (hall C (mem_filter.mp hC).2)
+  have split (C : Finset I) :
+      (if C.image f = C then (1 : ZMod 2) else 0) =
+        (if C.Nonempty ∧ C.image f = C then 1 else 0) + (if C = ∅ then 1 else 0) := by
+    rcases C.eq_empty_or_nonempty with rfl | h
+    · simp
+    · simp [h, h.ne_empty]
+  simp_rw [split, sum_add_distrib] at htotal
+  simp only [sum_ite_eq', mem_univ, ite_true] at htotal
+  exact add_right_cancel (htotal.trans htwo.symm)
+
+end Penrose.FixedPoint
+
+namespace Penrose.FixedPoint
+
+/-- Break ties by a fixed enumeration of the whole finite space. Toggling
+a point strictly above the minimum cannot change the selected minimizer. -/
+theorem stableMin {T : Type} [Fintype T] [Nonempty T] [DecidableEq T] (a : T → ℝ) :
+    ∃ m : Finset T → T, (∀ Y : Finset T, Y.Nonempty → m Y ∈ Y) ∧
+      (∀ Y : Finset T, ∀ t ∈ Y, a (m Y) ≤ a t) ∧
+      ∀ Y : Finset T, Y.Nonempty → ∀ z, a (m Y) < a z →
+        m (if z ∈ Y then Y.erase z else insert z Y) = m Y := by
+  classical
+  let e := Fintype.equivFin T
+  let key (x : T) : ℝ ×ₗ Fin (Fintype.card T) := toLex (a x, e x)
+  have hinj : Function.Injective key := by
+    intro x y h
+    exact e.injective (congrArg (fun z => (ofLex z).2) h)
+  have pick (Y : Finset T) : ∃ x : T, Y.Nonempty → x ∈ Y ∧ ∀ t ∈ Y, key x ≤ key t := by
+    by_cases h : Y.Nonempty
+    · obtain ⟨x, hx, hmin⟩ := Y.exists_min_image key h
+      exact ⟨x, fun _ => ⟨hx, hmin⟩⟩
+    · exact ⟨Classical.arbitrary T, fun hy => (h hy).elim⟩
+  let m (Y : Finset T) := Classical.choose (pick Y)
+  have hm (Y : Finset T) (hY : Y.Nonempty) :
+      m Y ∈ Y ∧ ∀ t ∈ Y, key (m Y) ≤ key t := Classical.choose_spec (pick Y) hY
+  refine ⟨m, fun Y hY => (hm Y hY).1, ?_, ?_⟩
+  · intro Y t ht
+    rcases Prod.Lex.toLex_le_toLex.mp ((hm Y ⟨t, ht⟩).2 t ht) with h | h
+    · exact h.le
+    · exact h.1.le
+  · intro Y hY z hz
+    have hk : key (m Y) < key z := Prod.Lex.toLex_lt_toLex.mpr (Or.inl hz)
+    let Z := if z ∈ Y then Y.erase z else insert z Y
+    have hkeep : m Y ∈ Z := by
+      dsimp only [Z]
+      split
+      · exact Finset.mem_erase.mpr ⟨ne_of_apply_ne key hk.ne, (hm Y hY).1⟩
+      · exact Finset.mem_insert_of_mem (hm Y hY).1
+    have hZ := hm Z ⟨m Y, hkeep⟩
+    have lower (t : T) (ht : t ∈ Z) : key (m Y) ≤ key t := by
+      dsimp only [Z] at ht
+      split at ht
+      · exact (hm Y hY).2 t (Finset.mem_erase.mp ht).2
+      · rcases Finset.mem_insert.mp ht with rfl | h
+        · exact hk.le
+        · exact (hm Y hY).2 t h
+    exact hinj (le_antisymm (hZ.2 _ hkeep) (lower _ hZ.1))
+
+/-- The nonempty subsets of a nonempty finite space have odd cardinality. -/
+theorem nonemptyParity {T : Type} [Fintype T] [Nonempty T] :
+    (∑ Y : Finset T, if Y.Nonempty then (1 : ZMod 2) else 0) = 1 := by
+  classical
+  have total : (∑ _Y : Finset T, (1 : ZMod 2)) = 0 := by
+    rw [Finset.sum_const, Finset.card_univ, nsmul_eq_mul, mul_one, Fintype.card_finset,
+      Nat.cast_pow, ZMod.natCast_self, zero_pow Fintype.card_pos.ne']
+  have empty : (∑ Y : Finset T, if Y = ∅ then (1 : ZMod 2) else 0) = 1 := by
+    simp
+  apply add_right_cancel (b := (1 : ZMod 2))
+  calc
+    _ = ∑ _Y : Finset T, (1 : ZMod 2) := by
+      conv_lhs => rhs; rw [← empty]
+      rw [← Finset.sum_add_distrib]
+      apply Finset.sum_congr rfl
+      intro Y _
+      by_cases hy : Y = ∅
+      · simp [hy]
+      · simp [Finset.nonempty_iff_ne_empty.mpr hy, hy]
+    _ = (1 : ZMod 2) + 1 := by rw [total]; decide
+
+end Penrose.FixedPoint
+
+namespace Penrose.FixedPoint
+
+/-- For fixed colors, toggle a point strictly above every selected
+minimum. Selecting the point from the eligibility predicate alone makes
+the choice identical after the toggle, so the subsets cancel in pairs. -/
+theorem noDominantSum {T I : Type} [Fintype T] [Nonempty T] [DecidableEq T]
+    [Fintype I] [Nonempty I] [DecidableEq I] (a : I → T → ℝ)
+    (m : I → Finset T → T)
+    (hmem : ∀ i (Y : Finset T), Y.Nonempty → m i Y ∈ Y)
+    (htog : ∀ i (Y : Finset T), Y.Nonempty → ∀ z, a i (m i Y) < a i z →
+      m i (if z ∈ Y then Y.erase z else insert z Y) = m i Y)
+    (c : T → I) (C : Finset I) (hc : C.Nonempty)
+    (h : ∀ Y : Finset T, Y.Nonempty → C.image (fun i => c (m i Y)) = C →
+      ∃ z, ∀ i ∈ C, a i (m i Y) < a i z) :
+    (∑ Y : Finset T, if Y.Nonempty ∧ C.image (fun i => c (m i Y)) = C
+      then (1 : ZMod 2) else 0) = 0 := by
+  classical
+  let good (Y : Finset T) := Y.Nonempty ∧ C.image (fun i => c (m i Y)) = C
+  let eligible (Y : Finset T) (z : T) := ∀ i ∈ C, a i (m i Y) < a i z
+  let point (Y : Finset T) := Classical.epsilon (eligible Y)
+  let toggle (Y : Finset T) := if point Y ∈ Y then Y.erase (point Y) else insert (point Y) Y
+  have above (Y : Finset T) (hy : good Y) : eligible Y (point Y) :=
+    Classical.epsilon_spec (h Y hy.1 hy.2)
+  have stable (Y : Finset T) (hy : good Y) (i : I) (hi : i ∈ C) :
+      m i (toggle Y) = m i Y :=
+    htog i Y hy.1 (point Y) (above Y hy i hi)
+  have preserved (Y : Finset T) (hy : good Y) : good (toggle Y) := by
+    constructor
+    · obtain ⟨i, hi⟩ := hc
+      refine ⟨m i Y, ?_⟩
+      dsimp only [toggle]
+      split
+      · exact Finset.mem_erase.mpr
+          ⟨ne_of_apply_ne (a i) (above Y hy i hi).ne, hmem i Y hy.1⟩
+      · exact Finset.mem_insert_of_mem (hmem i Y hy.1)
+    · exact (Finset.image_congr (s := C) (g := fun i => c (m i Y))
+        (fun i hi => congrArg c (stable Y hy i hi))).trans hy.2
+  have twice (Y : Finset T) (hy : good Y) : toggle (toggle Y) = Y := by
+    have predicates : eligible (toggle Y) = eligible Y := by
+      funext z
+      apply propext
+      constructor
+      · intro hz i hi
+        rw [← stable Y hy i hi]
+        exact hz i hi
+      · intro hz i hi
+        rw [stable Y hy i hi]
+        exact hz i hi
+    have same : point (toggle Y) = point Y := congrArg Classical.epsilon predicates
+    change (if point (toggle Y) ∈ toggle Y then (toggle Y).erase (point (toggle Y))
+      else insert (point (toggle Y)) (toggle Y)) = Y
+    rw [same]
+    by_cases hp : point Y ∈ Y
+    · simp [toggle, hp, Finset.insert_erase hp]
+    · simp [toggle, hp, Finset.erase_insert hp]
+  have different (Y : Finset T) : toggle Y ≠ Y := by
+    intro he
+    have flip : point Y ∈ toggle Y ↔ point Y ∉ Y := by
+      by_cases hp : point Y ∈ Y <;> simp [toggle, hp]
+    rw [he] at flip
+    exact not_iff_self flip.symm
+  rw [← Finset.sum_filter good (fun _ => (1 : ZMod 2))]
+  refine Finset.sum_involution (fun Y _ => toggle Y) ?_ ?_ ?_ ?_
+  · intro _ _
+    decide
+  · exact fun Y _ _ => different Y
+  · exact fun Y hY => Finset.mem_filter.mpr
+      ⟨Finset.mem_univ _, preserved Y (Finset.mem_filter.mp hY).2⟩
+  · exact fun Y hY => twice Y (Finset.mem_filter.mp hY).2
+
+end Penrose.FixedPoint
+
+namespace Penrose.FixedPoint
+
+/-- A dominant family of coordinate minima in a simplex net has small
+diameter. Coordinates outside the family carry at most the same error.
+The net need only approximate from below, strictly within δ. -/
+theorem simplexCluster {T I : Type*} [Fintype I] [Nonempty I] [DecidableEq I]
+    (C : Finset I) (hC : C.Nonempty)
+    (x : T → I → ℝ) (hx : ∀ t i, 0 ≤ x t i) (hs : ∀ t, ∑ i, x t i = 1)
+    {δ : ℝ} (hδ : 0 < δ)
+    (net : ∀ z : I → ℝ, (∀ i, 0 ≤ z i) → (∑ i, z i) = 1 →
+      ∃ t, ∀ i, z i - δ < x t i)
+    (m : I → T)
+    (hdom : ¬ ∃ z : T, ∀ i ∈ C, x (m i) i < x z i)
+    (hmin : ∀ i ∈ C, ∀ j ∈ C, x (m i) i ≤ x (m j) i) :
+    (∀ j ∈ C, ∀ k ∈ C, dist (x (m j)) (x (m k)) ≤ (Fintype.card I : ℝ) * δ) ∧
+    (∀ j ∈ C, ∀ i, i ∉ C → x (m j) i ≤ (Fintype.card I : ℝ) * δ) := by
+  let a : I → ℝ := fun i => if i ∈ C then x (m i) i else 0
+  have ha (i : I) : 0 ≤ a i := by
+    by_cases hi : i ∈ C
+    · simpa only [a, hi, ↓reduceIte] using hx (m i) i
+    · simp [a, hi]
+  have hle (j : I) (hj : j ∈ C) (i : I) : a i ≤ x (m j) i := by
+    by_cases hi : i ∈ C
+    · simpa only [a, hi, ↓reduceIte] using hmin i hi j hj
+    · simpa only [a, hi, ↓reduceIte] using hx (m j) i
+  have hsum : (∑ i, a i) ≤ 1 := by
+    obtain ⟨j, hj⟩ := hC
+    exact (Finset.sum_le_sum fun i _ => hle j hj i).trans_eq (hs (m j))
+  have hcard : 0 < (Fintype.card I : ℝ) := Nat.cast_pos.mpr Fintype.card_pos
+  let d := (1 - ∑ i, a i) / (Fintype.card I : ℝ)
+  have hd : 0 ≤ d := div_nonneg (sub_nonneg.mpr hsum) hcard.le
+  have hbalance : (Fintype.card I : ℝ) * d = 1 - ∑ i, a i :=
+    mul_div_cancel₀ _ hcard.ne'
+  have hz : (∑ i, (a i + d)) = 1 := by
+    rw [Finset.sum_add_distrib, Finset.sum_const, Finset.card_univ, nsmul_eq_mul, hbalance]
+    exact add_sub_cancel _ _
+  obtain ⟨t, ht⟩ := net (fun i => a i + d) (fun i => add_nonneg (ha i) hd) hz
+  have hsmall : d ≤ δ := by
+    by_contra! h
+    apply hdom
+    refine ⟨t, fun i hi => ?_⟩
+    have hti := ht i
+    simp only [a, hi, ↓reduceIte] at hti
+    linarith only [h, hti]
+  have hgap : 1 - (∑ i, a i) ≤ (Fintype.card I : ℝ) * δ :=
+    hbalance.symm.trans_le (mul_le_mul_of_nonneg_left hsmall hcard.le)
+  have hdeviation (j : I) (hj : j ∈ C) (i : I) :
+      x (m j) i - a i ≤ (Fintype.card I : ℝ) * δ := by
+    have h := Finset.single_le_sum (f := fun r => x (m j) r - a r)
+      (fun r _ => sub_nonneg.mpr (hle j hj r)) (Finset.mem_univ i)
+    rw [Finset.sum_sub_distrib, hs] at h
+    exact h.trans hgap
+  constructor
+  · intro j hj k hk
+    apply (dist_pi_le_iff (mul_nonneg hcard.le hδ.le)).mpr
+    intro i
+    rw [Real.dist_eq]
+    exact abs_sub_le_iff.mpr
+      ⟨(sub_le_sub_left (hle k hk i) _).trans (hdeviation j hj i),
+       (sub_le_sub_left (hle j hj i) _).trans (hdeviation k hk i)⟩
+  · intro j hj i hi
+    simpa [a, hi] using hdeviation j hj i
+
+end Penrose.FixedPoint
+
+namespace Penrose.FixedPoint
+
+set_option linter.deprecated false in
+/-- Convert a finite dominance theorem into simultaneous near-witnesses for
+all coordinates of a simplex self-map, at any prescribed accuracy. -/
+theorem gridCluster
+    (hdom : ∀ (T I : Type) [Fintype T] [Nonempty T] [DecidableEq T]
+      [Fintype I] [Nonempty I] [DecidableEq I] (a : I → T → ℝ) (c : T → I),
+      ∃ (C : Finset I) (m : I → T), C.Nonempty ∧ C.image (fun i => c (m i)) = C ∧
+        (¬ ∃ z : T, ∀ i ∈ C, a i (m i) < a i z) ∧
+        (∀ i ∈ C, ∀ j ∈ C, a i (m i) ≤ a i (m j)))
+    (I : Type) [Fintype I] [Nonempty I] (f : (I → ℝ) → (I → ℝ))
+    (hm : Set.MapsTo f (stdSimplex ℝ I) (stdSimplex ℝ I)) (δ : ℝ) (hδ : 0 < δ) :
+    ∃ x ∈ stdSimplex ℝ I, ∀ i, x i ≤ δ ∨
+      ∃ y ∈ stdSimplex ℝ I, dist x y ≤ δ ∧ y i ≤ f y i := by
+  classical
+  have hn : 0 < (Fintype.card I : ℝ) := Nat.cast_pos.mpr Fintype.card_pos
+  let ε := δ / (Fintype.card I : ℝ)
+  have hε : 0 < ε := div_pos hδ hn
+  have heq : (Fintype.card I : ℝ) * ε = δ := mul_div_cancel₀ _ hn.ne'
+  obtain ⟨T, ht, hfin, hcover⟩ := (isCompact_stdSimplex ℝ I).finite_cover_balls hε
+  let _ : Fintype T := hfin.fintype
+  let _ : Nonempty T := by
+    obtain ⟨y, hy, _⟩ := Set.mem_iUnion₂.mp
+      (hcover (single_mem_stdSimplex ℝ (Classical.arbitrary I)))
+    exact ⟨⟨y, hy⟩⟩
+  let x : T → I → ℝ := fun t => t.1
+  have hx (t : T) : x t ∈ stdSimplex ℝ I := ht t.2
+  have net (z : I → ℝ) (hz : ∀ i, 0 ≤ z i) (hs : ∑ i, z i = 1) :
+      ∃ t : T, ∀ i, z i - ε < x t i := by
+    obtain ⟨y, hy, hd⟩ := Set.mem_iUnion₂.mp (hcover (show z ∈ stdSimplex ℝ I from ⟨hz, hs⟩))
+    refine ⟨⟨y, hy⟩, fun i => ?_⟩
+    have hl := (dist_le_pi_dist z y i).trans_lt (Metric.mem_ball.mp hd)
+    rw [Real.dist_eq] at hl
+    change z i - ε < y i
+    linarith only [(abs_lt.mp hl).2]
+  have color (t : T) : ∃ i, x t i ≤ f (x t) i := by
+    by_contra! h
+    have hlt : ∑ i, f (x t) i < ∑ i, x t i :=
+      Finset.sum_lt_sum_of_nonempty Finset.univ_nonempty (fun i _ => h i)
+    rw [(hm (hx t)).2, (hx t).2] at hlt
+    exact lt_irrefl _ hlt
+  choose c hc using color
+  obtain ⟨C, m, hC, himage, hd, hmin⟩ := hdom T I (fun i t => x t i) c
+  obtain ⟨hneighbors, hsmall⟩ := simplexCluster C hC x (fun t => (hx t).1)
+    (fun t => (hx t).2) hε net m hd hmin
+  obtain ⟨j, hj⟩ := hC
+  refine ⟨x (m j), hx _, fun i => ?_⟩
+  by_cases hi : i ∈ C
+  · have hcol : i ∈ C.image (fun r => c (m r)) := himage.symm ▸ hi
+    obtain ⟨k, hk, hki⟩ := Finset.mem_image.mp hcol
+    right
+    refine ⟨x (m k), hx _, (hneighbors j hj k hk).trans_eq heq, ?_⟩
+    rw [← hki]
+    exact hc (m k)
+  · exact Or.inl ((hsmall j hj i hi).trans_eq heq)
+
+end Penrose.FixedPoint
+
+namespace Penrose.FixedPoint
+
+open Filter Set
+open scoped Topology
+
+set_option linter.deprecated false in
+/-- Small coordinates need no witness since the image remains in the simplex.
+Every other coordinate has a nearby witness, and uniform continuity transfers
+its inequality to the common point. -/
+theorem clusterApprox (I : Type) [Fintype I] [Nonempty I] (f : (I → ℝ) → (I → ℝ))
+    (hf : ContinuousOn f (stdSimplex ℝ I))
+    (hm : Set.MapsTo f (stdSimplex ℝ I) (stdSimplex ℝ I))
+    (hcluster : ∀ δ : ℝ, 0 < δ → ∃ x ∈ stdSimplex ℝ I, ∀ i,
+      x i ≤ δ ∨ ∃ y ∈ stdSimplex ℝ I, dist x y ≤ δ ∧ y i ≤ f y i)
+    (ε : ℝ) (hε : 0 < ε) :
+    ∃ x ∈ stdSimplex ℝ I, ∀ i, x i ≤ f x i + ε := by
+  have hu := (isCompact_stdSimplex ℝ I).uniformContinuousOn_of_continuous hf
+  obtain ⟨r, hr, hclose⟩ := Metric.uniformContinuousOn_iff.mp hu (ε / 2) (half_pos hε)
+  obtain ⟨x, hx, hw⟩ := hcluster (min (ε / 2) (r / 2)) (lt_min (half_pos hε) (half_pos hr))
+  refine ⟨x, hx, fun i => ?_⟩
+  rcases hw i with hsmall | ⟨y, hy, hdist, hi⟩
+  · have hxi := hsmall.trans (min_le_left _ _)
+    linarith only [hxi, (hm hx).1 i, hε]
+  · have hxy := hdist.trans (min_le_left _ _)
+    have hxr := (hdist.trans (min_le_right _ _)).trans_lt (half_lt_self hr)
+    have hcoord := (dist_le_pi_dist x y i).trans hxy
+    have hmap := (dist_le_pi_dist (f x) (f y) i).trans_lt (hclose x hx y hy hxr)
+    rw [Real.dist_eq, abs_le] at hcoord
+    rw [Real.dist_eq, abs_lt] at hmap
+    linarith only [hi, hcoord.2, hmap.1]
+
+set_option linter.deprecated false in
+/-- Passing to a compact limit preserves all the one-sided coordinate
+inequalities. Equality of the two total masses then forces a fixed point. -/
+theorem simplexOfCluster (I : Type) [Fintype I] [Nonempty I] (f : (I → ℝ) → (I → ℝ))
+    (hf : ContinuousOn f (stdSimplex ℝ I))
+    (hm : Set.MapsTo f (stdSimplex ℝ I) (stdSimplex ℝ I))
+    (ha : ∀ ε : ℝ, 0 < ε → ∃ x ∈ stdSimplex ℝ I, ∀ i, x i ≤ f x i + ε) :
+    ∃ x ∈ stdSimplex ℝ I, f x = x := by
+  let ε (n : ℕ) : ℝ := 1 / ((n : ℝ) + 1)
+  have hpos (n : ℕ) : 0 < ε n := by unfold ε; positivity
+  choose x hx hcoord using fun n => ha (ε n) (hpos n)
+  obtain ⟨a, haS, φ, hφ, hlim⟩ := (isCompact_stdSimplex ℝ I).tendsto_subseq hx
+  have hwithin : Tendsto (x ∘ φ) atTop (𝓝[stdSimplex ℝ I] a) :=
+    tendsto_nhdsWithin_iff.mpr ⟨hlim, Eventually.of_forall fun n => hx (φ n)⟩
+  have hmap := (hf a haS).tendsto.comp hwithin
+  have hε : Tendsto (ε ∘ φ) atTop (𝓝 0) :=
+    tendsto_one_div_add_atTop_nhds_zero_nat.comp hφ.tendsto_atTop
+  have hle (i : I) : a i ≤ f a i := by
+    have hsum := (tendsto_pi_nhds.mp hmap i).add hε
+    rw [add_zero] at hsum
+    exact le_of_tendsto_of_tendsto' (tendsto_pi_nhds.mp hlim i) hsum
+      (fun n => hcoord (φ n) i)
+  refine ⟨a, haS, ?_⟩
+  funext i
+  apply le_antisymm _ (hle i)
+  by_contra! hlt
+  have hs : (∑ j, a j) < ∑ j, f a j :=
+    Finset.sum_lt_sum (fun j _ => hle j) ⟨i, Finset.mem_univ i, hlt⟩
+  rw [haS.2, (hm haS).2] at hs
+  exact (lt_irrefl _ hs)
+
+end Penrose.FixedPoint
+
+namespace Penrose.FixedPoint
+
+open Set Metric
+
+set_option linter.deprecated false in
+/-- Finite simplex fixed points imply the compact convex fixed point theorem.
+Minimize the displacement and use an internal net of that radius. The
+nonzero normalized weights are supported strictly inside the open ball. -/
+theorem schauderOfSimplex
+    (hB : ∀ (I : Type) [Fintype I] [Nonempty I] (f : (I → ℝ) → (I → ℝ)),
+      ContinuousOn f (stdSimplex ℝ I) → Set.MapsTo f (stdSimplex ℝ I) (stdSimplex ℝ I) →
+      ∃ x ∈ stdSimplex ℝ I, f x = x)
+    {E : Type} [NormedAddCommGroup E] [NormedSpace ℝ E] {K : Set E}
+    (hne : K.Nonempty) (hc : IsCompact K) (hv : Convex ℝ K)
+    (f : E → E) (hf : ContinuousOn f K) (hm : Set.MapsTo f K K) :
+    ∃ x ∈ K, f x = x := by
+  classical
+  have hd : ContinuousOn (fun x => dist x (f x)) K :=
+    continuous_dist.comp_continuousOn (continuousOn_id.prodMk hf)
+  obtain ⟨x, hx, hmin⟩ := hc.exists_isMinOn hne hd
+  refine ⟨x, hx, ?_⟩
+  by_contra hfx
+  let ε := dist x (f x)
+  have hε : 0 < ε := dist_pos.mpr (Ne.symm hfx)
+  obtain ⟨T, hTK, hfin, hcov⟩ := hc.finite_cover_balls hε
+  let _ : Fintype ↥T := hfin.fintype
+  obtain ⟨t, ht, _⟩ := mem_iUnion₂.mp (hcov hx)
+  let _ : Nonempty ↥T := ⟨⟨t, ht⟩⟩
+  let w (i : ↥T) (y : E) := max 0 (ε - dist y i.val)
+  let total (y : E) := ∑ i, w i y
+  have hw (i : ↥T) : Continuous (w i) :=
+    continuous_const.max (continuous_const.sub (continuous_id.dist continuous_const))
+  have htcont : Continuous total := continuous_finsetSum _ (fun i _ => hw i)
+  have htpos (y : E) (hy : y ∈ K) : 0 < total y := by
+    obtain ⟨c, hcT, hcy⟩ := mem_iUnion₂.mp (hcov hy)
+    refine Finset.sum_pos' (fun i _ => le_max_left _ _) ⟨⟨c, hcT⟩, Finset.mem_univ _, ?_⟩
+    exact (sub_pos.mpr (mem_ball.mp hcy)).trans_le (le_max_right _ _)
+  let weights (y : E) (i : ↥T) := w i y / total y
+  have hwcont : ContinuousOn weights K :=
+    continuousOn_pi.mpr fun i =>
+      (hw i).continuousOn.div htcont.continuousOn (fun y hy => (htpos y hy).ne')
+  have hwmap : MapsTo weights K (stdSimplex ℝ ↥T) := by
+    intro y hy
+    refine ⟨fun i => div_nonneg (le_max_left _ _) (htpos y hy).le, ?_⟩
+    unfold weights
+    rw [← Finset.sum_div]
+    exact div_self (htpos y hy).ne'
+  let B (a : ↥T → ℝ) := ∑ i, a i • i.val
+  have hBc : Continuous B := continuous_finsetSum _ (fun i _ =>
+    (continuous_apply i).smul continuous_const)
+  have hBm : MapsTo B (stdSimplex ℝ ↥T) K := by
+    intro a ha
+    exact hv.sum_mem (fun i _ => ha.1 i) ha.2 (fun i _ => hTK i.property)
+  obtain ⟨a, ha, he⟩ := hB ↥T (weights ∘ f ∘ B)
+    (hwcont.comp (hf.comp hBc.continuousOn hBm) (hm.comp hBm))
+    (hwmap.comp (hm.comp hBm))
+  have happ (i : ↥T) (h : a i ≠ 0) : i.val ∈ ball (f (B a)) ε := by
+    rw [mem_ball, dist_comm]
+    by_contra! hle
+    have hz : w i (f (B a)) = 0 := max_eq_left (sub_nonpos.mpr hle)
+    have heq : w i (f (B a)) / total (f (B a)) = a i := congrFun he i
+    exact h (heq.symm.trans (by rw [hz, zero_div]))
+  have hs : ∑ᶠ i, a i = 1 := by rw [finsum_eq_sum_of_fintype]; exact ha.2
+  have hclose := (convex_ball (f (B a)) ε).finsum_mem ha.1 hs happ
+  rw [finsum_eq_sum_of_fintype] at hclose
+  exact (not_lt_of_ge (hmin (hBm ha))) (mem_ball.mp hclose)
+
+end Penrose.FixedPoint
+
+namespace Penrose.FixedPoint
+
+/-- Count pairs of nonempty sets of points and colors for which the colors
+of the selected minima permute the color set. Summing over colors gives an
+odd count. If every such pair admitted a point strictly above all selected
+minima, then summing over points would give an even count. -/
+theorem finiteDominance (T I : Type) [Fintype T] [Nonempty T] [DecidableEq T]
+    [Fintype I] [Nonempty I] [DecidableEq I] (a : I → T → ℝ) (c : T → I) :
+    ∃ (C : Finset I) (m : I → T), C.Nonempty ∧ C.image (fun i => c (m i)) = C ∧
+      (¬ ∃ z : T, ∀ i ∈ C, a i (m i) < a i z) ∧
+      (∀ i ∈ C, ∀ j ∈ C, a i (m i) ≤ a i (m j)) := by
+  classical
+  choose m hmem hmin htog using fun i => stableMin (a i)
+  let weight (Y : Finset T) (C : Finset I) : ZMod 2 :=
+    if Y.Nonempty ∧ C.Nonempty ∧ C.image (fun i => c (m i Y)) = C then 1 else 0
+  have row (Y : Finset T) :
+      (∑ C : Finset I, weight Y C) = if Y.Nonempty then 1 else 0 := by
+    by_cases hy : Y.Nonempty
+    · simpa only [weight, hy, true_and, ↓reduceIte] using
+        invariantParity (fun i => c (m i Y))
+    · simp [weight, hy]
+  by_contra absent
+  have column (C : Finset I) : (∑ Y : Finset T, weight Y C) = 0 := by
+    by_cases hc : C.Nonempty
+    · have above (Y : Finset T) (hy : Y.Nonempty)
+          (he : C.image (fun i => c (m i Y)) = C) :
+          ∃ z : T, ∀ i ∈ C, a i (m i Y) < a i z := by
+        by_contra hn
+        exact absent ⟨C, fun i => m i Y, hc, he, hn,
+          fun i _ j _ => hmin i Y _ (hmem j Y hy)⟩
+      simpa only [weight, hc, true_and] using noDominantSum a m hmem htog c C hc above
+    · simp [weight, hc]
+  have htotal : (∑ Y : Finset T, ∑ C : Finset I, weight Y C) = 1 := by
+    simp_rw [row]
+    exact nonemptyParity (T := T)
+  rw [Finset.sum_comm] at htotal
+  simp_rw [column] at htotal
+  simp at htotal
+
+/-- Every continuous self-map of a nonempty compact convex subset of a real
+normed space has a fixed point. Completeness of the ambient space is unnecessary. -/
+theorem schauder {E : Type} [NormedAddCommGroup E] [NormedSpace ℝ E] {K : Set E}
+    (hne : K.Nonempty) (hc : IsCompact K) (hv : Convex ℝ K)
+    (f : E → E) (hf : ContinuousOn f K) (hm : Set.MapsTo f K K) :
+    ∃ x ∈ K, f x = x :=
+  schauderOfSimplex (fun I _ _ g hg hmap =>
+    simplexOfCluster I g hg hmap
+      (clusterApprox I g hg hmap (gridCluster finiteDominance I g hmap))) hne hc hv f hf hm
+
+end Penrose.FixedPoint
+
+namespace Penrose.FixedPoint
+
+open Filter
+open scoped Topology NNReal
+
+variable {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℝ H]
+
+/-- A common monotonicity constant bounds the distance to a solution by the
+residual at an arbitrary comparison height. -/
+theorem heightResidualBound (A : H → H) {m : ℝ} (hm : 0 < m)
+    (hmono : ∀ x y, m * ‖x - y‖ ^ 2 ≤ inner ℝ (A x - A y) (x - y))
+    (x y : H) : ‖x - y‖ ≤ ‖A x - A y‖ / m := by
+  by_cases he : x = y
+  · simp [he]
+  have hd := norm_pos_iff.mpr (sub_ne_zero.mpr he)
+  rw [le_div_iff₀ hm, mul_comm]
+  apply le_of_mul_le_mul_right _ hd
+  rw [mul_assoc, ← pow_two]
+  exact (hmono x y).trans (real_inner_le_norm _ _)
+
+omit [InnerProductSpace ℝ H] in
+/-- Geometric decay of successive increments gives a fixed point in the
+complete space of heights. -/
+private theorem heightIteration [CompleteSpace H] (T : H → H) {r : ℝ}
+    (hr : 0 ≤ r) (hlt : r < 1)
+    (hT : ∀ x y, dist (T x) (T y) ≤ r * dist x y) : ∃ x, T x = x := by
+  let u : ℕ → H := fun n => T^[n] 0
+  have hstep (n : ℕ) : u (n + 1) = T (u n) := Function.iterate_succ_apply' T n 0
+  have hgeom (n : ℕ) : dist (u n) (u (n + 1)) ≤ dist (u 0) (u 1) * r ^ n := by
+    induction n with
+    | zero => simp
+    | succ n ih =>
+      calc
+        dist (u (n + 1)) (u (n + 1 + 1)) = dist (T (u n)) (T (u (n + 1))) := by
+          rw [hstep (n + 1), hstep n]
+        _ ≤ r * dist (u n) (u (n + 1)) := hT _ _
+        _ ≤ r * (dist (u 0) (u 1) * r ^ n) := mul_le_mul_of_nonneg_left ih hr
+        _ = dist (u 0) (u 1) * r ^ (n + 1) := by rw [pow_succ]; ring
+  obtain ⟨x, hx⟩ := cauchySeq_tendsto_of_complete (cauchySeq_of_le_geometric r _ hlt hgeom)
+  have hLip : LipschitzWith (⟨r, hr⟩ : ℝ≥0) T := lipschitzWith_iff_dist_le_mul.mpr hT
+  have hnext : Tendsto (fun n => T (u n)) atTop (𝓝 x) := by
+    simpa only [Function.comp_def, hstep] using hx.comp (tendsto_add_atTop_nat 1)
+  exact ⟨x, tendsto_nhds_unique ((hLip.continuous.tendsto x).comp hx) hnext⟩
+
+/-- Solvability of the Riesz-represented height equation. The frozen operator
+may be nonlinear. The relaxation step m/(m²+L²) also works in a zero space. -/
+theorem heightSolve [CompleteSpace H] (A : H → H) {m L : ℝ} (hm : 0 < m) (hL : 0 < L)
+    (hmono : ∀ x y, m * ‖x - y‖ ^ 2 ≤ inner ℝ (A x - A y) (x - y))
+    (hlip : ∀ x y, ‖A x - A y‖ ≤ L * ‖x - y‖)
+    (rhs : H) : ∃! x, A x = rhs := by
+  let a := m / (m ^ 2 + L ^ 2)
+  have ha : 0 < a := by unfold a; positivity
+  have hbalance : a * (m ^ 2 + L ^ 2) = m := div_mul_cancel₀ m (by positivity)
+  have hscale : a * m ≤ 1 := by
+    unfold a
+    rw [div_mul_eq_mul_div, div_le_iff₀ (by positivity)]
+    nlinarith only [sq_nonneg L]
+  have hcoef : a * L ^ 2 ≤ m := by
+    rw [mul_add] at hbalance
+    linarith only [hbalance, mul_nonneg ha.le (sq_nonneg m)]
+  let r := 1 - a * m / 2
+  have hr : 0 ≤ r := by unfold r; linarith only [hscale]
+  have hlt : r < 1 := sub_lt_self _ (by positivity)
+  let T : H → H := fun x => x - a • (A x - rhs)
+  have hT (x y : H) : dist (T x) (T y) ≤ r * dist x y := by
+    rw [dist_eq_norm, dist_eq_norm]
+    apply (sq_le_sq₀ (norm_nonneg _) (mul_nonneg hr (norm_nonneg _))).mp
+    have he : T x - T y = (x - y) - a • (A x - A y) := by
+      unfold T
+      rw [sub_sub_sub_comm, ← smul_sub, sub_sub_sub_cancel_right]
+    rw [he, norm_sub_sq_real, real_inner_smul_right, real_inner_comm,
+      norm_smul, Real.norm_eq_abs, abs_of_pos ha]
+    have hbound := pow_le_pow_left₀ (norm_nonneg _) (hlip x y) 2
+    have h₁ := mul_le_mul_of_nonneg_left (hmono x y) ha.le
+    have h₂ := mul_le_mul_of_nonneg_left hbound (sq_nonneg a)
+    have h₃ := mul_le_mul_of_nonneg_right hcoef (mul_nonneg ha.le (sq_nonneg ‖x - y‖))
+    unfold r
+    nlinarith only [h₁, h₂, h₃, sq_nonneg (a * m * ‖x - y‖)]
+  obtain ⟨x, hx⟩ := heightIteration T hr hlt hT
+  have heq : A x = rhs := sub_eq_zero.mp
+    ((smul_eq_zero.mp (sub_eq_self.mp (show x - a • (A x - rhs) = x from hx))).resolve_left ha.ne')
+  refine ⟨x, heq, fun y hy => ?_⟩
+  have hres := heightResidualBound A hm hmono y x
+  rw [hy, heq, sub_self, norm_zero, zero_div] at hres
+  exact sub_eq_zero.mp (norm_eq_zero.mp (le_antisymm hres (norm_nonneg _)))
+
+/-- A common lower monotonicity bound suffices for convergence of the
+solutions. Operator convergence is needed only at the limiting solution. -/
+theorem heightSolve_tendsto {ι : Type*} {l : Filter ι}
+    (A : ι → H → H) (B : H → H) {m : ℝ} (hm : 0 < m)
+    (hmono : ∀ i x y, m * ‖x - y‖ ^ 2 ≤ inner ℝ (A i x - A i y) (x - y))
+    {rhs x : ι → H} {b y : H}
+    (hx : ∀ i, A i (x i) = rhs i) (hy : B y = b)
+    (hA : Tendsto (fun i => A i y) l (𝓝 (B y))) (hf : Tendsto rhs l (𝓝 b)) :
+    Tendsto x l (𝓝 y) := by
+  apply tendsto_iff_norm_sub_tendsto_zero.mpr
+  have hlim : Tendsto (fun i => ‖rhs i - A i y‖ / m) l (𝓝 0) := by
+    simpa only [hy, sub_self, norm_zero, zero_div] using (hf.sub hA).norm.div_const m
+  refine squeeze_zero (fun _ => norm_nonneg _) (fun i => ?_) hlim
+  simpa only [hx i] using heightResidualBound (A i) hm (hmono i) (x i) y
+
+end Penrose.FixedPoint
+
+namespace Penrose.FixedPoint
+
+variable {H F : Type*} [NormedAddCommGroup H] [NormedSpace ℝ H] [CompleteSpace H]
+  [NormedAddCommGroup F] [NormedSpace ℝ F]
+
+/-- The principal part can map a real Banach space to its dual. Conjugating
+the compact drift by the inverse principal part brings the equation back
+to the original space, where the Fredholm alternative applies. -/
+theorem scalarSolve (B : H ≃L[ℝ] F) (K : H →L[ℝ] F) (hK : IsCompactOperator K)
+    {ell Γ : ℝ} (hell : 0 < ell) (hΓ : 0 ≤ Γ)
+    (hres : ∀ z : H, ell * ‖z‖ ≤ ‖B z + K z‖ +
+      Γ * ‖B z + K z‖ ^ (1 / 5 : ℝ) * ‖z‖ ^ (4 / 5 : ℝ)) :
+    (∀ rhs : F, ∃! z : H, B z + K z = rhs) ∧
+      ∀ (rhs : F) (z : H), B z + K z = rhs →
+        ‖z‖ ≤ ((ell + 1 + Γ) / ell) ^ 5 * ‖rhs‖ := by
+  have bound (z : H) : ‖z‖ ≤ ((ell + 1 + Γ) / ell) ^ 5 * ‖B z + K z‖ :=
+    Penrose.normalizedInverse (norm_nonneg z) (norm_nonneg _) hell hΓ (hres z)
+  have kernel (z : H) (hz : B z + K z = 0) : z = 0 := by
+    have h := bound z
+    rw [hz, norm_zero, mul_zero] at h
+    exact norm_eq_zero.mp (le_antisymm h (norm_nonneg z))
+  let T : H →L[ℝ] H := -(B.symm.toContinuousLinearMap.comp K)
+  have compact : IsCompactOperator T := (hK.clm_comp B.symm.toContinuousLinearMap).neg
+  have factor (z : H) : (1 - T) z = B.symm (B z + K z) := by
+    simp [T, sub_eq_add_neg]
+  refine ⟨?_, fun rhs z hz => hz ▸ bound z⟩
+  rcases compact.hasEigenvalue_or_mem_resolventSet (one_ne_zero : (1 : ℝ) ≠ 0) with he | hr
+  · obtain ⟨z, hz⟩ := he.exists_hasEigenvector
+    have hfix : T z = z := by simpa using hz.apply_eq_smul
+    have hzero : B z + K z = 0 := by
+      apply B.symm.injective
+      rw [← factor, map_zero]
+      simp only [sub_apply, one_apply_eq_self, hfix, sub_self]
+    exact (hz.2 (kernel z hzero)).elim
+  · rw [spectrum.mem_resolventSet_iff, map_one, ContinuousLinearMap.isUnit_iff_bijective] at hr
+    intro rhs
+    obtain ⟨z, hz⟩ := hr.surjective (B.symm rhs)
+    refine ⟨z, B.symm.injective ((factor z).symm.trans hz), ?_⟩
+    intro w hw
+    exact hr.injective ((factor w).trans ((congrArg B.symm hw).trans hz.symm))
+
+end Penrose.FixedPoint
+
+namespace Penrose.FixedPoint
+
+/-- A common residual bound gives continuous dependence of the solution.
+At a base point x, the only operator limit needed is its action on u x. -/
+theorem scalarContinuous {S F X : Type*} [NormedAddCommGroup S] [NormedSpace ℝ S]
+    [NormedAddCommGroup F] [NormedSpace ℝ F] [TopologicalSpace X]
+    (A : X → S →L[ℝ] F) (b : X → F) (u : X → S) (hsolve : ∀ x, A x (u x) = b x)
+    (hA : ∀ z, Continuous (fun x => A x z)) (hb : Continuous b)
+    {C : ℝ} (hbound : ∀ x z, ‖z‖ ≤ C * ‖A x z‖) : Continuous u := by
+  apply continuous_iff_continuousAt.mpr
+  intro x
+  have upper (y : X) : ‖u y - u x‖ ≤ C * ‖b y - A y (u x)‖ := by
+    simpa only [map_sub, hsolve y] using hbound y (u y - u x)
+  have hres : Continuous (fun y => C * ‖b y - A y (u x)‖) :=
+    continuous_const.mul (hb.sub (hA (u x))).norm
+  apply tendsto_iff_norm_sub_tendsto_zero.mpr
+  apply squeeze_zero (fun _ => norm_nonneg _) upper
+  simpa only [hsolve x, sub_self, norm_zero, mul_zero] using hres.tendsto x
+
+end Penrose.FixedPoint
+
+namespace Penrose.FixedPoint
+
+variable {S : Type*} [NormedAddCommGroup S] [InnerProductSpace ℝ S]
+
+private theorem coerciveMono (B : S →L[ℝ] S) {ell : ℝ}
+    (hb : ∀ z, ell * ‖z‖ ^ 2 ≤ inner ℝ (B z) z) (x y : S) :
+    ell * ‖x - y‖ ^ 2 ≤ inner ℝ (B x - B y) (x - y) := by
+  simpa only [map_sub] using hb (x - y)
+
+/-- The weak coercivity inequality yields a continuous linear inverse for
+the principal scalar operator, including on the zero space. -/
+theorem coerciveEquiv [CompleteSpace S] (B : S →L[ℝ] S) {ell : ℝ} (he : 0 < ell)
+    (hb : ∀ z, ell * ‖z‖ ^ 2 ≤ inner ℝ (B z) z) :
+    ∃ L : S ≃L[ℝ] S, ∀ z, L z = B z := by
+  have lip (x y : S) : ‖B x - B y‖ ≤ (‖B‖ + 1) * ‖x - y‖ := by
+    rw [← map_sub]
+    exact (B.le_opNorm (x - y)).trans
+      (mul_le_mul_of_nonneg_right (le_add_of_nonneg_right zero_le_one) (norm_nonneg _))
+  have bij : Function.Bijective B :=
+    (Function.bijective_iff_existsUnique B).mpr (heightSolve B he (by positivity) (coerciveMono B hb) lip)
+  exact ⟨ContinuousLinearEquiv.ofBijective B (LinearMap.ker_eq_bot.mpr bij.1)
+    (LinearMap.range_eq_top.mpr bij.2), fun _ => rfl⟩
+
+/-- Split off the drift before applying the scalar interpolation estimate. -/
+theorem coerciveResidual (B K : S →L[ℝ] S) {ell : ℝ} (he : 0 < ell)
+    (hb : ∀ z, ell * ‖z‖ ^ 2 ≤ inner ℝ (B z) z) (z : S) :
+    ell * ‖z‖ ≤ ‖B z + K z‖ + ‖K z‖ := by
+  have hz := heightResidualBound B he (coerciveMono B hb) z 0
+  rw [map_zero, sub_zero, sub_zero, le_div_iff₀ he, mul_comm] at hz
+  exact hz.trans (by simpa only [add_sub_cancel_right] using norm_sub_le (B z + K z) (K z))
+
+end Penrose.FixedPoint
+
+namespace Penrose.FixedPoint
+
+open scoped Topology
+
+/-- The frozen height solution depends continuously on its coefficient
+parameter and its forcing. In particular it maps a compact set of such
+pairs into a compact set of heights. -/
+theorem heightSelection {E H : Type*} [NormedAddCommGroup E]
+    [NormedAddCommGroup H] [InnerProductSpace ℝ H] [CompleteSpace H]
+    (A : E → H → H) {m L : ℝ} (hm : 0 < m) (hL : 0 < L)
+    (hmono : ∀ e x y, m * ‖x - y‖ ^ 2 ≤ inner ℝ (A e x - A e y) (x - y))
+    (hlip : ∀ e x y, ‖A e x - A e y‖ ≤ L * ‖x - y‖)
+    (hcont : ∀ y, Continuous fun e => A e y) :
+    ∃ S : E × H → H, Continuous S ∧ ∀ z : E × H, A z.1 (S z) = z.2 := by
+  have hsol (z : E × H) : ∃ x, A z.1 x = z.2 :=
+    (heightSolve (A z.1) hm hL (hmono z.1) (hlip z.1) z.2).exists
+  obtain ⟨S, hS⟩ := Classical.axiomOfChoice hsol
+  refine ⟨S, continuous_iff_continuousAt.mpr ?_, hS⟩
+  intro z
+  exact heightSolve_tendsto (l := 𝓝 z) (fun w : E × H => A w.1) (A z.1) hm
+    (fun w => hmono w.1) hS (hS z)
+    (((hcont (S z)).comp continuous_fst).tendsto z) (continuous_snd.tendsto z)
+
+end Penrose.FixedPoint
+
+namespace Penrose.FixedPoint
+
+/-- A continuous map with totally bounded range fixes a point in the closed
+convex hull of its range. Completeness makes that hull compact. -/
+theorem schauderCompactRange {E : Type} [NormedAddCommGroup E] [NormedSpace ℝ E]
+    [CompleteSpace E] (f : E → E) (hf : Continuous f)
+    (ht : TotallyBounded (Set.range f)) : ∃ x, f x = x := by
+  let K := closure (convexHull ℝ (Set.range f))
+  have hsub : Set.range f ⊆ K := (subset_convexHull ℝ _).trans subset_closure
+  have hcomp : IsCompact K :=
+    isCompact_iff_totallyBounded_isComplete.mpr
+      ⟨ht.convexHull.closure, isClosed_closure.isComplete⟩
+  have hconv : Convex ℝ K := (convex_convexHull ℝ _).closure
+  have hmap : Set.MapsTo f K K := fun x _ => hsub (Set.mem_range_self x)
+  obtain ⟨x, _, hx⟩ := schauder ((Set.range_nonempty f).mono hsub) hcomp hconv
+    f hf.continuousOn hmap
+  exact ⟨x, hx⟩
+
+/-- Uniformly bounded outputs in the stronger space have totally bounded
+range after applying a compact linear operator. -/
+theorem compactOperatorRange {X E S : Type} [NormedAddCommGroup E] [NormedSpace ℝ E]
+    [NormedAddCommGroup S] [NormedSpace ℝ S] (e : S →L[ℝ] E)
+    (he : IsCompactOperator e) (u : X → S) {R : ℝ} (hu : ∀ x, ‖u x‖ ≤ R) :
+    TotallyBounded (Set.range (fun x => e (u x))) := by
+  obtain ⟨K, hK, hsub⟩ := IsCompactOperator.image_closedBall_subset_compact
+    (f := e.toLinearMap) he R
+  apply hK.totallyBounded.subset
+  rintro _ ⟨x, rfl⟩
+  exact hsub ⟨u x, by simpa only [Metric.mem_closedBall, dist_zero_right] using hu x, rfl⟩
+
+end Penrose.FixedPoint
+
+namespace Penrose.FixedPoint
+
+/-- Optimize the clipping scale before interpolating the drift norm.
+Here M bounds the reaction-weighted L¹ mass and X is the energy norm.
+When the energy-residual product is zero, every positive scale is available. -/
+theorem clippedDrift {X e B M A D : ℝ}
+    (hX : 0 ≤ X) (he : 0 ≤ e) (hB : 0 ≤ B) (hM : 0 ≤ M)
+    (hA : 0 ≤ A) (hD : 0 ≤ D)
+    (hclip : ∀ δ : ℝ, 0 < δ → M ≤ A * δ + e * X / δ)
+    (hinterp : B ≤ D * M ^ (2/5 : ℝ) * X ^ (3/5 : ℝ)) :
+    B ≤ D * (A + 1) ^ (2/5 : ℝ) * e ^ (1/5 : ℝ) * X ^ (4/5 : ℝ) := by
+  rcases hB.eq_or_lt with hzero | _
+  · rw [← hzero]
+    positivity
+  have hprod := mul_nonneg he hX
+  have hmass : M ≤ (A + 1) * Real.sqrt (e * X) := by
+    rcases hprod.eq_or_lt with hzero | hpos
+    · rw [← hzero, Real.sqrt_zero, mul_zero]
+      refine le_of_forall_pos_le_add fun ε hε => ?_
+      have hd : 0 < ε / (A + 1) := by positivity
+      have h := hclip _ hd
+      rw [← hzero, zero_div, add_zero] at h
+      calc
+        M ≤ A * (ε / (A + 1)) := h
+        _ ≤ (A + 1) * (ε / (A + 1)) :=
+          mul_le_mul_of_nonneg_right (le_add_of_nonneg_right zero_le_one) hd.le
+        _ = 0 + ε := by rw [zero_add, mul_div_cancel₀ _ (by positivity : A + 1 ≠ 0)]
+    · have hs := Real.sqrt_pos.mpr hpos
+      have hsquare : e * X / Real.sqrt (e * X) = Real.sqrt (e * X) :=
+        div_eq_of_eq_mul hs.ne' (by rw [← sq, Real.sq_sqrt hprod])
+      simpa only [hsquare, add_mul, one_mul] using hclip _ hs
+  have hexp : Real.sqrt (e * X) ^ (2/5 : ℝ) = e ^ (1/5 : ℝ) * X ^ (1/5 : ℝ) := by
+    rw [Real.sqrt_eq_rpow, ← Real.rpow_mul hprod,
+      show (1/2 : ℝ) * (2/5) = 1/5 by norm_num, Real.mul_rpow he hX]
+  have hxpow : X ^ (1/5 : ℝ) * X ^ (3/5 : ℝ) = X ^ (4/5 : ℝ) := by
+    rw [← Real.rpow_add_of_nonneg hX (by norm_num : (0 : ℝ) ≤ 1/5)
+      (by norm_num : (0 : ℝ) ≤ 3/5)]
+    norm_num
+  calc
+    B ≤ D * M ^ (2/5 : ℝ) * X ^ (3/5 : ℝ) := hinterp
+    _ ≤ D * ((A + 1) * Real.sqrt (e * X)) ^ (2/5 : ℝ) * X ^ (3/5 : ℝ) :=
+      mul_le_mul_of_nonneg_right
+        (mul_le_mul_of_nonneg_left (Real.rpow_le_rpow hM hmass (by norm_num)) hD)
+        (Real.rpow_nonneg hX _)
+    _ = D * (A + 1) ^ (2/5 : ℝ) * e ^ (1/5 : ℝ) * X ^ (4/5 : ℝ) := by
+      rw [Real.mul_rpow (by positivity : 0 ≤ A + 1) (Real.sqrt_nonneg _), hexp, ← hxpow]
+      ring
+
+end Penrose.FixedPoint
+
+namespace Penrose.FixedPoint
+
+open Set Metric ContinuousLinearMap
+
+/-- A compact observation of the height space gives a compact forcing map
+after Riesz representation. Approximate the observation uniformly on the
+unit ball by orthogonal projection onto the span of a finite net. -/
+theorem compactAdjoint {H G : Type*} [NormedAddCommGroup H] [InnerProductSpace ℝ H]
+    [CompleteSpace H] [NormedAddCommGroup G] [InnerProductSpace ℝ G] [CompleteSpace G]
+    (A : H →L[ℝ] G) (hc : IsCompactOperator A) : IsCompactOperator A.adjoint := by
+  have hclosed : IsClosed {B : G →L[ℝ] H | IsCompactOperator B} :=
+    isClosed_setOfPred_isCompactOperator
+  apply hclosed.closure_subset
+  rw [Metric.mem_closure_iff]
+  intro ε hε
+  obtain ⟨K, hK, hAK⟩ := IsCompactOperator.image_closedBall_subset_compact
+    (f := A.toLinearMap) hc 1
+  obtain ⟨s, _, hs, hcover⟩ := hK.finite_cover_balls (half_pos hε)
+  let V := Submodule.span ℝ s
+  let : FiniteDimensional ℝ V := FiniteDimensional.span_of_finite ℝ hs
+  let : CompleteSpace V := FiniteDimensional.complete ℝ V
+  let : LocallyCompactSpace V := LocallyCompactSpace.of_finiteDimensional_of_complete ℝ V
+  let B := V.orthogonalProjectionOnto.comp A
+  let P := V.subtypeL.comp B
+  refine ⟨P.adjoint, ?_, ?_⟩
+  · change IsCompactOperator (adjoint (V.subtypeL.comp B))
+    rw [adjoint_comp]
+    exact (isCompactOperator_of_locallyCompactSpace_dom V.subtypeL.adjoint).clm_comp B.adjoint
+  · rw [adjoint.isometry.dist_eq, dist_eq_norm]
+    refine lt_of_le_of_lt (opNorm_le_of_unit_norm (half_pos hε).le ?_) (half_lt_self hε)
+    intro x hx
+    have hxK : A x ∈ K := hAK ⟨x, by rw [mem_closedBall, dist_zero_right, hx], rfl⟩
+    obtain ⟨z, hz, hdist⟩ := mem_iUnion₂.mp (hcover hxK)
+    have hv : z ∈ V := Submodule.subset_span hz
+    change ‖A x - V.starProjection (A x)‖ ≤ ε / 2
+    rw [Submodule.starProjection_minimal]
+    have hbelow : BddBelow (range (fun w : V => ‖A x - (w : G)‖)) := by
+      refine ⟨0, ?_⟩
+      rintro _ ⟨w, rfl⟩
+      exact norm_nonneg _
+    refine (ciInf_le hbelow ⟨z, hv⟩).trans ?_
+    rw [mem_ball, dist_eq_norm] at hdist
+    exact hdist.le
+
+end Penrose.FixedPoint
+
+namespace Penrose.FixedPoint
+
+open Filter Metric Set
+open scoped Topology
+
+/-- Transfer a finite net from a uniformly close approximation to the full
+forcing. No topology is needed on the space of trial fields. -/
+theorem totallyBoundedOfApproximations {X H : Type*} [NormedAddCommGroup H]
+    (R : X → H)
+    (happrox : ∀ ε : ℝ, 0 < ε → ∃ f : X → H, TotallyBounded (Set.range f) ∧
+      ∀ x, ‖R x - f x‖ < ε) :
+    TotallyBounded (Set.range R) := by
+  apply Metric.totallyBounded_iff.mpr
+  intro ε hε
+  obtain ⟨f, hf, hclose⟩ := happrox (ε / 2) (half_pos hε)
+  obtain ⟨t, ht, hnet⟩ := Metric.totallyBounded_iff.mp hf (ε / 2) (half_pos hε)
+  refine ⟨t, ht, Set.range_subset_iff.mpr ?_⟩
+  intro x
+  obtain ⟨y, hy, hfy⟩ := Set.mem_iUnion₂.mp (hnet (Set.mem_range_self x))
+  refine Set.mem_iUnion₂.mpr ⟨y, hy, Metric.mem_ball.mpr ?_⟩
+  have hRf : dist (R x) (f x) < ε / 2 := by
+    rw [dist_eq_norm]
+    exact hclose x
+  exact (dist_triangle (R x) (f x) y).trans_lt
+    ((add_lt_add hRf (Metric.mem_ball.mp hfy)).trans_eq (add_halves ε))
+
+/-- The cutoff operators and their domain spaces may depend on the radius.
+At each radius only the input norm has to be bounded uniformly over trials.
+The error bound tends to zero independently of the trial. -/
+theorem totallyBoundedOfCompactTruncations {X H : Type*}
+    [NormedAddCommGroup H] [NormedSpace ℝ H]
+    {E : ℕ → Type*} [∀ n, NormedAddCommGroup (E n)] [∀ n, NormedSpace ℝ (E n)]
+    (R : X → H) (A : ∀ n, E n →L[ℝ] H) (u : ∀ n, X → E n)
+    (hA : ∀ n, IsCompactOperator (A n))
+    (hu : ∀ n, ∃ B : ℝ, ∀ x, ‖u n x‖ ≤ B)
+    (err : ℕ → ℝ) (hlim : Tendsto err atTop (𝓝 0))
+    (herr : ∀ n x, ‖R x - A n (u n x)‖ ≤ err n) :
+    TotallyBounded (Set.range R) := by
+  apply totallyBoundedOfApproximations R
+  intro ε hε
+  obtain ⟨n, hn⟩ := (hlim.eventually_lt_const hε).exists
+  obtain ⟨B, hB⟩ := hu n
+  have hop : IsCompactOperator (A n).toLinearMap := hA n
+  obtain ⟨K, hK, hsub⟩ := hop.image_closedBall_subset_compact B
+  refine ⟨fun x => A n (u n x), ?_, fun x => (herr n x).trans_lt hn⟩
+  apply TotallyBounded.subset _ hK.totallyBounded
+  apply Set.range_subset_iff.mpr
+  intro x
+  apply hsub
+  refine ⟨u n x, Metric.mem_closedBall.mpr ?_, rfl⟩
+  rw [dist_zero_right]
+  exact hB x
+
+/-- In a complete target the previous truncation estimates give a compact
+closure, as required for the graph solve. -/
+theorem compactClosureOfCompactTruncations {X H : Type*}
+    [NormedAddCommGroup H] [NormedSpace ℝ H] [CompleteSpace H]
+    {E : ℕ → Type*} [∀ n, NormedAddCommGroup (E n)] [∀ n, NormedSpace ℝ (E n)]
+    (R : X → H) (A : ∀ n, E n →L[ℝ] H) (u : ∀ n, X → E n)
+    (hA : ∀ n, IsCompactOperator (A n))
+    (hu : ∀ n, ∃ B : ℝ, ∀ x, ‖u n x‖ ≤ B)
+    (err : ℕ → ℝ) (hlim : Tendsto err atTop (𝓝 0))
+    (herr : ∀ n x, ‖R x - A n (u n x)‖ ≤ err n) :
+    IsCompact (closure (Set.range R)) :=
+  isCompact_iff_totallyBounded_isComplete.mpr
+    ⟨(totallyBoundedOfCompactTruncations R A u hA hu err hlim herr).closure,
+      isClosed_closure.isComplete⟩
+
+end Penrose.FixedPoint
+
+namespace Penrose.FixedPoint
+
+open Filter
+open scoped Topology
+
+/-- A uniform bound on all partial sums forces a small annulus in every
+sufficiently long block. The position of that annulus may depend on x. -/
+private theorem smallAnnulusInBlock {X : Type*} (b : X → ℕ → ℝ) {B : ℝ}
+    (hb : ∀ x n, 0 ≤ b x n)
+    (hsum : ∀ x N, (∑ i ∈ Finset.range N, b x i) ≤ B)
+    {δ : ℝ} (hδ : 0 < δ) {k : ℕ} (hk : B < (k : ℝ) * δ ^ 3)
+    (m : ℕ) (x : X) :
+    ∃ j < k, b x (m + j) ^ (1 / 3 : ℝ) < δ := by
+  by_contra! h
+  have hlower (j : ℕ) (hj : j ∈ Finset.range k) : δ ^ 3 ≤ b x (m + j) := by
+    have hcube := pow_le_pow_left₀ hδ.le (h j (Finset.mem_range.mp hj)) 3
+    rw [← Real.rpow_mul_natCast (hb x (m + j))] at hcube
+    norm_num at hcube
+    exact hcube
+  have hblock : (k : ℝ) * δ ^ 3 ≤ ∑ j ∈ Finset.range k, b x (m + j) := by
+    simpa only [Finset.sum_const, Finset.card_range, nsmul_eq_mul] using
+      Finset.sum_le_sum hlower
+  have hprefix : 0 ≤ ∑ j ∈ Finset.range m, b x j :=
+    Finset.sum_nonneg fun j _ => hb x j
+  have htotal := hsum x (m + k)
+  rw [Finset.sum_range_add] at htotal
+  exact hk.not_ge (hblock.trans ((le_add_of_nonneg_left hprefix).trans htotal))
+
+/-- Caccioppoli on a sequence of dyadic annuli gives a single tail cutoff
+valid for every member of a family. The energy tail is decreasing and the
+L⁶ masses of the disjoint annuli have uniformly bounded partial sums. -/
+theorem uniformDyadicTail {X : Type*} (a b : X → ℕ → ℝ) (t : ℕ → ℝ)
+    {B C : ℝ} (hC : 0 < C) (ha : ∀ x, Antitone (a x))
+    (hb : ∀ x n, 0 ≤ b x n)
+    (hsum : ∀ x N, (∑ i ∈ Finset.range N, b x i) ≤ B)
+    (ht : Tendsto t atTop (𝓝 0))
+    (hest : ∀ x n, a x (n + 1) ≤ C * (b x n ^ (1 / 3 : ℝ) + t n)) :
+    ∀ ε : ℝ, 0 < ε → ∃ N : ℕ, ∀ x, a x N < ε := by
+  intro ε hε
+  let δ := ε / (2 * C)
+  have hδ : 0 < δ := by unfold δ; positivity
+  obtain ⟨m, hm⟩ := eventually_atTop.mp (ht.eventually (gt_mem_nhds hδ))
+  obtain ⟨k, hk⟩ := exists_nat_gt (B / δ ^ 3)
+  have hbound := (div_lt_iff₀ (pow_pos hδ 3)).mp hk
+  refine ⟨m + k, fun x => ?_⟩
+  obtain ⟨j, hj, hjb⟩ := smallAnnulusInBlock b hb hsum hδ hbound m x
+  have hindex : m + j + 1 ≤ m + k := by
+    rw [Nat.add_assoc]
+    exact Nat.add_le_add_left hj m
+  calc
+    a x (m + k) ≤ a x (m + j + 1) := ha x hindex
+    _ ≤ C * (b x (m + j) ^ (1 / 3 : ℝ) + t (m + j)) := hest x (m + j)
+    _ < C * (δ + δ) := mul_lt_mul_of_pos_left
+      (add_lt_add hjb (hm (m + j) (Nat.le_add_right m j))) hC
+    _ = ε := by unfold δ; field_simp; ring
+
+end Penrose.FixedPoint
+
+namespace Penrose.FixedPoint
+
+open MeasureTheory Filter
+open scoped RealInnerProductSpace
+
+/-- The mixed gradient-cutoff term is absorbed pointwise before integration,
+so integrability of an additional product is unnecessary. -/
+private theorem annulusYoung {a b r ell Λ : ℝ} (hell : 0 < ell)
+    (h : ell * a ^ 2 ≤ r + 2 * Λ * |a| * |b|) :
+    ell ^ 2 * a ^ 2 ≤ (2 * ell) * r + (4 * Λ ^ 2) * b ^ 2 := by
+  have hs := sq_nonneg (ell * |a| - 2 * Λ * |b|)
+  simp only [sub_sq, mul_pow, sq_abs] at hs
+  have hp := mul_le_mul_of_nonneg_left h hell.le
+  nlinarith only [hs, hp]
+
+/-- Exterior Caccioppoli estimate. The cutoff derivative contributes Z,
+and F bounds the weak equation tested against the cutoff square times v. -/
+theorem annulusEnergy {M : Type*} [MeasurableSpace M] (μ : Measure M)
+    (a b r : M → ℝ) {ell Λ F Z : ℝ} (hell : 0 < ell)
+    (ha : Integrable (fun x => a x ^ 2) μ) (hb : Integrable (fun x => b x ^ 2) μ)
+    (hr : Integrable r μ)
+    (h : ∀ᵐ x ∂μ, ell * a x ^ 2 ≤ r x + 2 * Λ * |a x| * |b x|)
+    (hflux : (∫ x, r x ∂μ) ≤ F) (hcut : (∫ x, b x ^ 2 ∂μ) ≤ Z) :
+    (∫ x, a x ^ 2 ∂μ) ≤ 2 * F / ell + 4 * Λ ^ 2 / ell ^ 2 * Z := by
+  have hp : (fun x => ell ^ 2 * a x ^ 2) ≤ᵐ[μ]
+      (fun x => (2 * ell) * r x + (4 * Λ ^ 2) * b x ^ 2) := by
+    filter_upwards [h] with x hx
+    exact annulusYoung hell hx
+  have hi := integral_mono_ae (ha.const_mul (ell ^ 2))
+    ((hr.const_mul (2 * ell)).add (hb.const_mul (4 * Λ ^ 2))) hp
+  simp only [Pi.add_apply] at hi
+  simp only [integral_add (hr.const_mul (2 * ell)) (hb.const_mul (4 * Λ ^ 2)),
+    integral_const_mul] at hi
+  apply le_of_mul_le_mul_left _ (pow_pos hell 2)
+  calc
+    _ ≤ _ := hi
+    _ ≤ 2 * ell * F + 4 * Λ ^ 2 * Z :=
+      add_le_add (mul_le_mul_of_nonneg_left hflux (by positivity))
+        (mul_le_mul_of_nonneg_left hcut (by positivity))
+    _ = ell ^ 2 * (2 * F / ell + 4 * Λ ^ 2 / ell ^ 2 * Z) := by
+      field_simp
+
+variable {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
+
+/-- Ellipticity and the operator norm control the cutoff cross term, even
+without symmetry of B or sign assumptions on the cutoff. -/
+theorem cutoffEllipticPoint (B : E →L[ℝ] E) (dv dθ : E) (θ v : ℝ)
+    {ell Λ : ℝ} (hcoercive : ell * ‖dv‖ ^ 2 ≤ ⟪B dv, dv⟫) (hB : ‖B‖ ≤ Λ) :
+    ell * (θ * ‖dv‖) ^ 2 ≤
+      ⟪B dv, θ ^ 2 • dv + (2 * θ * v) • dθ⟫ +
+        2 * Λ * |θ * ‖dv‖| * |(|v| * ‖dθ‖)| := by
+  have hnorm : ‖B dv‖ ≤ Λ * ‖dv‖ :=
+    (B.le_opNorm dv).trans (mul_le_mul_of_nonneg_right hB (norm_nonneg _))
+  have hcross : |(2 * θ * v) * ⟪B dv, dθ⟫| ≤ 2 * Λ * |θ * ‖dv‖| * |(|v| * ‖dθ‖)| := by
+    rw [abs_mul]
+    calc
+      _ ≤ |2 * θ * v| * (Λ * ‖dv‖ * ‖dθ‖) :=
+        mul_le_mul_of_nonneg_left
+          ((abs_real_inner_le_norm _ _).trans (mul_le_mul_of_nonneg_right hnorm (norm_nonneg _)))
+          (abs_nonneg _)
+      _ = _ := by
+        simp only [abs_mul, abs_abs, abs_of_nonneg (norm_nonneg _),
+          abs_of_pos (by norm_num : (0 : ℝ) < 2)]
+        ring
+  rw [inner_add_right, real_inner_smul_right, real_inner_smul_right, mul_pow]
+  linarith only [mul_le_mul_of_nonneg_left hcoercive (sq_nonneg θ), (abs_le.mp hcross).1]
+
+/-- Directional derivative of the actual smooth test θ²v in the flux direction.
+The two Riesz representatives are the gradients in this chart. -/
+theorem cutoffSquareDerivative {v θ : E → ℝ} {x : E} (dv dθ flux : E)
+    (hv : DifferentiableAt ℝ v x) (hθ : DifferentiableAt ℝ θ x)
+    (hdv : ∀ w, fderiv ℝ v x w = ⟪w, dv⟫)
+    (hdθ : ∀ w, fderiv ℝ θ x w = ⟪w, dθ⟫) :
+    fderiv ℝ (fun y => θ y ^ 2 * v y) x flux =
+      ⟪flux, θ x ^ 2 • dv + (2 * θ x * v x) • dθ⟫ := by
+  rw [show (fun y => θ y ^ 2 * v y) = (θ * θ) * v by funext y; simp [sq]]
+  have hθ₂ : DifferentiableAt ℝ (θ * θ) x := hθ.mul hθ
+  rw [fderiv_mul hθ₂ hv, fderiv_mul hθ hθ]
+  simp only [Pi.mul_apply, add_apply, smul_apply, smul_eq_mul, hdv, hdθ, inner_add_right, real_inner_smul_right]
+  ring
+
+/-- Integrated exterior estimate with the weak flux written directly as
+the directional derivative of θ²v. All geometric bounds may hold a.e. -/
+theorem annulusEnergyOfCutoff [MeasurableSpace E] (μ : Measure E) (v θ : E → ℝ)
+    (dv dθ : E → E) (B : E → E →L[ℝ] E) {ell Λ F Z : ℝ} (hell : 0 < ell)
+    (hv : ∀ᵐ x ∂μ, DifferentiableAt ℝ v x ∧ ∀ w, fderiv ℝ v x w = ⟪w, dv x⟫)
+    (hθ : ∀ᵐ x ∂μ, DifferentiableAt ℝ θ x ∧ ∀ w, fderiv ℝ θ x w = ⟪w, dθ x⟫)
+    (hcoercive : ∀ᵐ x ∂μ, ell * ‖dv x‖ ^ 2 ≤ ⟪B x (dv x), dv x⟫)
+    (hB : ∀ᵐ x ∂μ, ‖B x‖ ≤ Λ)
+    (ha : Integrable (fun x => (θ x * ‖dv x‖) ^ 2) μ)
+    (hb : Integrable (fun x => (|v x| * ‖dθ x‖) ^ 2) μ)
+    (hr : Integrable (fun x => fderiv ℝ (fun y => θ y ^ 2 * v y) x (B x (dv x))) μ)
+    (hflux : (∫ x, fderiv ℝ (fun y => θ y ^ 2 * v y) x (B x (dv x)) ∂μ) ≤ F)
+    (hcut : (∫ x, (|v x| * ‖dθ x‖) ^ 2 ∂μ) ≤ Z) :
+    (∫ x, (θ x * ‖dv x‖) ^ 2 ∂μ) ≤ 2 * F / ell + 4 * Λ ^ 2 / ell ^ 2 * Z := by
+  refine annulusEnergy μ (fun x => θ x * ‖dv x‖) (fun x => |v x| * ‖dθ x‖)
+    _ hell ha hb hr ?_ hflux hcut
+  filter_upwards [hv, hθ, hcoercive, hB] with x hx hy hc hnorm
+  rw [cutoffSquareDerivative (dv x) (dθ x) _ hx.1 hy.1 hx.2 hy.2]
+  exact cutoffEllipticPoint (B x) (dv x) (dθ x) (θ x) (v x) hc hnorm
+
+end Penrose.FixedPoint
+
+namespace Penrose.FixedPoint
+
+open MeasureTheory Filter
+open scoped ENNReal
+
+variable {M : Type*} [MeasurableSpace M]
+
+private theorem annulusSquareMemLp {μ : Measure M} {s : Set M} {z : M → ℝ}
+    (hz : Measurable z) (h6 : IntegrableOn (fun x => |z x| ^ 6) s μ) :
+    MemLp (fun x => |z x| ^ 2) (ENNReal.ofReal 3) (μ.restrict s) := by
+  have hm : Measurable (fun x => |z x| ^ 2) := by
+    simpa only [Real.norm_eq_abs] using hz.norm.pow_const (2 : ℕ)
+  refine (integrable_norm_rpow_iff hm.aestronglyMeasurable (by norm_num)
+    (by norm_num)).mp ?_
+  have he (x : M) : ‖|z x| ^ 2‖ ^ (ENNReal.ofReal 3).toReal = |z x| ^ 6 := by
+    rw [Real.norm_of_nonneg (sq_nonneg _), ENNReal.toReal_ofReal (by norm_num)]
+    norm_cast
+    ring
+  simp_rw [he]
+  exact h6
+
+/-- The six-power mass controls the two-power integral with the precise
+volume exponent used for a three-dimensional annulus. -/
+theorem annulusHolder (μ : Measure M) (s : Set M) (z : M → ℝ)
+    (hfin : μ s < ⊤) (hz : Measurable z)
+    (h6 : IntegrableOn (fun x => |z x| ^ 6) s μ) :
+    (∫ x in s, |z x| ^ 2 ∂μ) ≤ (μ.real s) ^ (2 / 3 : ℝ) *
+      (∫ x in s, |z x| ^ 6 ∂μ) ^ (1 / 3 : ℝ) := by
+  let _ : IsFiniteMeasure (μ.restrict s) := isFiniteMeasure_restrict.mpr hfin.ne
+  have hpq : (3 / 2 : ℝ).HolderConjugate 3 := by
+    rw [Real.holderConjugate_iff]
+    norm_num
+  have h := integral_mul_le_Lp_mul_Lq_of_nonneg (μ := μ.restrict s)
+    (f := fun _ => (1 : ℝ)) (g := fun x => |z x| ^ 2) hpq
+    (Eventually.of_forall fun _ => zero_le_one)
+    (Eventually.of_forall fun _ => sq_nonneg _)
+    (memLp_const 1) (annulusSquareMemLp hz h6)
+  have he (x : M) : (|z x| ^ 2) ^ (3 : ℝ) = |z x| ^ 6 := by
+    norm_cast
+    ring
+  simpa only [one_mul, Real.one_rpow, setIntegral_const, smul_eq_mul, mul_one, he,
+    show (1 : ℝ) / (3 / 2) = 2 / 3 by norm_num] using h
+
+/-- The radius cancels when the cutoff derivative decays as R⁻¹ and
+annular volume grows at most cubically. -/
+theorem annulusCutoffHolder (μ : Measure M) (s : Set M) (z dθ : M → ℝ)
+    {R C V : ℝ} (hR : 0 < R) (hV : 0 ≤ V)
+    (hs : MeasurableSet s) (hfin : μ s < ⊤) (hvol : μ.real s ≤ V * R ^ 3)
+    (hz : Measurable z) (h6 : IntegrableOn (fun x => |z x| ^ 6) s μ)
+    (hθ : Measurable dθ) (hgrad : ∀ x ∈ s, |dθ x| ≤ C / R) :
+    IntegrableOn (fun x => |z x| ^ 2 * |dθ x| ^ 2) s μ ∧
+      (∫ x in s, |z x| ^ 2 * |dθ x| ^ 2 ∂μ) ≤
+        C ^ 2 * V ^ (2 / 3 : ℝ) * (∫ x in s, |z x| ^ 6 ∂μ) ^ (1 / 3 : ℝ) := by
+  let _ : IsFiniteMeasure (μ.restrict s) := isFiniteMeasure_restrict.mpr hfin.ne
+  have h2 := (annulusSquareMemLp hz h6).integrable (by norm_num)
+  have hmajor := h2.mul_const ((C / R) ^ 2)
+  have hle : (fun x => |z x| ^ 2 * |dθ x| ^ 2) ≤ᵐ[μ.restrict s]
+      (fun x => |z x| ^ 2 * (C / R) ^ 2) := by
+    filter_upwards [ae_restrict_mem hs] with x hx
+    exact mul_le_mul_of_nonneg_left (pow_le_pow_left₀ (abs_nonneg _) (hgrad x hx) 2)
+      (sq_nonneg _)
+  have hint : IntegrableOn (fun x => |z x| ^ 2 * |dθ x| ^ 2) s μ := by
+    have hm : Measurable (fun x => |z x| ^ 2 * |dθ x| ^ 2) := by
+      change Measurable ((fun x => |z x| ^ 2) * fun x => |dθ x| ^ 2)
+      simpa only [Real.norm_eq_abs] using
+        (hz.norm.pow_const (2 : ℕ)).mul (hθ.norm.pow_const (2 : ℕ))
+    refine hmajor.mono' hm.aestronglyMeasurable ?_
+    filter_upwards [hle] with x hx
+    rw [Real.norm_of_nonneg (mul_nonneg (sq_nonneg _) (sq_nonneg _))]
+    exact hx
+  refine ⟨hint, ?_⟩
+  have hcancel : (μ.real s) ^ (2 / 3 : ℝ) * (C / R) ^ 2 ≤
+      C ^ 2 * V ^ (2 / 3 : ℝ) := by
+    have hr : (R ^ (3 : ℕ)) ^ (2 / 3 : ℝ) = R ^ 2 := by
+      rw [← Real.rpow_natCast_mul hR.le]
+      norm_num
+    calc
+      _ ≤ (V * R ^ 3) ^ (2 / 3 : ℝ) * (C / R) ^ 2 :=
+        mul_le_mul_of_nonneg_right (Real.rpow_le_rpow measureReal_nonneg hvol
+          (by norm_num)) (sq_nonneg _)
+      _ = _ := by
+        rw [Real.mul_rpow hV (pow_nonneg hR.le 3), hr]
+        field_simp
+  calc
+    _ ≤ ∫ x in s, |z x| ^ 2 * (C / R) ^ 2 ∂μ := integral_mono_ae hint hmajor hle
+    _ = (∫ x in s, |z x| ^ 2 ∂μ) * (C / R) ^ 2 := integral_mul_const _ _
+    _ ≤ ((μ.real s) ^ (2 / 3 : ℝ) * (∫ x in s, |z x| ^ 6 ∂μ) ^ (1 / 3 : ℝ)) *
+        (C / R) ^ 2 :=
+      mul_le_mul_of_nonneg_right (annulusHolder μ s z hfin hz h6) (sq_nonneg _)
+    _ ≤ _ := by
+      rw [mul_right_comm]
+      exact mul_le_mul_of_nonneg_right hcancel
+        (Real.rpow_nonneg (integral_nonneg fun _ => by positivity) _)
+
+end Penrose.FixedPoint
+
+namespace Penrose.FixedPoint
+
+open MeasureTheory
+
+variable {M V H : Type*} [MeasurableSpace M]
+  [NormedAddCommGroup V] [InnerProductSpace ℝ V]
+  [NormedAddCommGroup H] [InnerProductSpace ℝ H]
+
+/-- Test an integral pairing by its own Riesz representative. The norm of
+the representative is controlled by any integrable majorant of the squared
+norm of the pointwise field. -/
+theorem rieszFieldEnergy (μ : Measure M) (G : H → M → V) (x : H)
+    (f : M → V) (B : M → ℝ) (hB : Integrable B μ)
+    (hbound : ∀ᵐ t ∂μ, ‖f t‖ ^ 2 ≤ B t)
+    (hG : Integrable (fun t => ‖G x t‖ ^ 2) μ)
+    (henergy : (∫ t, ‖G x t‖ ^ 2 ∂μ) = ‖x‖ ^ 2)
+    (hint : Integrable (fun t => inner ℝ (f t) (G x t)) μ)
+    (hpair : inner ℝ x x = ∫ t, inner ℝ (f t) (G x t) ∂μ) :
+    ‖x‖ ^ 2 ≤ ∫ t, B t ∂μ := by
+  have hpoint : ∀ᵐ t ∂μ, 2 * inner ℝ (f t) (G x t) ≤ B t + ‖G x t‖ ^ 2 := by
+    filter_upwards [hbound] with t ht
+    nlinarith only [real_inner_le_norm (f t) (G x t), ht,
+      sq_nonneg (‖f t‖ - ‖G x t‖)]
+  have hle := integral_mono_ae (hint.const_mul 2) (hB.add hG) hpoint
+  simp only [Pi.add_apply, integral_const_mul, integral_add hB hG, henergy, ← hpair,
+    real_inner_self_eq_norm_sq] at hle
+  linarith only [hle]
+
+/-- The graph variable G can record both the height and its spatial
+gradient. The fiberwise flux bounds pass to the Riesz operator with the
+same constants. Only pairings and squared norms need to be integrable. -/
+theorem graphOperatorBounds (μ : Measure M) (G : H → M → V)
+    (W : M → V → V) (A : H → H) {m L : ℝ} (hL : 0 ≤ L)
+    (hsub : ∀ x y, ∀ᵐ t ∂μ, G (x - y) t = G x t - G y t)
+    (hG : ∀ x, Integrable (fun t => ‖G x t‖ ^ 2) μ)
+    (henergy : ∀ x, (∫ t, ‖G x t‖ ^ 2 ∂μ) = ‖x‖ ^ 2)
+    (hint : ∀ x z, Integrable (fun t => inner ℝ (W t (G x t)) (G z t)) μ)
+    (hpair : ∀ x z, inner ℝ (A x) z = ∫ t, inner ℝ (W t (G x t)) (G z t) ∂μ)
+    (hmono : ∀ᵐ t ∂μ, ∀ u v, m * ‖u - v‖ ^ 2 ≤ inner ℝ (W t u - W t v) (u - v))
+    (hlip : ∀ᵐ t ∂μ, ∀ u v, ‖W t u - W t v‖ ≤ L * ‖u - v‖) :
+    (∀ x y, m * ‖x - y‖ ^ 2 ≤ inner ℝ (A x - A y) (x - y)) ∧
+    (∀ x y, ‖A x - A y‖ ≤ L * ‖x - y‖) := by
+  let D (x y : H) (t : M) := W t (G x t) - W t (G y t)
+  have hI (x y z : H) : Integrable (fun t => inner ℝ (D x y t) (G z t)) μ := by
+    simpa only [D, inner_sub_left, Pi.sub_def] using (hint x z).sub (hint y z)
+  have hA (x y z : H) : inner ℝ (A x - A y) z = ∫ t, inner ℝ (D x y t) (G z t) ∂μ := by
+    simp only [D, inner_sub_left, integral_sub (hint x z) (hint y z), hpair]
+  constructor
+  · intro x y
+    rw [hA, ← henergy, ← integral_const_mul]
+    refine integral_mono_ae ((hG (x - y)).const_mul m) (hI x y (x - y)) ?_
+    filter_upwards [hmono, hsub x y] with t ht hs
+    change m * ‖G (x - y) t‖ ^ 2 ≤ inner ℝ (D x y t) (G (x - y) t)
+    rw [hs]
+    exact ht _ _
+  · intro x y
+    have hbound : ∀ᵐ t ∂μ, ‖D x y t‖ ^ 2 ≤ L ^ 2 * ‖G (x - y) t‖ ^ 2 := by
+      filter_upwards [hlip, hsub x y] with t ht hs
+      rw [hs, ← mul_pow]
+      exact pow_le_pow_left₀ (norm_nonneg _) (ht _ _) 2
+    have hle := rieszFieldEnergy μ G (A x - A y) (D x y)
+      (fun t => L ^ 2 * ‖G (x - y) t‖ ^ 2) ((hG _).const_mul _) hbound
+      (hG _) (henergy _) (hI x y _) (hA x y _)
+    rw [integral_const_mul, henergy, ← mul_pow] at hle
+    exact (sq_le_sq₀ (norm_nonneg _) (mul_nonneg hL (norm_nonneg _))).mp hle
+
+end Penrose.FixedPoint
+
+namespace Penrose.FixedPoint
+
+open MeasureTheory Filter
+open scoped Topology
+
+/-- Strong continuity of the Riesz operator at each fixed height. Along any
+convergent sequence of parameters it suffices to extract a subsequence on
+which the fluxes converge almost everywhere. The growth estimate produces
+one integrable majorant independent of the parameter. -/
+theorem graphParameterContinuous {E M V H : Type*} [MetricSpace E] [MeasurableSpace M]
+    [NormedAddCommGroup V] [InnerProductSpace ℝ V]
+    [NormedAddCommGroup H] [InnerProductSpace ℝ H]
+    (μ : Measure M) (G : H → M → V) (W : E → M → V → V) (A : E → H → H)
+    (x : H) {L : ℝ}
+    (hG : ∀ z, Integrable (fun t => ‖G z t‖ ^ 2) μ)
+    (henergy : ∀ z, (∫ t, ‖G z t‖ ^ 2 ∂μ) = ‖z‖ ^ 2)
+    (hint : ∀ e z, Integrable (fun t => inner ℝ (W e t (G x t)) (G z t)) μ)
+    (hpair : ∀ e z, inner ℝ (A e x) z = ∫ t, inner ℝ (W e t (G x t)) (G z t) ∂μ)
+    (hmeas : ∀ e, AEStronglyMeasurable (fun t => W e t (G x t)) μ)
+    (hgrowth : ∀ᵐ t ∂μ, ∀ e v, ‖W e t v‖ ≤ L * ‖v‖)
+    (hsubseq : ∀ {e : E} {s : ℕ → E}, Tendsto s atTop (𝓝 e) →
+      ∃ φ : ℕ → ℕ, StrictMono φ ∧ ∀ᵐ t ∂μ,
+        Tendsto (fun n => W (s (φ n)) t (G x t)) atTop (𝓝 (W e t (G x t)))) :
+    Continuous (fun e => A e x) := by
+  apply continuous_iff_continuousAt.mpr
+  intro e
+  apply tendsto_of_subseq_tendsto
+  intro s hs
+  obtain ⟨φ, _, hφ⟩ := hsubseq hs
+  refine ⟨φ, ?_⟩
+  let D (n : ℕ) (t : M) := W (s (φ n)) t (G x t) - W e t (G x t)
+  let B (n : ℕ) (t : M) := ‖D n t‖ ^ 2
+  let C (t : M) := (L + L) ^ 2 * ‖G x t‖ ^ 2
+  have hC : Integrable C μ := (hG x).const_mul _
+  have hB (n : ℕ) : AEStronglyMeasurable (B n) μ := by
+    have hnorm : AEStronglyMeasurable (fun t => ‖D n t‖) μ :=
+      ((hmeas (s (φ n))).sub (hmeas e)).norm
+    simpa only [B, pow_two, Pi.mul_def] using hnorm.mul hnorm
+  have hbound (n : ℕ) : ∀ᵐ t ∂μ, ‖B n t‖ ≤ C t := by
+    filter_upwards [hgrowth] with t ht
+    have hd : ‖D n t‖ ≤ (L + L) * ‖G x t‖ := by
+      rw [add_mul]
+      exact (norm_sub_le _ _).trans (add_le_add (ht _ _) (ht _ _))
+    unfold B C
+    rw [Real.norm_eq_abs, abs_of_nonneg (sq_nonneg _), ← mul_pow]
+    exact pow_le_pow_left₀ (norm_nonneg _) hd 2
+  have hlim : ∀ᵐ t ∂μ, Tendsto (fun n => B n t) atTop (𝓝 0) := by
+    filter_upwards [hφ] with t ht
+    simpa only [B, D, sub_self, norm_zero, zero_pow (by decide : (2 : ℕ) ≠ 0)] using
+      ((ht.sub_const (W e t (G x t))).norm.pow 2)
+  have hconv : Tendsto (fun n => ∫ t, B n t ∂μ) atTop (𝓝 0) := by
+    simpa only [integral_zero] using
+      tendsto_integral_of_dominated_convergence (f := fun _ => (0 : ℝ)) C hB hC hbound hlim
+  have hcontrol (n : ℕ) : ‖A (s (φ n)) x - A e x‖ ^ 2 ≤ ∫ t, B n t ∂μ := by
+    let z := A (s (φ n)) x - A e x
+    apply rieszFieldEnergy μ G z (D n) (B n) (hC.mono' (hB n) (hbound n))
+      (Eventually.of_forall fun _ => le_rfl) (hG z) (henergy z)
+    · simpa only [D, inner_sub_left, Pi.sub_def] using (hint (s (φ n)) z).sub (hint e z)
+    · change inner ℝ (A (s (φ n)) x - A e x) z = ∫ t, inner ℝ (D n t) (G z t) ∂μ
+      simp only [D, inner_sub_left, integral_sub (hint (s (φ n)) z) (hint e z), hpair]
+  apply tendsto_iff_norm_sub_tendsto_zero.mpr
+  have hroot := hconv.sqrt
+  rw [Real.sqrt_zero] at hroot
+  refine squeeze_zero (fun n => norm_nonneg _) (fun n => ?_) hroot
+  simpa only [Real.sqrt_sq (norm_nonneg _)] using Real.sqrt_le_sqrt (hcontrol n)
+
+end Penrose.FixedPoint
+
+namespace Penrose.FixedPoint
+
+open Filter MeasureTheory
+
+variable {M : Type*} [MeasurableSpace M]
+
+private theorem driftRootMemLp {μ : Measure M} {F : M → ℝ} {r p : ℝ}
+    (hF : Integrable F μ) (hpos : ∀ᵐ x ∂μ, 0 ≤ F x)
+    (hp : 0 < p) (hrp : r * p = 1) :
+    MemLp (fun x => F x ^ r) (ENNReal.ofReal p) μ ∧
+      (∫ x, (F x ^ r) ^ p ∂μ) = ∫ x, F x ∂μ := by
+  have he (x : M) (hx : 0 ≤ F x) : (F x ^ r) ^ p = F x := by
+    rw [← Real.rpow_mul hx, hrp, Real.rpow_one]
+  constructor
+  · have hm := (hF.aestronglyMeasurable.aemeasurable.pow_const r).aestronglyMeasurable
+    refine (integrable_norm_rpow_iff hm (ENNReal.ofReal_ne_zero_iff.mpr hp)
+      ENNReal.ofReal_ne_top).mp (hF.congr ?_)
+    filter_upwards [hpos] with x hx
+    rw [Real.norm_of_nonneg (Real.rpow_nonneg hx r), ENNReal.toReal_ofReal hp.le, he x hx]
+  · exact integral_congr_ae (hpos.mono he)
+
+private theorem driftPointwise {b c bmax cmin : ℝ} (v : ℝ)
+    (hb : 0 ≤ b) (hbmax : b ≤ bmax) (hc : 0 ≤ c)
+    (hsupp : b = 0 ∨ cmin ≤ c) (hmin : 0 < cmin) :
+    (b * v) ^ 2 ≤ bmax ^ 2 * (1 / cmin) ^ (4 / 5 : ℝ) *
+      ((c * |v|) ^ (4 / 5 : ℝ) * (|v| ^ 6) ^ (1 / 5 : ℝ)) := by
+  rcases hsupp with hz | h
+  · rw [hz, zero_mul, zero_pow (by decide : (2 : ℕ) ≠ 0)]
+    positivity
+  have hcv : |v| ≤ 1 / cmin * (c * |v|) := by
+    rw [← mul_assoc, one_div, ← div_eq_inv_mul]
+    exact le_mul_of_one_le_left (abs_nonneg v) ((one_le_div hmin).mpr h)
+  have hv : v ^ 2 = |v| ^ (4 / 5 : ℝ) * (|v| ^ 6) ^ (1 / 5 : ℝ) := by
+    rw [← Real.rpow_natCast_mul (abs_nonneg v), ← Real.rpow_add_of_nonneg
+      (abs_nonneg v) (by norm_num) (by norm_num)]
+    norm_num
+  calc
+    _ = b ^ 2 * (|v| ^ (4 / 5 : ℝ) * (|v| ^ 6) ^ (1 / 5 : ℝ)) := by
+      rw [mul_pow, ← hv]
+    _ ≤ bmax ^ 2 * ((1 / cmin * (c * |v|)) ^ (4 / 5 : ℝ) * (|v| ^ 6) ^ (1 / 5 : ℝ)) :=
+      mul_le_mul (pow_le_pow_left₀ hb hbmax 2)
+        (mul_le_mul_of_nonneg_right (Real.rpow_le_rpow (abs_nonneg _) hcv (by norm_num))
+          (by positivity)) (by positivity) (by positivity)
+    _ = _ := by
+      rw [Real.mul_rpow (by positivity : 0 ≤ 1 / cmin) (by positivity : 0 ≤ c * |v|)]
+      ring
+
+/-- A positive reaction on the drift support and a six-power Sobolev bound
+control the drift in L². No lower bound on the reaction is needed elsewhere. -/
+theorem driftInterpolation (μ : Measure M) (v b c : M → ℝ)
+    {bmax cmin S X : ℝ} (hmax : 0 ≤ bmax) (hmin : 0 < cmin)
+    (hS : 0 ≤ S) (hX : 0 ≤ X)
+    (hb : ∀ᵐ x ∂μ, 0 ≤ b x ∧ b x ≤ bmax)
+    (hc : ∀ᵐ x ∂μ, 0 ≤ c x)
+    (hsupp : ∀ᵐ x ∂μ, b x = 0 ∨ cmin ≤ c x)
+    (hmeas : AEStronglyMeasurable (fun x => b x * v x) μ)
+    (hm : Integrable (fun x => c x * |v x|) μ)
+    (h6 : Integrable (fun x => |v x| ^ 6) μ)
+    (hsob : (∫ x, |v x| ^ 6 ∂μ) ≤ (S * X) ^ 6) :
+    Integrable (fun x => (b x * v x) ^ 2) μ ∧
+      Real.sqrt (∫ x, (b x * v x) ^ 2 ∂μ) ≤
+        bmax * (1 / cmin) ^ (2 / 5 : ℝ) * S ^ (3 / 5 : ℝ) *
+          (∫ x, c x * |v x| ∂μ) ^ (2 / 5 : ℝ) * X ^ (3 / 5 : ℝ) := by
+  let F (x : M) := c x * |v x|
+  let G (x : M) := |v x| ^ 6
+  let B := bmax ^ 2 * (1 / cmin) ^ (4 / 5 : ℝ)
+  have hB : 0 ≤ B := by unfold B; positivity
+  have hF : ∀ᵐ x ∂μ, 0 ≤ F x := hc.mono fun x hx => mul_nonneg hx (abs_nonneg _)
+  have hG : ∀ᵐ x ∂μ, 0 ≤ G x := Eventually.of_forall fun x => by unfold G; positivity
+  have hm0 : 0 ≤ ∫ x, F x ∂μ := integral_nonneg_of_ae hF
+  have h60 : 0 ≤ ∫ x, G x ∂μ := integral_nonneg_of_ae hG
+  have hpq : (5 / 4 : ℝ).HolderConjugate 5 := by rw [Real.holderConjugate_iff]; norm_num
+  obtain ⟨hU, hUeq⟩ := driftRootMemLp (F := F) (r := 4 / 5) (p := 5 / 4)
+    hm hF (by norm_num) (by norm_num)
+  obtain ⟨hV, hVeq⟩ := driftRootMemLp (F := G) (r := 1 / 5) (p := 5)
+    h6 hG (by norm_num) (by norm_num)
+  have hholder := integral_mul_le_Lp_mul_Lq_of_nonneg hpq
+    (hF.mono fun _ h => Real.rpow_nonneg h _) (hG.mono fun _ h => Real.rpow_nonneg h _)
+    hU hV
+  rw [hUeq, hVeq, show (1 : ℝ) / (5 / 4) = 4 / 5 by norm_num] at hholder
+  let _ := hpq.ennrealOfReal
+  have hint : Integrable (fun x => B * (F x ^ (4 / 5 : ℝ) * G x ^ (1 / 5 : ℝ))) μ :=
+    (hU.integrable_mul hV).const_mul B
+  have hbound : (fun x => (b x * v x) ^ 2) ≤ᵐ[μ]
+      (fun x => B * (F x ^ (4 / 5 : ℝ) * G x ^ (1 / 5 : ℝ))) := by
+    filter_upwards [hb, hc, hsupp] with x hbx hcx hsx
+    exact driftPointwise (v x) hbx.1 hbx.2 hcx hsx hmin
+  have hsq : Integrable (fun x => (b x * v x) ^ 2) μ := by
+    refine hint.mono' (hmeas.pow 2) ?_
+    filter_upwards [hbound] with x hx
+    rw [Real.norm_of_nonneg (sq_nonneg _)]
+    exact hx
+  refine ⟨hsq, Real.sqrt_le_iff.mpr ⟨?_, ?_⟩⟩
+  · change 0 ≤ _ * (∫ x, F x ∂μ) ^ (2 / 5 : ℝ) * _
+    positivity
+  calc
+    _ ≤ ∫ x, B * (F x ^ (4 / 5 : ℝ) * G x ^ (1 / 5 : ℝ)) ∂μ :=
+      integral_mono_ae hsq hint hbound
+    _ = B * ∫ x, F x ^ (4 / 5 : ℝ) * G x ^ (1 / 5 : ℝ) ∂μ := integral_const_mul _ _
+    _ ≤ B * ((∫ x, F x ∂μ) ^ (4 / 5 : ℝ) * (∫ x, G x ∂μ) ^ (1 / 5 : ℝ)) :=
+      mul_le_mul_of_nonneg_left hholder hB
+    _ ≤ B * ((∫ x, F x ∂μ) ^ (4 / 5 : ℝ) * ((S * X) ^ 6) ^ (1 / 5 : ℝ)) :=
+      mul_le_mul_of_nonneg_left (mul_le_mul_of_nonneg_left
+        (Real.rpow_le_rpow h60 hsob (by norm_num)) (by positivity)) hB
+    _ = _ := by
+      change B * ((∫ x, F x ∂μ) ^ (4 / 5 : ℝ) * ((S * X) ^ 6) ^ (1 / 5 : ℝ)) =
+        (bmax * (1 / cmin) ^ (2 / 5 : ℝ) * S ^ (3 / 5 : ℝ) *
+          (∫ x, F x ∂μ) ^ (2 / 5 : ℝ) * X ^ (3 / 5 : ℝ)) ^ 2
+      unfold B
+      rw [← Real.rpow_natCast_mul (mul_nonneg hS hX), Real.mul_rpow hS hX]
+      simp only [mul_pow]
+      rw [← Real.rpow_mul_natCast (by positivity : 0 ≤ 1 / cmin),
+          ← Real.rpow_mul_natCast hS, ← Real.rpow_mul_natCast hm0,
+          ← Real.rpow_mul_natCast hX]
+      norm_num
+      ring
+
+end Penrose.FixedPoint
+
+namespace Penrose.FixedPoint
+
+open MeasureTheory Filter
+open scoped RealInnerProductSpace
+
+noncomputable section
+
+variable {V : Type*} [NormedAddCommGroup V] [InnerProductSpace ℝ V]
+
+/-- Scalar cutoff used as a weak test for the divergence-form equation. -/
+def clipTest (δ z : ℝ) : ℝ := max (-1) (min 1 (z / δ))
+
+/-- The truncation gradient, taking the zero representative on both
+threshold level sets. -/
+def clipDifferential (δ z : ℝ) (dz : V) : V :=
+  if |z| < δ then (1 / δ) • dz else 0
+
+/-- Diffusion, drift and reaction paired with the clipped scalar. -/
+def clipPairing (δ z : ℝ) (dz : V) (B : V →L[ℝ] V) (b : V) (c : ℝ) : ℝ :=
+  ⟪B dz + z • b, clipDifferential δ z dz⟫ + c * z * clipTest δ z
+
+/-- A pointwise estimate for the scalar reaction. In the linear region
+ellipticity absorbs the drift. Outside that region the reaction is exact. -/
+theorem weakClipPoint (z : ℝ) (dz : V) (B : V →L[ℝ] V) (b : V)
+    {c ell δ : ℝ} (hc : 0 ≤ c) (hell : 0 < ell) (hδ : 0 < δ)
+    (hB : ell * ‖dz‖ ^ 2 ≤ ⟪B dz, dz⟫) :
+    c * |z| ≤ clipPairing δ z dz B b c + δ * (c + ‖b‖ ^ 2 / (2 * ell)) := by
+  unfold clipPairing clipDifferential clipTest
+  by_cases hz : |z| < δ
+  · have h₁ : z / δ ≤ 1 := (div_le_iff₀ hδ).mpr (by simpa using (abs_lt.mp hz).2.le)
+    have h₂ : -1 ≤ z / δ := (le_div_iff₀ hδ).mpr (by simpa using (abs_lt.mp hz).1.le)
+    simp only [hz, ↓reduceIte]
+    rw [min_eq_right h₁, max_eq_right h₂, real_inner_smul_right,
+      one_div_mul_eq_div, inner_add_left, real_inner_smul_left]
+    have hcross : |z * ⟪b, dz⟫| ≤ δ * (‖b‖ * ‖dz‖) := by
+      rw [abs_mul]
+      exact mul_le_mul hz.le (abs_real_inner_le_norm b dz) (abs_nonneg _) hδ.le
+    have henergy : ell * ‖dz‖ ^ 2 - δ * (‖b‖ * ‖dz‖) ≤
+        ⟪B dz, dz⟫ + z * ⟪b, dz⟫ := by linarith only [hB, (abs_le.mp hcross).1]
+    have hcost : -(δ * (‖b‖ ^ 2 / (2 * ell))) ≤
+        (ell * ‖dz‖ ^ 2 - δ * (‖b‖ * ‖dz‖)) / δ := by
+      field_simp
+      nlinarith only [sq_nonneg (ell * ‖dz‖ - δ * ‖b‖), sq_nonneg (ell * ‖dz‖)]
+    have hd := hcost.trans (div_le_div_of_nonneg_right henergy hδ.le)
+    have hreact : 0 ≤ c * z * (z / δ) := by
+      rw [← mul_div_assoc, mul_assoc, ← sq]
+      positivity
+    linarith only [hd, hreact, mul_le_mul_of_nonneg_left hz.le hc]
+  · have hs : z * max (-1) (min 1 (z / δ)) = |z| := by
+      rcases le_total 0 z with hp | hn
+      · rw [abs_of_nonneg hp] at hz ⊢
+        have h₁ : 1 ≤ z / δ := (le_div_iff₀ hδ).mpr (by simpa using le_of_not_gt hz)
+        rw [min_eq_left h₁, max_eq_right (by norm_num : (-1 : ℝ) ≤ 1), mul_one]
+      · rw [abs_of_nonpos hn] at hz ⊢
+        have h₂ : z / δ ≤ -1 := (div_le_iff₀ hδ).mpr (by linarith only [le_of_not_gt hz])
+        rw [max_eq_left ((min_le_right _ _).trans h₂), mul_neg_one]
+    simp only [hz, ↓reduceIte]
+    rw [inner_zero_right, zero_add, mul_assoc c z, hs]
+    exact le_add_of_nonneg_right (by positivity)
+
+/-- The reaction estimate obtained by integrating a clipped weak test.
+The upper bound on the test pairing is the only input from the weak equation. -/
+theorem weakClipIntegral {M : Type*} [MeasurableSpace M] (μ : Measure M)
+    (z : M → ℝ) (dz : M → V) (B : M → V →L[ℝ] V) (b : M → V) (c : M → ℝ)
+    {ell δ e X : ℝ} (hell : 0 < ell) (hδ : 0 < δ)
+    (hc : ∀ᵐ x ∂μ, 0 ≤ c x)
+    (hB : ∀ᵐ x ∂μ, ell * ‖dz x‖ ^ 2 ≤ ⟪B x (dz x), dz x⟫)
+    (hm : Integrable (fun x => c x * |z x|) μ)
+    (ha : Integrable (fun x => c x + ‖b x‖ ^ 2 / (2 * ell)) μ)
+    (ht : Integrable (fun x => clipPairing δ (z x) (dz x) (B x) (b x) (c x)) μ)
+    (hweak : (∫ x, clipPairing δ (z x) (dz x) (B x) (b x) (c x) ∂μ) ≤ e * X / δ) :
+    (∫ x, c x * |z x| ∂μ) ≤ δ * (∫ x, c x + ‖b x‖ ^ 2 / (2 * ell) ∂μ) + e * X / δ := by
+  have hi := integral_mono_ae hm (ht.add (ha.const_mul δ)) (by
+    filter_upwards [hc, hB] with x hx hBx
+    exact weakClipPoint (z x) (dz x) (B x) (b x) hx hell hδ hBx)
+  simp only [Pi.add_apply] at hi
+  rw [integral_add ht (ha.const_mul δ), integral_const_mul] at hi
+  exact hi.trans ((add_le_add_left hweak _).trans_eq (add_comm _ _))
+
+/-- The truncation contracts the energy norm by the reciprocal of its
+scale. The statement concerns the explicit gradient representative. -/
+theorem clipDifferentialEnergy {M : Type*} [MeasurableSpace M] (μ : Measure M)
+    (z : M → ℝ) (dz : M → V) {δ : ℝ} (hδ : 0 < δ)
+    (hz : Measurable z) (hdz : Integrable (fun x => ‖dz x‖ ^ 2) μ) :
+    Real.sqrt (∫ x, ‖clipDifferential δ (z x) (dz x)‖ ^ 2 ∂μ) ≤
+      Real.sqrt (∫ x, ‖dz x‖ ^ 2 ∂μ) / δ := by
+  let S := {x | |z x| < δ}
+  let G (x : M) := (1 / δ) ^ 2 * ‖dz x‖ ^ 2
+  have hS : MeasurableSet S := measurableSet_lt (continuous_abs.measurable.comp hz) measurable_const
+  have hG : Integrable G μ := hdz.const_mul _
+  have hrep : (fun x => ‖clipDifferential δ (z x) (dz x)‖ ^ 2) = S.indicator G := by
+    funext x
+    by_cases h : |z x| < δ
+    · rw [Set.indicator_of_mem (show x ∈ S from h)]
+      simp [clipDifferential, h, norm_smul, mul_pow, G]
+    · rw [Set.indicator_of_notMem (show x ∉ S from h)]
+      simp [clipDifferential, h]
+  have hle : S.indicator G ≤ G := by
+    intro x
+    by_cases hx : x ∈ S
+    · rw [Set.indicator_of_mem hx]
+    · rw [Set.indicator_of_notMem hx]
+      unfold G
+      positivity
+  have hi := Real.sqrt_le_sqrt (integral_mono (hG.indicator hS) hG hle)
+  rw [hrep]
+  unfold G at hi
+  rw [integral_const_mul, Real.sqrt_mul (sq_nonneg _),
+    Real.sqrt_sq (by positivity : (0 : ℝ) ≤ 1 / δ), one_div_mul_eq_div] at hi
+  exact hi
+
+/-- Apply the dual residual estimate to the clipped gradient explicitly. -/
+theorem clipPairingBound {M : Type*} [MeasurableSpace M] (μ : Measure M)
+    (z : M → ℝ) (dz : M → V) (B : M → V →L[ℝ] V) (b : M → V) (c : M → ℝ)
+    {δ e : ℝ} (hδ : 0 < δ) (he : 0 ≤ e)
+    (hz : Measurable z) (hdz : Integrable (fun x => ‖dz x‖ ^ 2) μ)
+    (hdual : |∫ x, clipPairing δ (z x) (dz x) (B x) (b x) (c x) ∂μ| ≤
+      e * Real.sqrt (∫ x, ‖clipDifferential δ (z x) (dz x)‖ ^ 2 ∂μ)) :
+    (∫ x, clipPairing δ (z x) (dz x) (B x) (b x) (c x) ∂μ) ≤
+      e * Real.sqrt (∫ x, ‖dz x‖ ^ 2 ∂μ) / δ := by
+  rw [mul_div_assoc]
+  exact (le_abs_self _).trans (hdual.trans
+    (mul_le_mul_of_nonneg_left (clipDifferentialEnergy μ z dz hδ hz hdz) he))
+
+end
+end Penrose.FixedPoint
+
+namespace Penrose.FixedPoint
+
+open Set Filter
+open scoped Topology
+
+/-- A family of elliptic operators with compact drift. Uniformity of the
+residual estimate and continuity on fixed test vectors give a bounded
+continuous solution map on the entire space of trials. -/
+theorem scalarFamily {X S F : Type} [TopologicalSpace X]
+    [NormedAddCommGroup S] [NormedSpace ℝ S] [CompleteSpace S]
+    [NormedAddCommGroup F] [NormedSpace ℝ F]
+    (B : X → S ≃L[ℝ] F) (K : X → S →L[ℝ] F) (f : X → F)
+    (hk : ∀ x, IsCompactOperator (K x))
+    (hc : ∀ z, Continuous (fun x => B x z + K x z))
+    (hf : Continuous f) {R : ℝ} (hb : ∀ x, ‖f x‖ ≤ R)
+    {ell Γ : ℝ} (he : 0 < ell) (hg : 0 ≤ Γ)
+    (hres : ∀ x z, ell * ‖z‖ ≤ ‖B x z + K x z‖ +
+      Γ * ‖B x z + K x z‖ ^ (1 / 5 : ℝ) * ‖z‖ ^ (4 / 5 : ℝ)) :
+    ∃ z : X → S, Continuous z ∧ (∀ x, B x (z x) + K x (z x) = f x) ∧
+      ∀ x, ‖z x‖ ≤ ((ell + 1 + Γ) / ell) ^ 5 * R := by
+  have hlin (x : X) := scalarSolve (B x) (K x) (hk x) he hg (hres x)
+  have hx (x : X) : ∃ y, B x y + K x y = f x := ((hlin x).1 (f x)).exists
+  obtain ⟨z, hz⟩ := Classical.axiomOfChoice hx
+  let L (x : X) : S →L[ℝ] F := (B x).toContinuousLinearMap + K x
+  have heq (x) : L x (z x) = f x := hz x
+  have hbound (x : X) (s : S) : ‖s‖ ≤ ((ell + 1 + Γ) / ell) ^ 5 * ‖L x s‖ :=
+    (hlin x).2 (L x s) s rfl
+  refine ⟨z, scalarContinuous L f z heq hc hf hbound, hz, fun x => ?_⟩
+  exact ((hlin x).2 _ _ (hz x)).trans (mul_le_mul_of_nonneg_left (hb x) (by positivity))
+
+/-- A Caccioppoli estimate on exterior annuli makes the entire family
+of graph loads compact in the dual norm. Only the core truncations of
+the load operator are required to be compact. -/
+theorem graphLoadCompact {X H D : Type}
+    [NormedAddCommGroup H] [NormedSpace ℝ H]
+    [NormedAddCommGroup D] [NormedSpace ℝ D]
+    (r : X → H) (source : X → D)
+    (cut : ℕ → D →L[ℝ] H) (hcut : ∀ j, IsCompactOperator (cut j))
+    {L : ℝ} (hs : ∀ x, ‖source x‖ ≤ L)
+    (tail shell : X → ℕ → ℝ) (t : ℕ → ℝ) {B C : ℝ} (hC : 0 < C)
+    (hdecr : ∀ x, Antitone (tail x)) (hshell : ∀ x j, 0 ≤ shell x j)
+    (hbudget : ∀ x N, (∑ j ∈ Finset.range N, shell x j) ≤ B)
+    (ht : Tendsto t atTop (𝓝 0))
+    (hcacc : ∀ x j, tail x (j+1) ≤ C * (shell x j ^ (1/3 : ℝ) + t j))
+    (htrunc : ∀ x j, ‖r x - cut j (source x)‖ ^ 2 ≤ tail x j) :
+    TotallyBounded (range r) := by
+  apply totallyBoundedOfApproximations
+  intro ε hε
+  obtain ⟨j, hj⟩ := uniformDyadicTail tail shell t hC hdecr hshell hbudget ht hcacc
+    (ε ^ 2) (sq_pos_of_pos hε)
+  refine ⟨fun x => cut j (source x), compactOperatorRange (cut j) (hcut j) source hs, ?_⟩
+  intro x
+  exact (sq_lt_sq₀ (norm_nonneg _) hε.le).mp ((htrunc x j).trans_lt (hj x))
+
+/-- Compact families of scalar values and graph loads determine a
+compact family of heights, even for nonlinear graph equations. -/
+private theorem compactResponse {X E H : Type}
+    [NormedAddCommGroup E] [CompleteSpace E] [NormedAddCommGroup H] [CompleteSpace H]
+    (z : X → E) (r : X → H) (G : E × H → H)
+    (hz : TotallyBounded (range z)) (hr : TotallyBounded (range r))
+    (hG : Continuous G) : TotallyBounded (range (fun x => (z x, G (z x, r x)))) := by
+  have h₁ : IsCompact (closure (range z)) :=
+    isCompact_iff_totallyBounded_isComplete.mpr ⟨hz.closure, isClosed_closure.isComplete⟩
+  have h₂ : IsCompact (closure (range r)) :=
+    isCompact_iff_totallyBounded_isComplete.mpr ⟨hr.closure, isClosed_closure.isComplete⟩
+  have h := (h₁.prod h₂).image (continuous_fst.prodMk hG)
+  apply h.totallyBounded.subset
+  rintro _ ⟨x, rfl⟩
+  exact ⟨(z x, r x), ⟨subset_closure (mem_range_self x), subset_closure (mem_range_self x)⟩, rfl⟩
+
+
+section WeakEnd
+
+open MeasureTheory
+open scoped ENNReal
+
+variable {M V : Type*} [MeasurableSpace M] [NormedAddCommGroup V] [InnerProductSpace ℝ V]
+
+/-- The estimate is for a weak gradient dv. The only equation input is the
+pairing against θ²v, whose derivative is written out on the left. -/
+theorem weakEndEstimate (μ : Measure M) (shell outer : Set M)
+    (v θ : M → ℝ) (dv dθ : M → V) (B : M → V →L[ℝ] V)
+    {ell Λ F R C V₀ : ℝ} (hell : 0 < ell)
+    (hR : 0 < R) (hV : 0 ≤ V₀) (hs : MeasurableSet shell) (ho : MeasurableSet outer)
+    (hfinite : μ shell < ⊤) (hvol : μ.real shell ≤ V₀ * R ^ 3)
+    (hv : Measurable v) (h6 : Integrable (fun t => |v t| ^ 6) μ)
+    (hgrad : Measurable (fun t => ‖dθ t‖))
+    (hdecay : ∀ t ∈ shell, ‖dθ t‖ ≤ C / R)
+    (hsupp : ∀ t ∉ shell, dθ t = 0) (hone : ∀ t ∈ outer, θ t = 1)
+    (hc : ∀ᵐ t ∂μ, ell * ‖dv t‖ ^ 2 ≤ inner ℝ (B t (dv t)) (dv t))
+    (hB : ∀ᵐ t ∂μ, ‖B t‖ ≤ Λ)
+    (ha : Integrable (fun t => (θ t * ‖dv t‖) ^ 2) μ)
+    (hr : Integrable (fun t => inner ℝ (B t (dv t))
+       ((θ t)^2 • dv t + (2 * θ t * v t) • dθ t)) μ)
+    (hweak : (∫ t, inner ℝ (B t (dv t))
+       ((θ t)^2 • dv t + (2 * θ t * v t) • dθ t) ∂μ) ≤ F) :
+    (∫ t in outer, ‖dv t‖ ^ 2 ∂μ) ≤ 2 * F / ell +
+      4 * Λ ^ 2 / ell ^ 2 * (C ^ 2 * V₀ ^ (2/3 : ℝ) *
+        (∫ t in shell, |v t| ^ 6 ∂μ) ^ (1/3 : ℝ)) := by
+  obtain ⟨hi, hcut⟩ := annulusCutoffHolder μ shell v (fun t => ‖dθ t‖)
+    hR hV hs hfinite hvol hv h6.integrableOn hgrad
+    (fun t ht => by simpa only [abs_of_nonneg (norm_nonneg _)] using hdecay t ht)
+  let b (t : M) := |v t| * ‖dθ t‖
+  have hsq : (fun t => |v t| ^ 2 * |‖dθ t‖| ^ 2) = fun t => (b t)^2 := by
+    funext t
+    simp [b, mul_pow]
+  rw [hsq] at hi hcut
+  have hbzero (t) (ht : t ∉ shell) : b t ^ 2 = 0 := by simp [b, hsupp t ht]
+  have hball : Integrable (fun t => (b t) ^ 2) μ := by
+    have hid : shell.indicator (fun t => b t ^ 2) = fun t => b t ^ 2 :=
+      Set.indicator_eq_self.mpr fun t ht => by
+        by_contra hn
+        exact ht (hbzero t hn)
+    rw [← hid]
+    exact hi.integrable_indicator hs
+  rw [setIntegral_eq_integral_of_forall_compl_eq_zero hbzero] at hcut
+  have henergy := annulusEnergy μ (fun t => θ t * ‖dv t‖) b _ hell ha hball hr
+    (by
+      filter_upwards [hc, hB] with t h₁ h₂
+      exact cutoffEllipticPoint (B t) (dv t) (dθ t) (θ t) (v t) h₁ h₂) hweak hcut
+  calc
+    _ = ∫ t in outer, (θ t * ‖dv t‖) ^ 2 ∂μ := by
+      apply setIntegral_congr_fun ho
+      intro t ht
+      simp [hone t ht]
+    _ ≤ ∫ t, (θ t * ‖dv t‖) ^ 2 ∂μ :=
+      setIntegral_le_integral ha (Eventually.of_forall fun _ => sq_nonneg _)
+    _ ≤ _ := henergy
+
+/-- The sixth-power masses on successive shells telescope. -/
+theorem shellMassBudget (μ : Measure M) (U : ℕ → Set M)
+    (ho : ∀ j, MeasurableSet (U j)) (hn : Antitone U)
+    (v : M → ℝ) (hv : Integrable (fun t => |v t| ^ 6) μ) (N : ℕ) :
+    (∑ j ∈ Finset.range N, ∫ t in U j \ U (j+1), |v t| ^ 6 ∂μ) ≤
+      ∫ t, |v t| ^ 6 ∂μ := by
+  let w (j : ℕ) := ∫ t in U j, |v t| ^ 6 ∂μ
+  have hz (j : ℕ) : (∫ t in U j \ U (j+1), |v t| ^ 6 ∂μ) = w j - w (j+1) :=
+    setIntegral_sdiff (ho (j+1)) hv.integrableOn (hn (Nat.le_succ j))
+  simp_rw [hz]
+  rw [Finset.sum_range_sub']
+  exact (sub_le_self _ (integral_nonneg fun _ => by positivity)).trans
+    (setIntegral_le_integral hv (Eventually.of_forall fun _ => by positivity))
+
+end WeakEnd
+
+
+/-- M is the reaction-weighted absolute mass. The first test varies over
+all positive truncation thresholds. The second estimate interpolates the
+drift on its compact support with the scalar energy bound. -/
+structure ClippingEstimates {X S : Type} [NormedAddCommGroup S] [InnerProductSpace ℝ S]
+    (B K : X → S →L[ℝ] S) (ell : ℝ) where
+  coercive : ∀ x z, ell * ‖z‖ ^ 2 ≤ inner ℝ (B x z) z
+  mass : X → S → ℝ
+  nonneg : ∀ x z, 0 ≤ mass x z
+  cost : ℝ
+  factor : ℝ
+  costNonneg : 0 ≤ cost
+  factorNonneg : 0 ≤ factor
+  clip : ∀ x z, ∀ δ : ℝ, 0 < δ →
+    mass x z ≤ cost * δ + ‖B x z + K x z‖ * ‖z‖ / δ
+  interpolate : ∀ x z,
+    ‖K x z‖ ≤ factor * mass x z ^ (2/5 : ℝ) * ‖z‖ ^ (3/5 : ℝ)
+
+noncomputable def ClippingEstimates.constant {X S : Type}
+    [NormedAddCommGroup S] [InnerProductSpace ℝ S]
+    {B K : X → S →L[ℝ] S} {ell : ℝ} (c : ClippingEstimates B K ell) : ℝ :=
+  c.factor * (c.cost + 1) ^ (2/5 : ℝ)
+
+/-- Obtain a continuous family of solutions and a common inverse bound
+without assuming invertibility of either of the input operators. -/
+theorem clippedScalarFamily {X S : Type} [TopologicalSpace X]
+    [NormedAddCommGroup S] [InnerProductSpace ℝ S] [CompleteSpace S]
+    (B K : X → S →L[ℝ] S) (f : X → S)
+    (hk : ∀ x, IsCompactOperator (K x))
+    (hc : ∀ z, Continuous (fun x => B x z + K x z))
+    (hf : Continuous f) {R : ℝ} (hb : ∀ x, ‖f x‖ ≤ R)
+    {ell : ℝ} (hell : 0 < ell) (c : ClippingEstimates B K ell) :
+    ∃ z : X → S, Continuous z ∧ (∀ x, B x (z x) + K x (z x) = f x) ∧
+      ∀ x, ‖z x‖ ≤ ((ell + 1 + c.constant) / ell) ^ 5 * R := by
+  choose L hL using fun x => coerciveEquiv (B x) hell (c.coercive x)
+  have hΓ : 0 ≤ c.constant :=
+    mul_nonneg c.factorNonneg (Real.rpow_nonneg (add_nonneg c.costNonneg zero_le_one) _)
+  have hcont (z : S) : Continuous (fun x => L x z + K x z) := by
+    simp_rw [hL]
+    exact hc z
+  have hres (x : X) (z : S) :
+      ell * ‖z‖ ≤ ‖L x z + K x z‖ +
+        c.constant * ‖L x z + K x z‖ ^ (1 / 5 : ℝ) * ‖z‖ ^ (4 / 5 : ℝ) := by
+    rw [hL]
+    refine (coerciveResidual (B x) (K x) hell (c.coercive x) z).trans ?_
+    exact add_le_add le_rfl (clippedDrift (norm_nonneg _) (norm_nonneg _) (norm_nonneg _)
+      (c.nonneg x z) c.costNonneg c.factorNonneg (c.clip x z) (c.interpolate x z))
+  obtain ⟨z, hz, hsol, hbound⟩ := scalarFamily L K f hk hcont hf hb hell hΓ hres
+  simp_rw [hL] at hsol
+  exact ⟨z, hz, hsol, hbound⟩
+
+
+section ScalarFields
+
+open MeasureTheory
+
+/-- A realization of the principal and drift forms on a scalar energy
+space. The truncation is specified by its value and weak gradient only.
+Coercivity, clipping and the interpolation estimate are derived below. -/
+structure ScalarFields {X S M : Type} [MeasurableSpace M]
+    [NormedAddCommGroup S] [InnerProductSpace ℝ S]
+    (V : Type) [NormedAddCommGroup V] [InnerProductSpace ℝ V]
+    (μ : Measure M) (B K : X → S →L[ℝ] S) (ell : ℝ) where
+  v : S → M → ℝ
+  dv : S → M → V
+  diffusion : X → M → V →L[ℝ] V
+  drift : X → M → V
+  reaction : X → M → ℝ
+  sob : ℝ
+  upper : ℝ
+  lower : ℝ
+  C : ℝ
+  sobNonneg : 0 ≤ sob
+  upperNonneg : 0 ≤ upper
+  lowerPos : 0 < lower
+  costNonneg : 0 ≤ C
+  vMeas : ∀ z, Measurable (v z)
+  energyInt : ∀ z, Integrable (fun t => ‖dv z t‖ ^ 2) μ
+  energy : ∀ z, (∫ t, ‖dv z t‖ ^ 2 ∂μ) = ‖z‖ ^ 2
+  sixth : ∀ z, Integrable (fun t => |v z t| ^ 6) μ
+  sobolev : ∀ z, (∫ t, |v z t| ^ 6 ∂μ) ≤ (sob * ‖z‖) ^ 6
+  elliptic : ∀ x z, ∀ᵐ t ∂μ, ell * ‖dv z t‖ ^ 2 ≤ inner ℝ (diffusion x t (dv z t)) (dv z t)
+  nonneg : ∀ x, ∀ᵐ t ∂μ, 0 ≤ reaction x t
+  driftBound : ∀ x, ∀ᵐ t ∂μ, ‖drift x t‖ ≤ upper
+  support : ∀ x, ∀ᵐ t ∂μ, ‖drift x t‖ = 0 ∨ lower ≤ reaction x t
+  measurable : ∀ x z, AEStronglyMeasurable (fun t => ‖drift x t‖ * v z t) μ
+  mass : ∀ x z, Integrable (fun t => reaction x t * |v z t|) μ
+  costInt : ∀ x, Integrable (fun t => reaction x t + ‖drift x t‖ ^ 2 / (2 * ell)) μ
+  cost : ∀ x, (∫ t, reaction x t + ‖drift x t‖ ^ 2 / (2 * ell) ∂μ) ≤ C
+  principalInt : ∀ x z y, Integrable (fun t =>
+    inner ℝ (diffusion x t (dv z t)) (dv y t) + reaction x t * v z t * v y t) μ
+  principal : ∀ x z y, inner ℝ (B x z) y =
+    ∫ t, inner ℝ (diffusion x t (dv z t)) (dv y t) + reaction x t * v z t * v y t ∂μ
+  driftInt : ∀ x z y, Integrable (fun t => inner ℝ (v z t • drift x t) (dv y t)) μ
+  lowerOrder : ∀ x z y, inner ℝ (K x z) y =
+    ∫ t, inner ℝ (v z t • drift x t) (dv y t) ∂μ
+  truncate : ∀ z, ∀ δ : ℝ, 0 < δ → ∃ y : S,
+    (∀ᵐ t ∂μ, v y t = clipTest δ (v z t)) ∧
+    (∀ᵐ t ∂μ, dv y t = clipDifferential δ (v z t) (dv z t))
+
+variable {X S M V : Type} [MeasurableSpace M] [NormedAddCommGroup S] [InnerProductSpace ℝ S]
+  [NormedAddCommGroup V] [InnerProductSpace ℝ V] {μ : Measure M}
+  {B K : X → S →L[ℝ] S} {ell : ℝ}
+
+private theorem ScalarFields.coercive (d : ScalarFields V μ B K ell) (x : X) (z : S) :
+    ell * ‖z‖ ^ 2 ≤ inner ℝ (B x z) z := by
+  rw [d.principal, ← d.energy z, ← integral_const_mul]
+  apply integral_mono_ae ((d.energyInt z).const_mul _) (d.principalInt x z z)
+  filter_upwards [d.elliptic x z, d.nonneg x] with t he hc
+  exact he.trans (le_add_of_nonneg_right (by rw [mul_assoc, ← sq]; exact mul_nonneg hc (sq_nonneg _)))
+
+private theorem ScalarFields.interpolate (d : ScalarFields V μ B K ell) (x : X) (z : S) :
+    ‖K x z‖ ≤ d.upper * (1 / d.lower) ^ (2/5 : ℝ) * d.sob ^ (3/5 : ℝ) *
+      (∫ t, d.reaction x t * |d.v z t| ∂μ) ^ (2/5 : ℝ) * ‖z‖ ^ (3/5 : ℝ) := by
+  obtain ⟨hi, h⟩ := driftInterpolation μ (d.v z) (fun t => ‖d.drift x t‖) (d.reaction x)
+    d.upperNonneg d.lowerPos d.sobNonneg (norm_nonneg z)
+    ((d.driftBound x).mono fun _ ht => ⟨norm_nonneg _, ht⟩) (d.nonneg x) (d.support x)
+    (d.measurable x z) (d.mass x z) (d.sixth z) (d.sobolev z)
+  refine le_trans ?_ h
+  have hsq := rieszFieldEnergy μ d.dv (K x z) (fun t => d.v z t • d.drift x t) _ hi
+    (by
+      filter_upwards with t
+      simp only [norm_smul, Real.norm_eq_abs, mul_pow, sq_abs]
+      exact le_of_eq (mul_comm _ _))
+    (d.energyInt _) (d.energy _) (d.driftInt x z _) (d.lowerOrder x z _)
+  simpa only [Real.sqrt_sq (norm_nonneg _)] using Real.sqrt_le_sqrt hsq
+
+
+private theorem ScalarFields.clip (d : ScalarFields V μ B K ell) (hell : 0 < ell)
+    (x : X) (z : S) (δ : ℝ) (hδ : 0 < δ) :
+    (∫ t, d.reaction x t * |d.v z t| ∂μ) ≤
+      d.C * δ + ‖B x z + K x z‖ * ‖z‖ / δ := by
+  obtain ⟨y, hy, hdy⟩ := d.truncate z δ hδ
+  let g (t : M) := clipPairing δ (d.v z t) (d.dv z t) (d.diffusion x t)
+    (d.drift x t) (d.reaction x t)
+  have hrep : g =ᵐ[μ] fun t =>
+      (inner ℝ (d.diffusion x t (d.dv z t)) (d.dv y t) + d.reaction x t * d.v z t * d.v y t)
+      + inner ℝ (d.v z t • d.drift x t) (d.dv y t) := by
+    filter_upwards [hy, hdy] with t he hd
+    simp only [g, clipPairing, he, hd, inner_add_left]
+    ring
+  have hi : Integrable g μ :=
+    ((d.principalInt x z y).add (d.driftInt x z y)).congr hrep.symm
+  have hp : (∫ t, g t ∂μ) = inner ℝ (B x z + K x z) y := by
+    rw [integral_congr_ae hrep, integral_add (d.principalInt x z y) (d.driftInt x z y),
+      inner_add_left, d.principal, d.lowerOrder]
+  have hn : (∫ t, ‖clipDifferential δ (d.v z t) (d.dv z t)‖ ^ 2 ∂μ) = ‖y‖ ^ 2 := by
+    rw [← d.energy y]
+    exact integral_congr_ae (hdy.mono fun _ h => by simp only [h])
+  have htest := clipPairingBound μ (d.v z) (d.dv z) (d.diffusion x) (d.drift x)
+    (d.reaction x) hδ (norm_nonneg (B x z + K x z)) (d.vMeas z) (d.energyInt z)
+    (by
+      change |∫ t, g t ∂μ| ≤ _
+      rw [hp, hn, Real.sqrt_sq (norm_nonneg _)]
+      exact abs_real_inner_le_norm _ _)
+  rw [d.energy z, Real.sqrt_sq (norm_nonneg _)] at htest
+  have hclip := weakClipIntegral μ (d.v z) (d.dv z) (d.diffusion x) (d.drift x)
+    (d.reaction x) hell hδ (d.nonneg x) (d.elliptic x z) (d.mass x z) (d.costInt x) hi htest
+  refine hclip.trans (add_le_add ?_ le_rfl)
+  rw [mul_comm d.C]
+  exact mul_le_mul_of_nonneg_left (d.cost x) hδ.le
+
+/-- Realize all scalar inverse hypotheses by the weak form, a Sobolev
+bound and admissibility of the truncation in the scalar energy space. -/
+noncomputable def ScalarFields.estimates (d : ScalarFields V μ B K ell) (hell : 0 < ell) :
+    ClippingEstimates B K ell where
+  coercive := d.coercive
+  mass x z := ∫ t, d.reaction x t * |d.v z t| ∂μ
+  nonneg x z := integral_nonneg_of_ae ((d.nonneg x).mono fun _ h =>
+    mul_nonneg h (abs_nonneg _))
+  cost := d.C
+  factor := d.upper * (1 / d.lower) ^ (2/5 : ℝ) * d.sob ^ (3/5 : ℝ)
+  costNonneg := d.costNonneg
+  factorNonneg := by
+    have hu := d.upperNonneg
+    have hl := d.lowerPos
+    have hs := d.sobNonneg
+    positivity
+  clip := d.clip hell
+  interpolate := d.interpolate
+
+
+end ScalarFields
+
+
+open MeasureTheory
+
+/-- Pointwise realization of the Riesz operator. G records a height and
+its weak gradient in a measurable orthonormal frame. W transforms the
+gradient and keeps the height component. -/
+structure HeightForm {E H M V : Type} [NormedAddCommGroup E]
+    [NormedAddCommGroup H] [InnerProductSpace ℝ H]
+    [MeasurableSpace M] [NormedAddCommGroup V] [InnerProductSpace ℝ V]
+    (μ : Measure M) (G : H → M → V) (W : E → M → V → V) (A : E → H → H) where
+  m : ℝ
+  L : ℝ
+  mpos : 0 < m
+  Lpos : 0 < L
+  sub : ∀ x y, ∀ᵐ t ∂μ, G (x-y) t = G x t - G y t
+  integrable : ∀ x, Integrable (fun t => ‖G x t‖ ^ 2) μ
+  energy : ∀ x, (∫ t, ‖G x t‖ ^ 2 ∂μ) = ‖x‖ ^ 2
+  pairIntegrable : ∀ e x z, Integrable (fun t => inner ℝ (W e t (G x t)) (G z t)) μ
+  represents : ∀ e x z, inner ℝ (A e x) z = ∫ t, inner ℝ (W e t (G x t)) (G z t) ∂μ
+  measurable : ∀ e x, AEStronglyMeasurable (fun t => W e t (G x t)) μ
+  vanishes : ∀ᵐ t ∂μ, ∀ e, W e t 0 = 0
+  monotone : ∀ᵐ t ∂μ, ∀ e u v, m * ‖u-v‖ ^ 2 ≤ inner ℝ (W e t u - W e t v) (u-v)
+  lipschitz : ∀ᵐ t ∂μ, ∀ e u v, ‖W e t u - W e t v‖ ≤ L * ‖u-v‖
+  pointwise : ∀ x, ∀ {e : E} {s : ℕ → E}, Tendsto s atTop (𝓝 e) →
+    ∃ φ : ℕ → ℕ, StrictMono φ ∧ ∀ᵐ t ∂μ,
+      Tendsto (fun n => W (s (φ n)) t (G x t)) atTop (𝓝 (W e t (G x t)))
+
+/-- The nonlinear inverse used by the coupled map is obtained from
+pointwise inequalities and subsequential convergence of the flux. -/
+theorem heightFormSelection {E H M V : Type} [NormedAddCommGroup E]
+    [NormedAddCommGroup H] [InnerProductSpace ℝ H] [CompleteSpace H]
+    [MeasurableSpace M] [NormedAddCommGroup V] [InnerProductSpace ℝ V]
+    {μ : Measure M} {G : H → M → V} {W : E → M → V → V} {A : E → H → H}
+    (a : HeightForm μ G W A) :
+    ∃ solver : E × H → H, Continuous solver ∧ ∀ p, A p.1 (solver p) = p.2 := by
+  have bounds (e : E) := graphOperatorBounds μ G (W e) (A e) a.Lpos.le a.sub
+    a.integrable a.energy (a.pairIntegrable e) (a.represents e)
+    (a.monotone.mono fun _ h => h e) (a.lipschitz.mono fun _ h => h e)
+  have growth : ∀ᵐ t ∂μ, ∀ e v, ‖W e t v‖ ≤ a.L * ‖v‖ := by
+    filter_upwards [a.lipschitz, a.vanishes] with t h hz
+    intro e v
+    simpa only [hz e, sub_zero] using h e v 0
+  refine heightSelection A a.mpos a.Lpos (fun e => (bounds e).1) (fun e => (bounds e).2) ?_
+  intro x
+  exact graphParameterContinuous μ G W A x a.integrable a.energy
+    (fun e => a.pairIntegrable e x) (fun e => a.represents e x)
+    (fun e => a.measurable e x) growth (a.pointwise x)
+
+
+/-- The estimates used to remove the spatial truncation of the load.
+They are imposed only for pairs (trial, scalar) solving the frozen
+linear equation. No assertion about fixed points occurs here. -/
+structure ExteriorEstimates {X S H D : Type}
+    [NormedAddCommGroup H] [InnerProductSpace ℝ H]
+    [NormedAddCommGroup D] [InnerProductSpace ℝ D] [CompleteSpace D]
+    (solves : X → S → Prop) (source : X × S → D) (obs : H →L[ℝ] D) where
+  projection : ℕ → D →L[ℝ] D
+  symmetric : ∀ j, (projection j).adjoint = projection j
+  compact : ∀ j, IsCompactOperator ((projection j).comp obs)
+  contraction : ‖obs‖ ≤ 1
+  bound : ℝ
+  bounded : ∀ x z, solves x z → ‖source (x, z)‖ ≤ bound
+  tail : S → ℕ → ℝ
+  shell : S → ℕ → ℝ
+  error : ℕ → ℝ
+  cost : ℝ
+  budget : ℝ
+  positive : 0 < cost
+  vanishes : Tendsto error atTop (𝓝 0)
+  decreasing : ∀ z, Antitone (tail z)
+  nonneg : ∀ z j, 0 ≤ shell z j
+  summable : ∀ x z, solves x z → ∀ N, (∑ j ∈ Finset.range N, shell z j) ≤ budget
+  caccioppoli : ∀ x z, solves x z → ∀ j,
+    tail z (j+1) ≤ cost * (shell z j ^ (1/3 : ℝ) + error j)
+  truncation : ∀ x z, solves x z → ∀ j,
+    ‖source (x, z) - projection j (source (x, z))‖ ^ 2 ≤ tail z j
+
+
+
+section ExteriorFields
+
+open scoped ENNReal
+
+/-- Weak tests supported past the compact drift and reaction terms.
+The observation is restriction of the height to its value. Multiplying
+that observation by each core projection is the local Rellich input. -/
+structure EndGeometry {X S H D M V : Type} [MeasurableSpace M]
+    [NormedAddCommGroup H] [InnerProductSpace ℝ H]
+    [NormedAddCommGroup S] [InnerProductSpace ℝ S]
+    [NormedAddCommGroup D] [InnerProductSpace ℝ D] [CompleteSpace D]
+    [NormedAddCommGroup V] [InnerProductSpace ℝ V]
+    {μ : Measure M} {B K : X → S →L[ℝ] S} {ell : ℝ}
+    (d : ScalarFields V μ B K ell) (f : X → S) (source : X × S → D) (obs : H →L[ℝ] D) where
+  projection : ℕ → D →L[ℝ] D
+  symmetric : ∀ j, (projection j).adjoint = projection j
+  contraction : ‖obs‖ ≤ 1
+  bound : ℝ
+  boundNonneg : 0 ≤ bound
+  bounded : ∀ x z, ‖source (x, z)‖ ≤ bound * (1 + ‖z‖)
+  U : ℕ → Set M
+  measurable : ∀ j, MeasurableSet (U j)
+  nested : Antitone U
+  radius : ℕ → ℝ
+  radPos : ∀ j, 0 < radius j
+  volumeFactor : ℝ
+  volNonneg : 0 ≤ volumeFactor
+  finite : ∀ j, μ (U j \ U (j+1)) < ⊤
+  volumeGrowth : ∀ j, μ.real (U j \ U (j+1)) ≤ volumeFactor * radius j ^ 3
+  θ : ℕ → M → ℝ
+  dθ : ℕ → M → V
+  slope : ℝ
+  dθMeas : ∀ j, Measurable (fun t => ‖dθ j t‖)
+  decay : ∀ j t, t ∈ U j \ U (j+1) → ‖dθ j t‖ ≤ slope / radius j
+  support : ∀ j t, t ∉ U j \ U (j+1) → dθ j t = 0
+  one : ∀ j t, t ∈ U (j+1) → θ j t = 1
+  Λ : ℝ
+  upper : ∀ x, ∀ᵐ t ∂μ, ‖d.diffusion x t‖ ≤ Λ
+  cutoffEnergy : ∀ z j, Integrable (fun t => (θ j t * ‖d.dv z t‖) ^ 2) μ
+  error : ℕ → ℝ
+  errorNonneg : ∀ j, 0 ≤ error j
+  vanishes : Tendsto error atTop (𝓝 0)
+  disjoint : ∀ x j, ∀ᵐ t ∂μ, (θ j t = 0 ∧ dθ j t = 0) ∨
+    (d.reaction x t = 0 ∧ d.drift x t = 0)
+  test : ∀ x z j, ∃ y : S, (∀ᵐ t ∂μ, d.v y t = θ j t ^ 2 * d.v z t) ∧
+    (∀ᵐ t ∂μ, d.dv y t = (θ j t)^2 • d.dv z t + (2 * θ j t * d.v z t) • dθ j t) ∧
+    inner ℝ (f x) y ≤ error j * ‖z‖
+  weight : ℝ
+  weightNonneg : 0 ≤ weight
+  sourceTail : ∀ x z j, ‖source (x, z) - projection j (source (x, z))‖ ^ 2 ≤
+      weight * ∫ t in U j, ‖d.dv z t‖ ^ 2 ∂μ
+
+/-- End geometry with the compactness of the core observations established. -/
+structure EndFields {X S H D M V : Type} [MeasurableSpace M]
+    [NormedAddCommGroup H] [InnerProductSpace ℝ H]
+    [NormedAddCommGroup S] [InnerProductSpace ℝ S]
+    [NormedAddCommGroup D] [InnerProductSpace ℝ D] [CompleteSpace D]
+    [NormedAddCommGroup V] [InnerProductSpace ℝ V]
+    {μ : Measure M} {B K : X → S →L[ℝ] S} {ell : ℝ}
+    (d : ScalarFields V μ B K ell) (f : X → S) (source : X × S → D) (obs : H →L[ℝ] D)
+    extends EndGeometry d f source obs where
+  compact : ∀ j, IsCompactOperator ((projection j).comp obs)
+
+variable {X S H D M V : Type} [MeasurableSpace M]
+    [NormedAddCommGroup H] [InnerProductSpace ℝ H]
+    [NormedAddCommGroup S] [InnerProductSpace ℝ S]
+    [NormedAddCommGroup D] [InnerProductSpace ℝ D] [CompleteSpace D]
+    [NormedAddCommGroup V] [InnerProductSpace ℝ V]
+    {μ : Measure M} {B K : X → S →L[ℝ] S} {ell : ℝ}
+    {d : ScalarFields V μ B K ell} {f : X → S}
+    {source : X × S → D} {obs : H →L[ℝ] D}
+
+private theorem EndFields.pairing (a : EndFields d f source obs)
+    (x : X) (z : S) (hx : B x z + K x z = f x) (j : ℕ) :
+    let r := fun t => inner ℝ (d.diffusion x t (d.dv z t))
+      ((a.θ j t)^2 • d.dv z t + (2 * a.θ j t * d.v z t) • a.dθ j t)
+    Integrable r μ ∧ (∫ t, r t ∂μ) ≤ a.error j * ‖z‖ := by
+  intro r
+  obtain ⟨y, hval, hgrad, hrhs⟩ := a.test x z j
+  have heq : r =ᵐ[μ] fun t =>
+      (inner ℝ (d.diffusion x t (d.dv z t)) (d.dv y t) + d.reaction x t * d.v z t * d.v y t)
+      + inner ℝ (d.v z t • d.drift x t) (d.dv y t) := by
+    filter_upwards [hval, hgrad, a.disjoint x j] with t hv hg hs
+    rcases hs with ⟨ht, hd⟩ | ⟨hc, hb⟩
+    · simp [r, hv, hg, ht, hd]
+    · simp [r, hg, hc, hb]
+  refine ⟨((d.principalInt x z y).add (d.driftInt x z y)).congr heq.symm, ?_⟩
+  rw [integral_congr_ae heq, integral_add (d.principalInt x z y) (d.driftInt x z y),
+    ← d.principal, ← d.lowerOrder, ← inner_add_left, hx]
+  exact hrhs
+
+/-- The only uniform scalar bound required here is supplied by the
+clipped inverse. The annulus crossing index can vary with the trial. -/
+noncomputable def EndFields.estimates (a : EndFields d f source obs)
+    (hell : 0 < ell) {Z : ℝ} (hZ : 0 ≤ Z) :
+    ExteriorEstimates (fun x z => B x z + K x z = f x ∧ ‖z‖ ≤ Z) source obs := by
+  let L := a.weight * (2 / ell)
+  let R := a.weight * (4 * a.Λ ^ 2 / ell ^ 2 * (a.slope ^ 2 * a.volumeFactor ^ (2/3 : ℝ)))
+  have hvol := a.volNonneg
+  have hw := a.weightNonneg
+  have hL : 0 ≤ L := by unfold L; positivity
+  have hR : 0 ≤ R := by unfold R; positivity
+  refine {
+    projection := a.projection, symmetric := a.symmetric, compact := a.compact,
+    contraction := a.contraction, bound := a.bound * (1+Z),
+    bounded := fun x z hx => (a.bounded x z).trans
+      (mul_le_mul_of_nonneg_left (add_le_add le_rfl hx.2) a.boundNonneg)
+    tail := fun z j => a.weight * ∫ t in a.U j, ‖d.dv z t‖ ^ 2 ∂μ
+    shell := fun z j => ∫ t in a.U j \ a.U (j+1), |d.v z t| ^ 6 ∂μ
+    error := fun j => a.error j * Z
+    cost := 1 + L + R
+    budget := (d.sob * Z)^6
+    positive := by positivity
+    vanishes := by simpa only [zero_mul] using a.vanishes.mul_const Z
+    decreasing := ?_, nonneg := ?_, summable := ?_, caccioppoli := ?_
+    truncation := fun x z _ => a.sourceTail x z }
+  · intro z i j hij
+    apply mul_le_mul_of_nonneg_left _ hw
+    exact setIntegral_mono_set (d.energyInt z).integrableOn
+      (Eventually.of_forall fun _ => sq_nonneg _)
+      (Eventually.of_forall fun _ hx => a.nested hij hx)
+  · intro z j
+    exact integral_nonneg fun _ => by positivity
+  · intro x z hx N
+    refine (shellMassBudget μ a.U a.measurable a.nested (d.v z) (d.sixth z) N).trans
+      ((d.sobolev z).trans ?_)
+    exact pow_le_pow_left₀ (mul_nonneg d.sobNonneg (norm_nonneg _))
+      (mul_le_mul_of_nonneg_left hx.2 d.sobNonneg) _
+  · intro x z hx j
+    obtain ⟨hi, hwk⟩ := a.pairing x z hx.1 j
+    have h := weakEndEstimate μ (a.U j \ a.U (j+1)) (a.U (j+1))
+      (d.v z) (a.θ j) (d.dv z) (a.dθ j) (d.diffusion x) hell (a.radPos j) hvol
+      (MeasurableSet.diff (a.measurable j) (a.measurable (j+1))) (a.measurable (j+1)) (a.finite j)
+      (a.volumeGrowth j) (d.vMeas z) (d.sixth z) (a.dθMeas j) (a.decay j)
+      (a.support j) (a.one j) (d.elliptic x z) (a.upper x) (a.cutoffEnergy z j)
+      hi (hwk.trans (mul_le_mul_of_nonneg_left hx.2 (a.errorNonneg j)))
+    let s := (∫ t in a.U j \ a.U (j+1), |d.v z t| ^ 6 ∂μ) ^ (1/3 : ℝ)
+    have hs : 0 ≤ s := Real.rpow_nonneg (integral_nonneg fun _ => by positivity) _
+    refine (mul_le_mul_of_nonneg_left h hw).trans ?_
+    calc
+      _ = R * s + L * (a.error j * Z) := by unfold R L s; ring
+      _ ≤ (1 + L + R) * s + (1 + L + R) * (a.error j * Z) :=
+        add_le_add (mul_le_mul_of_nonneg_right (by linarith) hs)
+          (mul_le_mul_of_nonneg_right (by linarith) (mul_nonneg (a.errorNonneg j) hZ))
+      _ = _ := (mul_add _ _ _).symm
+
+end ExteriorFields
+
+/-- Existence of a simultaneous scalar and height solution. The scalar
+operator acts on S and the trial scalar is stored in a weaker space E.
+The load receives the new scalar in S. The nonlinear height operator
+uses only its image in E. Compactness and continuity of the resulting
+iteration are conclusions of the proof. -/
+theorem coupledSolve {S E H D M V V₀ : Type}
+    [NormedAddCommGroup V₀] [InnerProductSpace ℝ V₀]
+    [MeasurableSpace M] [NormedAddCommGroup V] [InnerProductSpace ℝ V]
+    [NormedAddCommGroup S] [InnerProductSpace ℝ S] [CompleteSpace S]
+    [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
+    [NormedAddCommGroup H] [InnerProductSpace ℝ H] [CompleteSpace H]
+    [NormedAddCommGroup D] [InnerProductSpace ℝ D] [CompleteSpace D]
+    (e : S →L[ℝ] E) (he : IsCompactOperator e)
+    (B K : E × H → S →L[ℝ] S) (f : E × H → S)
+    (hk : ∀ x, IsCompactOperator (K x))
+    (hc : ∀ z, Continuous (fun x => B x z + K x z))
+    (hf : Continuous f) {R : ℝ} (hb : ∀ x, ‖f x‖ ≤ R)
+    {ell : ℝ} (hell : 0 < ell) {μ : Measure M} (scalar : ScalarFields V₀ μ B K ell)
+    {G : H → M → V} {W : E → M → V → V}
+    (A : E → H → H) (form : HeightForm μ G W A)
+    (source : (E × H) × S → D) (hs : Continuous source)
+    (obs : H →L[ℝ] D)
+    (fields : EndFields scalar f source obs) :
+    ∃ z : S, ∃ h : H, B (e z, h) z + K (e z, h) z = f (e z, h) ∧
+      A (e z) h = obs.adjoint (source ((e z, h), z)) ∧
+      ‖z‖ ≤ ((ell + 1 + (scalar.estimates hell).constant) / ell) ^ 5 * R := by
+  let clip := scalar.estimates hell
+  obtain ⟨u, hu, hsol, hub⟩ := clippedScalarFamily B K f hk hc hf hb hell clip
+  have hbound := (norm_nonneg _).trans (hub 0)
+  let d := fields.estimates hell hbound
+  have huPair (x) := And.intro (hsol x) (hub x)
+  obtain ⟨G, hG, hresp⟩ := heightFormSelection form
+  let y (x : E × H) := e (u x)
+  let load (x : E × H) := source (x, u x)
+  let r (x : E × H) := obs.adjoint (load x)
+  have hy : Continuous y := e.continuous.comp hu
+  have hr : Continuous r := obs.adjoint.continuous.comp (hs.comp (continuous_id.prodMk hu))
+  have cy : TotallyBounded (range y) := compactOperatorRange e he u hub
+  let cut (j : ℕ) := ((d.projection j).comp obs).adjoint
+  have htrunc (x : E × H) (j : ℕ) :
+      ‖r x - cut j (load x)‖ ^ 2 ≤ d.tail (u x) j := by
+    unfold r cut
+    rw [ContinuousLinearMap.adjoint_comp, d.symmetric j, ContinuousLinearMap.comp_apply,
+        ← map_sub]
+    have hj : ‖obs.adjoint‖ ≤ 1 := by
+      rw [ContinuousLinearMap.adjoint.norm_map]
+      exact d.contraction
+    have hn (w : D) : ‖obs.adjoint w‖ ≤ ‖w‖ :=
+      (obs.adjoint.le_opNorm w).trans (mul_le_of_le_one_left (norm_nonneg w) hj)
+    exact (pow_le_pow_left₀ (norm_nonneg _) (hn _) 2).trans (d.truncation x _ (huPair x) j)
+  have cr : TotallyBounded (range r) :=
+    graphLoadCompact r load cut (fun j => compactAdjoint _ (d.compact j))
+      (fun x => d.bounded x _ (huPair x))
+      (fun x => d.tail (u x)) (fun x => d.shell (u x)) d.error d.positive
+      (fun x => d.decreasing (u x)) (fun x => d.nonneg (u x))
+      (fun x => d.summable x _ (huPair x)) d.vanishes
+      (fun x => d.caccioppoli x _ (huPair x)) htrunc
+  let T (x : E × H) := (y x, G (y x, r x))
+  have hT : Continuous T := hy.prodMk (hG.comp (hy.prodMk hr))
+  obtain ⟨x, hx⟩ := schauderCompactRange T hT (compactResponse y r G cy cr hG)
+  have hx1 := congrArg Prod.fst hx
+  have hp : (e (u x), x.2) = x := Prod.ext hx1 rfl
+  have hh : G (e (u x), r x) = x.2 := congrArg Prod.snd hx
+  refine ⟨u x, x.2, ?_, ?_, hub x⟩
+  · rw [hp]
+    exact hsol x
+  · rw [hp]
+    have hs' : A (e (u x)) (G (e (u x), r x)) = r x := hresp (e (u x), r x)
+    rw [hh] at hs'
+    exact hs'
+
+
+end Penrose.FixedPoint
+
+namespace Penrose.Rellich
+
+open MeasureTheory
+
+/-- A normalized nonnegative kernel with arbitrarily small spatial support.
+The mass of the unnormalized cone is positive because it is positive at 0. -/
+theorem localKernel (r : ℝ) (hr : 0 < r) :
+    ∃ (φ : Chart3 → ℝ) (L : ℝ), Continuous φ ∧ HasCompactSupport φ ∧
+      (∀ x, 0 ≤ φ x) ∧ (∫ x, φ x) = 1 ∧ (∀ x, r ≤ ‖x‖ → φ x = 0) ∧ 0 < L ∧
+      (∀ x y, |φ x - φ y| ≤ L * dist x y) := by
+  let k (x : Chart3) := max (r - ‖x‖) 0
+  have hk : Continuous k := (continuous_const.sub continuous_norm).max continuous_const
+  have hnonneg : 0 ≤ k := fun _ => le_max_right _ _
+  have hzero (x : Chart3) (hx : r ≤ ‖x‖) : k x = 0 :=
+    max_eq_right (sub_nonpos.mpr hx)
+  have hcomp : HasCompactSupport k := by
+    apply HasCompactSupport.intro (isCompact_closedBall (0 : Chart3) r)
+    intro x hx
+    rw [Metric.mem_closedBall, dist_zero_right] at hx
+    exact hzero x (le_of_not_ge hx)
+  have hcenter : k 0 ≠ 0 := by
+    simpa [k, max_eq_left hr.le] using hr.ne'
+  let m : ℝ := ∫ x, k x
+  have hm : 0 < m := hk.integral_pos_of_hasCompactSupport_nonneg_nonzero hcomp hnonneg hcenter
+  have hL : 0 < m⁻¹ := inv_pos.mpr hm
+  refine ⟨fun x => m⁻¹ * k x, m⁻¹, continuous_const.mul hk,
+    hcomp.mul_left (f := fun _ => m⁻¹), fun x => mul_nonneg hL.le (hnonneg x),
+    ?_, ?_, hL, ?_⟩
+  · rw [integral_const_mul]
+    exact inv_mul_cancel₀ hm.ne'
+  · intro x hx
+    change m⁻¹ * k x = 0
+    rw [hzero x hx, mul_zero]
+  · intro x y
+    rw [← mul_sub, abs_mul, abs_of_pos hL]
+    apply mul_le_mul_of_nonneg_left _ hL.le
+    calc
+      |k x - k y| ≤ |(r - ‖x‖) - (r - ‖y‖)| := abs_max_sub_max_le_abs _ _ _
+      _ = |‖y‖ - ‖x‖| := by rw [sub_sub_sub_cancel_left]
+      _ ≤ ‖y - x‖ := abs_norm_sub_norm_le y x
+      _ = dist x y := by rw [← dist_eq_norm, dist_comm]
+
+end Penrose.Rellich
+
+namespace Penrose.Rellich
+
+open MeasureTheory Set Filter
+
+/-- Integrate the derivative along the entire translated segment. Young's
+inequality against the total increment gives the unit-interval square bound. -/
+private theorem translateSegment (f : Chart3 → ℝ) (hf : ContDiff ℝ 1 f) (x z : Chart3) :
+    (f (x + z) - f x) ^ 2 ≤
+      ‖z‖ ^ 2 * ∫ t in Ioc (0 : ℝ) 1, ‖fderiv ℝ f (x + t • z)‖ ^ 2 := by
+  let a := f (x + z) - f x
+  let u (t : ℝ) := x + t • z
+  let J (t : ℝ) := fderiv ℝ f (u t) z
+  let E (t : ℝ) := ‖fderiv ℝ f (u t)‖ ^ 2
+  have hu (t : ℝ) : HasDerivAt u z t := by
+    simpa only [u, one_smul] using ((hasDerivAt_id' t).smul_const z).const_add x
+  have huc : Continuous u := continuous_iff_continuousAt.mpr fun t => (hu t).continuousAt
+  have hF := (contDiff_one_iff_fderiv.mp hf).2.comp huc
+  have hJ : Continuous J := hF.clm_apply continuous_const
+  have hE : Continuous E := hF.norm.pow 2
+  have hd (t : ℝ) : HasDerivAt (f ∘ u) (J t) t :=
+    ((contDiff_one_iff_fderiv.mp hf).1 (u t)).hasFDerivAt.comp_hasDerivAt t (hu t)
+  have hi : (∫ t in (0 : ℝ)..1, J t) = a := by
+    rw [intervalIntegral.integral_eq_sub_of_hasDerivAt (f := f ∘ u)
+      (fun t _ => hd t) (hJ.intervalIntegrable _ _)]
+    simp [u, a]
+  have hleft : Continuous (fun t => 2 * a * J t) := continuous_const.mul hJ
+  have hright : Continuous (fun t => a ^ 2 + ‖z‖ ^ 2 * E t) :=
+    continuous_const.add (continuous_const.mul hE)
+  have hpoint (t : ℝ) : 2 * a * J t ≤ a ^ 2 + ‖z‖ ^ 2 * E t := by
+    have h := pow_le_pow_left₀ (norm_nonneg _) ((fderiv ℝ f (u t)).le_opNorm z) 2
+    rw [Real.norm_eq_abs, sq_abs, mul_pow, mul_comm] at h
+    change J t ^ 2 ≤ ‖z‖ ^ 2 * E t at h
+    nlinarith only [h, sq_nonneg (a - J t)]
+  have h := intervalIntegral.integral_mono (μ := volume) zero_le_one
+    (hleft.intervalIntegrable _ _) (hright.intervalIntegrable _ _) hpoint
+  rw [intervalIntegral.integral_const_mul, hi,
+    intervalIntegral.integral_add (f := fun _ => a ^ 2) (g := fun t => ‖z‖ ^ 2 * E t)
+      intervalIntegrable_const
+      ((continuous_const.mul hE).intervalIntegrable _ _),
+    intervalIntegral.integral_const, sub_zero, one_smul,
+    intervalIntegral.integral_const_mul, intervalIntegral.integral_of_le zero_le_one] at h
+  change a ^ 2 ≤ ‖z‖ ^ 2 * ∫ t in Ioc (0 : ℝ) 1, E t
+  linarith only [h]
+
+/-- The squared L² translation modulus of a compactly supported C¹ function
+is bounded by its full derivative energy times the squared displacement. -/
+theorem translateEnergy (f : Chart3 → ℝ) (hf : ContDiff ℝ 1 f)
+    (hc : HasCompactSupport f) (z : Chart3) :
+    (∫ x, (f (x + z) - f x) ^ 2) ≤ ‖z‖ ^ 2 * ∫ x, ‖fderiv ℝ f x‖ ^ 2 := by
+  let E (x : Chart3) := ‖fderiv ℝ f x‖ ^ 2
+  let B (x : Chart3) (t : ℝ) := E (x + t • z)
+  let s := Ioc (0 : ℝ) 1
+  have hE : Continuous E := (contDiff_one_iff_fderiv.mp hf).2.norm.pow 2
+  have hEc : HasCompactSupport E :=
+    (hc.fderiv ℝ).norm.comp_left (g := fun y : ℝ => y ^ 2) (by norm_num)
+  have hi : Integrable E volume := hE.integrable_of_hasCompactSupport hEc
+  have hB : Continuous (Function.uncurry B) :=
+    hE.comp (continuous_fst.add (continuous_snd.smul continuous_const))
+  have hprod : Integrable (Function.uncurry B) (volume.prod (volume.restrict s)) := by
+    apply (integrable_prod_iff' hB.aestronglyMeasurable).mpr
+    constructor
+    · exact Eventually.of_forall fun t =>
+        (measurePreserving_add_right volume (t • z)).integrable_comp_of_integrable hi
+    · have he (t : ℝ) : (∫ x, ‖B x t‖) = ∫ x, ‖E x‖ :=
+        integral_add_right_eq_self (fun x => ‖E x‖) (t • z)
+      simp only [Function.uncurry_apply_pair, he]
+      exact integrableOn_const (by simp [s, Real.volume_Ioc])
+  calc
+    _ ≤ ∫ x, ‖z‖ ^ 2 * ∫ t in s, B x t :=
+      integral_mono_of_nonneg (Eventually.of_forall fun _ => sq_nonneg _)
+        (hprod.integral_prod_left.const_mul _) (Eventually.of_forall fun x =>
+          translateSegment f hf x z)
+    _ = ‖z‖ ^ 2 * ∫ t in s, ∫ x, B x t := by
+      rw [integral_const_mul, integral_integral_swap hprod]
+    _ = ‖z‖ ^ 2 * ∫ x, E x := by
+      have he (t : ℝ) : (∫ x, B x t) = ∫ x, E x := integral_add_right_eq_self E (t • z)
+      simp_rw [he]
+      rw [setIntegral_const]
+      simp [s, Real.volume_real_Ioc]
+
+end Penrose.Rellich
+
+namespace Penrose.Rellich
+
+open MeasureTheory
+
+/-- A common L¹ bound on the inputs gives both a uniform Lipschitz constant
+and a uniform bound for the regularized functions on the whole chart. -/
+theorem kernelRegularity (f φ : Chart3 → ℝ) (hf : Continuous f) (hφ : Continuous φ)
+    (hfc : HasCompactSupport f) (hφc : HasCompactSupport φ)
+    {L B A : ℝ} (hL : 0 ≤ L) (hB : 0 ≤ B)
+    (hlip : ∀ x y, |φ x - φ y| ≤ L * dist x y) (hmax : ∀ x, |φ x| ≤ B)
+    (hA : (∫ x, |f x|) ≤ A) :
+    (∀ x y : Chart3, |(∫ z, φ z * f (x + z)) - (∫ z, φ z * f (y + z))| ≤
+      L * A * dist x y) ∧
+      ∀ x : Chart3, |∫ z, φ z * f (x + z)| ≤ B * A := by
+  have hfi : Integrable f := hf.integrable_of_hasCompactSupport hfc
+  have shifted (x : Chart3) :
+      (∫ z, φ z * f (x + z)) = ∫ u, φ (u - x) * f u := by
+    simpa only [add_sub_cancel_left] using
+      (integral_add_left_eq_self (μ := volume) (fun u => φ (u - x) * f u) x)
+  have hi (x : Chart3) : Integrable (fun u => φ (u - x) * f u) :=
+    ((hφ.comp (continuous_id.sub continuous_const)).mul hf).integrable_of_hasCompactSupport
+      (hfc.mul_left (f := fun u => φ (u - x)))
+  constructor
+  · intro x y
+    rw [shifted x, shifted y, ← integral_sub (hi x) (hi y)]
+    calc
+      _ ≤ ∫ u, |φ (u - x) * f u - φ (u - y) * f u| := abs_integral_le_integral_abs
+      _ ≤ ∫ u, (L * dist x y) * |f u| := by
+        refine integral_mono ((hi x).sub (hi y)).abs (hfi.abs.const_mul _) ?_
+        intro u
+        dsimp only
+        rw [← sub_mul, abs_mul]
+        exact mul_le_mul_of_nonneg_right
+          (by simpa only [dist_sub_left] using hlip (u - x) (u - y)) (abs_nonneg _)
+      _ ≤ L * A * dist x y := by
+        rw [integral_const_mul, mul_right_comm L A]
+        exact mul_le_mul_of_nonneg_left hA (mul_nonneg hL dist_nonneg)
+  · intro x
+    have hp : Integrable (fun z => φ z * f (x + z)) :=
+      (hφ.mul (hf.comp (continuous_const.add continuous_id))).integrable_of_hasCompactSupport
+        (hφc.mul_right (f' := fun z => f (x + z)))
+    calc
+      _ ≤ ∫ z, |φ z * f (x + z)| := abs_integral_le_integral_abs
+      _ ≤ ∫ z, B * |f (x + z)| := by
+        refine integral_mono hp.abs ((hfi.abs.comp_add_left x).const_mul B) ?_
+        intro z
+        dsimp only
+        rw [abs_mul]
+        exact mul_le_mul_of_nonneg_right (hmax z) (abs_nonneg _)
+      _ ≤ B * A := by
+        rw [integral_const_mul, integral_add_left_eq_self (fun u => |f u|) x]
+        exact mul_le_mul_of_nonneg_left hA hB
+
+/-- A compactly supported continuous kernel is bounded on the whole chart. -/
+theorem kernelUniformBound (φ : Chart3 → ℝ) (hφ : Continuous φ)
+    (hφc : HasCompactSupport φ) : ∃ B : ℝ, 0 ≤ B ∧ ∀ x, |φ x| ≤ B := by
+  obtain ⟨C, hC⟩ := hφc.exists_bound_of_continuousOn hφ.continuousOn
+  refine ⟨max 0 C, le_max_left _ _, fun x => ?_⟩
+  by_cases hx : x ∈ tsupport φ
+  · exact (Real.norm_eq_abs _).symm.le.trans ((hC x hx).trans (le_max_right _ _))
+  · rw [image_eq_zero_of_notMem_tsupport hx, abs_zero]
+    exact le_max_left _ _
+
+/-- Continuity of the smoothed function follows from its global
+Lipschitz estimate using the actual L¹ mass of the input. -/
+theorem kernelContinuous (f φ : Chart3 → ℝ) (hf : Continuous f) (hφ : Continuous φ)
+    (hfc : HasCompactSupport f) (hφc : HasCompactSupport φ)
+    {L : ℝ} (hL : 0 ≤ L) (hlip : ∀ x y, |φ x - φ y| ≤ L * dist x y) :
+    Continuous (fun x : Chart3 => ∫ z, φ z * f (x + z)) := by
+  obtain ⟨B, hB, hmax⟩ := kernelUniformBound φ hφ hφc
+  let A : ℝ := ∫ x, |f x|
+  have hA : 0 ≤ A := integral_nonneg (fun x => abs_nonneg (f x))
+  have h := (kernelRegularity f φ hf hφ hfc hφc hL hB hlip hmax (A := A) le_rfl).1
+  apply LipschitzWith.continuous (K := ⟨L * A, mul_nonneg hL hA⟩)
+  apply LipschitzWith.of_dist_le_mul
+  intro x y
+  rw [Real.dist_eq]
+  exact h x y
+
+end Penrose.Rellich
+
+namespace Penrose.Rellich
+
+open MeasureTheory Set Filter
+
+private theorem tangentSquare (b t y w : ℝ) (hw : 0 ≤ w) :
+    2 * (b - y) * (w * t) + (y ^ 2 - b ^ 2) * w ≤ w * (t - y) ^ 2 := by
+  have hs := mul_nonneg hw (sq_nonneg (t - b))
+  linarith only [hs]
+
+private theorem weightedVariance {M : Type*} [MeasurableSpace M] (μ : Measure M)
+    (g φ : M → ℝ) (y : ℝ) (hn : ∀ z, 0 ≤ φ z)
+    (hunit : (∫ z, φ z ∂μ) = 1)
+    (hi : Integrable φ μ) (hgi : Integrable (fun z => φ z * g z) μ)
+    (hsqi : Integrable (fun z => φ z * (g z - y) ^ 2) μ) :
+    (y - ∫ z, φ z * g z ∂μ) ^ 2 ≤ ∫ z, φ z * (g z - y) ^ 2 ∂μ := by
+  let b := ∫ z, φ z * g z ∂μ
+  have h1 := hgi.const_mul (2 * (b - y))
+  have h2 := hi.const_mul (y ^ 2 - b ^ 2)
+  have hle : (∫ z, 2 * (b - y) * (φ z * g z) + (y ^ 2 - b ^ 2) * φ z ∂μ) ≤
+      ∫ z, φ z * (g z - y) ^ 2 ∂μ :=
+    integral_mono (h1.add h2) hsqi (fun z => tangentSquare b (g z) y (φ z) (hn z))
+  rw [integral_add h1 h2, integral_const_mul, integral_const_mul, hunit] at hle
+  change (y - b) ^ 2 ≤ _
+  exact (show (y - b) ^ 2 = 2 * (b - y) * b + (y ^ 2 - b ^ 2) * 1 by ring).trans_le hle
+
+/-- A unit-mass nonnegative kernel bounds the pointwise approximation
+error by the weighted mean of the squared translation errors. -/
+private theorem kernelPointwiseError (f φ : Chart3 → ℝ)
+    (hf : Continuous f) (hφ : Continuous φ) (hcφ : HasCompactSupport φ)
+    (hn : ∀ z, 0 ≤ φ z) (hunit : (∫ z, φ z) = 1) (x : Chart3) :
+    (f x - ∫ z, φ z * f (x + z)) ^ 2 ≤ ∫ z, φ z * (f (x + z) - f x) ^ 2 := by
+  have ht : Continuous (fun z => f (x + z)) := hf.comp (continuous_const.add continuous_id)
+  have hd : Continuous (fun z => (f (x + z) - f x) ^ 2) := (ht.sub continuous_const).pow 2
+  apply weightedVariance volume (fun z => f (x + z)) φ (f x) hn hunit
+  · exact hφ.integrable_of_hasCompactSupport hcφ
+  · exact (hφ.mul ht).integrable_of_hasCompactSupport
+      (hcφ.mul_right (f' := fun z => f (x + z)))
+  · exact (hφ.mul hd).integrable_of_hasCompactSupport
+      (hcφ.mul_right (f' := fun z => (f (x + z) - f x) ^ 2))
+
+/-- Compactness in the two variables follows since a nonzero difference
+requires x or x + z to lie in the support of f and z in that of φ. -/
+private theorem kernelJointIntegrable (f φ : Chart3 → ℝ)
+    (hf : Continuous f) (hcf : HasCompactSupport f)
+    (hφ : Continuous φ) (hcφ : HasCompactSupport φ) :
+    Integrable (Function.uncurry (fun x z => φ z * (f (x + z) - f x) ^ 2))
+      ((volume : Measure Chart3).prod (volume : Measure Chart3)) := by
+  let shift : Chart3 × Chart3 → Chart3 := fun p => p.1 - p.2
+  let K := shift '' (tsupport f ×ˢ tsupport φ)
+  have hK : IsCompact K := (hcf.prod hcφ).image (continuous_fst.sub continuous_snd)
+  have hcont : Continuous (Function.uncurry (fun x z => φ z * (f (x + z) - f x) ^ 2)) :=
+    (hφ.comp continuous_snd).mul
+      (((hf.comp (continuous_fst.add continuous_snd)).sub (hf.comp continuous_fst)).pow 2)
+  apply hcont.integrable_of_hasCompactSupport
+  apply HasCompactSupport.intro ((hcf.union hK).prod hcφ)
+  rintro ⟨x, z⟩ hxz
+  change φ z * (f (x + z) - f x) ^ 2 = 0
+  by_cases hz : z ∈ tsupport φ
+  · have hx : x ∉ tsupport f := fun h => hxz ⟨Or.inl h, hz⟩
+    have hsum : x + z ∉ tsupport f := by
+      intro h
+      have hxK : x ∈ K := ⟨(x + z, z), ⟨h, hz⟩, add_sub_cancel_right x z⟩
+      exact hxz ⟨Or.inr hxK, hz⟩
+    simp [image_eq_zero_of_notMem_tsupport hx, image_eq_zero_of_notMem_tsupport hsum]
+  · rw [image_eq_zero_of_notMem_tsupport hz, zero_mul]
+
+/-- The squared error is integrable on the entire chart, so a compact
+restriction has mass bounded by its full-space integral. -/
+theorem kernelErrorIntegrable (f φ : Chart3 → ℝ)
+    (hf : Continuous f) (hcf : HasCompactSupport f)
+    (hφ : Continuous φ) (hcφ : HasCompactSupport φ)
+    (hn : ∀ z, 0 ≤ φ z) (hunit : (∫ z, φ z) = 1) :
+    Integrable (fun x => (f x - ∫ z, φ z * f (x + z)) ^ 2) := by
+  have hcont : Continuous (Function.uncurry (fun x z => φ z * f (x + z))) :=
+    (hφ.comp continuous_snd).mul (hf.comp (continuous_fst.add continuous_snd))
+  have hmean : StronglyMeasurable (fun x => ∫ z, φ z * f (x + z)) :=
+    hcont.stronglyMeasurable.integral_prod_right
+  have hmeas : AEStronglyMeasurable (fun x => (f x - ∫ z, φ z * f (x + z)) ^ 2) volume :=
+    ((hf.stronglyMeasurable.sub hmean).pow 2).aestronglyMeasurable
+  have hj := kernelJointIntegrable f φ hf hcf hφ hcφ
+  apply hj.integral_prod_left.mono' hmeas
+  filter_upwards with x
+  rw [Real.norm_of_nonneg (sq_nonneg _)]
+  exact kernelPointwiseError f φ hf hφ hcφ hn hunit x
+
+/-- A nonnegative kernel of unit mass supported at distance at most r
+has squared L² approximation error at most r² times the translation
+energy constant. -/
+theorem kernelError (f φ : Chart3 → ℝ)
+    (hf : Continuous f) (hcf : HasCompactSupport f)
+    (hφ : Continuous φ) (hcφ : HasCompactSupport φ)
+    (hn : ∀ z, 0 ≤ φ z) (hunit : (∫ z, φ z) = 1)
+    {r C : ℝ} (hr : 0 < r) (hC : 0 ≤ C)
+    (hsupp : ∀ z, r ≤ ‖z‖ → φ z = 0)
+    (htrans : ∀ z : Chart3, (∫ x, (f (x + z) - f x) ^ 2) ≤ ‖z‖ ^ 2 * C) :
+    (∫ x, (f x - ∫ z, φ z * f (x + z)) ^ 2) ≤ r ^ 2 * C := by
+  have hj := kernelJointIntegrable f φ hf hcf hφ hcφ
+  have hφi : Integrable φ := hφ.integrable_of_hasCompactSupport hcφ
+  have herr := kernelErrorIntegrable f φ hf hcf hφ hcφ hn hunit
+  calc
+    _ ≤ ∫ x, ∫ z, φ z * (f (x + z) - f x) ^ 2 :=
+      integral_mono herr hj.integral_prod_left (kernelPointwiseError f φ hf hφ hcφ hn hunit)
+    _ = ∫ z, ∫ x, φ z * (f (x + z) - f x) ^ 2 := integral_integral_swap hj
+    _ ≤ ∫ z, φ z * (r ^ 2 * C) := by
+      apply integral_mono hj.integral_prod_right (hφi.mul_const (r ^ 2 * C))
+      intro z
+      change (∫ x, φ z * (f (x + z) - f x) ^ 2) ≤ φ z * (r ^ 2 * C)
+      rw [integral_const_mul]
+      by_cases hz : r ≤ ‖z‖
+      · simp [hsupp z hz]
+      · have hsq : ‖z‖ ^ 2 ≤ r ^ 2 := by
+          rw [sq_le_sq, abs_of_nonneg (norm_nonneg _), abs_of_pos hr]
+          exact (lt_of_not_ge hz).le
+        exact mul_le_mul_of_nonneg_left
+          ((htrans z).trans (mul_le_mul_of_nonneg_right hsq hC)) (hn z)
+    _ = r ^ 2 * C := by rw [integral_mul_const, hunit, one_mul]
+
+end Penrose.Rellich
+
+namespace Penrose.Rellich
+
+open Metric Set
+
+/-- On a compact set, uniformly bounded functions with a common Lipschitz
+constant have a finite uniform net drawn from the family itself. -/
+theorem sampleNet {X Y : Type} [MetricSpace Y] (K : Set Y) (hc : IsCompact K)
+    (g : X → Y → ℝ) {L B : ℝ} (hL : 0 < L)
+    (hLip : ∀ i x y, |g i x - g i y| ≤ L * dist x y)
+    (hb : ∀ i, ∀ x ∈ K, |g i x| ≤ B) (ε : ℝ) (hε : 0 < ε) :
+    ∃ s : Set X, s.Finite ∧ ∀ i, ∃ j ∈ s, ∀ x ∈ K, |g i x - g j x| < ε := by
+  classical
+  have hδ : 0 < ε / 3 := by linarith
+  obtain ⟨T, hTK, hT, hcover⟩ := hc.finite_cover_balls (div_pos hδ hL)
+  let _ : Fintype ↥T := hT.fintype
+  let samples (i : X) (t : ↥T) := g i t.val
+  have hbox : Set.range samples ⊆ Icc (fun _ : ↥T => -B) (fun _ => B) := by
+    rintro _ ⟨i, rfl⟩
+    exact ⟨fun t => (abs_le.mp (hb i _ (hTK t.property))).1,
+      fun t => (abs_le.mp (hb i _ (hTK t.property))).2⟩
+  have htot : TotallyBounded (Set.range samples) := isCompact_Icc.totallyBounded.subset hbox
+  obtain ⟨U, hUr, hU, hnet⟩ := finite_approx_of_totallyBounded htot _ hδ
+  let _ : Fintype ↥U := hU.fintype
+  have hrep (w : ↥U) : ∃ i, samples i = w.val := hUr w.property
+  choose rep hrep using hrep
+  refine ⟨Set.range rep, Set.finite_range rep, ?_⟩
+  intro i
+  obtain ⟨v, hv, hiv⟩ := mem_iUnion₂.mp (hnet (Set.mem_range_self i))
+  let w : ↥U := ⟨v, hv⟩
+  let j := rep w
+  have hclose : dist (samples i) (samples j) < ε / 3 := by
+    rw [show samples j = v from hrep w]
+    exact mem_ball.mp hiv
+  refine ⟨j, Set.mem_range_self w, ?_⟩
+  intro x hx
+  obtain ⟨t, ht, hxt⟩ := mem_iUnion₂.mp (hcover hx)
+  have hscale : L * dist x t < ε / 3 := by
+    rw [mul_comm]
+    exact (lt_div_iff₀ hL).mp (mem_ball.mp hxt)
+  have hsample : dist (g i t) (g j t) < ε / 3 :=
+    (dist_le_pi_dist (samples i) (samples j) ⟨t, ht⟩).trans_lt hclose
+  have hlocal (k : X) : dist (g k x) (g k t) < ε / 3 := by
+    rw [Real.dist_eq]
+    exact (hLip k x t).trans_lt hscale
+  rw [← Real.dist_eq]
+  refine (dist_triangle4_right (g i x) (g j x) (g i t) (g j t)).trans_lt ?_
+  linarith only [hlocal i, hlocal j, hsample]
+
+end Penrose.Rellich
+
+namespace Penrose.Rellich
+
+/-- Choose one representative for each attained tuple of approximants.
+The factor two in the triangle bound allows squared distances. -/
+theorem commonNet {I X : Type} [Fintype I] (d : I → X → X → ℝ)
+    (hs : ∀ i x y, d i x y = d i y x)
+    (ht : ∀ i x y z, d i x z ≤ 2 * (d i x y + d i y z))
+    (hnet : ∀ i, ∀ ε : ℝ, 0 < ε → ∃ s : Set X, s.Finite ∧ ∀ x, ∃ y ∈ s, d i x y < ε)
+    (ε : ℝ) (hε : 0 < ε) :
+    ∃ s : Set X, s.Finite ∧ ∀ x, ∃ y ∈ s, ∀ i, d i x y < ε := by
+  classical
+  have hsmall : 0 < ε / 4 := by linarith
+  let S (i : I) := Classical.choose (hnet i (ε / 4) hsmall)
+  have hS (i : I) : (S i).Finite ∧ ∀ x, ∃ y ∈ S i, d i x y < ε / 4 :=
+    Classical.choose_spec (hnet i (ε / 4) hsmall)
+  let _ : ∀ i, Fintype ↥(S i) := fun i => (hS i).1.fintype
+  have close (x : X) (i : I) : ∃ y : S i, d i x y < ε / 4 := by
+    obtain ⟨y, hy, hd⟩ := (hS i).2 x
+    exact ⟨⟨y, hy⟩, hd⟩
+  let code (x : X) (i : I) : S i := Classical.choose (close x i)
+  have approx (x : X) (i : I) : d i x (code x i) < ε / 4 :=
+    Classical.choose_spec (close x i)
+  let rep (z : Set.range code) : X := Classical.choose z.property
+  have realizes (z : Set.range code) : code (rep z) = z.val :=
+    Classical.choose_spec z.property
+  refine ⟨Set.range rep, Set.finite_range rep, ?_⟩
+  intro x
+  let z : Set.range code := ⟨code x, x, rfl⟩
+  refine ⟨rep z, ⟨z, rfl⟩, ?_⟩
+  intro i
+  have same : code (rep z) i = code x i := congrFun (realizes z) i
+  have hy := approx (rep z) i
+  rw [same, hs i (rep z)] at hy
+  exact (ht i x (code x i) (rep z)).trans_lt (by linarith only [approx x i, hy])
+
+end Penrose.Rellich
+
+namespace Penrose.Rellich
+
+open MeasureTheory Filter Set
+open scoped Topology
+
+variable {M : Type*} [MeasurableSpace M] {μ : Measure M}
+
+private theorem tailExponents : Real.HolderConjugate (3 / 2) 3 := by
+  rw [Real.holderConjugate_iff]
+  norm_num
+
+private theorem squareRpowThree (x : ℝ) : (x ^ 2) ^ (3 : ℝ) = |x| ^ 6 := by
+  rw [← sq_abs x, show (3 : ℝ) = ((3 : ℕ) : ℝ) by norm_num, Real.rpow_natCast, ← pow_mul]
+
+private theorem weightedPairLp {ω z : M → ℝ} (hz : Measurable z)
+    (h6 : Integrable (fun t => |z t| ^ 6) μ)
+    (hw : Measurable ω) (hn : ∀ t, 0 ≤ ω t)
+    (hω : Integrable (fun t => ω t ^ (3 / 2 : ℝ)) μ) :
+    MemLp ω (ENNReal.ofReal (3 / 2)) μ ∧
+      MemLp (fun t => z t ^ 2) (ENNReal.ofReal 3) μ := by
+  constructor
+  · apply (integrable_norm_rpow_iff hw.aestronglyMeasurable
+      (ENNReal.ofReal_ne_zero_iff.mpr (by norm_num : (0 : ℝ) < 3 / 2))
+      ENNReal.ofReal_ne_top).mp
+    simp only [Real.norm_of_nonneg (hn _), ENNReal.toReal_ofReal (by norm_num : (0 : ℝ) ≤ 3 / 2)]
+    exact hω
+  · apply (integrable_norm_rpow_iff (hz.pow_const (2 : ℕ)).aestronglyMeasurable
+      (ENNReal.ofReal_ne_zero_iff.mpr (by norm_num : (0 : ℝ) < 3))
+      ENNReal.ofReal_ne_top).mp
+    simp only [Real.norm_of_nonneg (sq_nonneg _),
+      ENNReal.toReal_ofReal (by norm_num : (0 : ℝ) ≤ 3), squareRpowThree]
+    exact h6
+
+/-- A weight in L^(3/2) gives a finite weighted square integral
+for every function in L⁶, on a measure space of arbitrary volume. -/
+theorem weightedSquareIntegrable {ω z : M → ℝ} (hz : Measurable z)
+    (h6 : Integrable (fun t => |z t| ^ 6) μ)
+    (hw : Measurable ω) (hn : ∀ t, 0 ≤ ω t)
+    (hω : Integrable (fun t => ω t ^ (3 / 2 : ℝ)) μ) :
+    Integrable (fun t => ω t * z t ^ 2) μ := by
+  obtain ⟨h₁, h₂⟩ := weightedPairLp hz h6 hw hn hω
+  let _ := tailExponents.ennrealOfReal
+  exact h₁.integrable_mul h₂
+
+/-- The full L⁶ norm controls the weighted L² error on each exterior.
+Only the weight is restricted on the right hand side. -/
+theorem weightedTailBound {ω z : M → ℝ} (hz : Measurable z)
+    (h6 : Integrable (fun t => |z t| ^ 6) μ)
+    (hw : Measurable ω) (hn : ∀ t, 0 ≤ ω t)
+    (hω : Integrable (fun t => ω t ^ (3 / 2 : ℝ)) μ) (s : Set M) :
+    (∫ t in s, ω t * z t ^ 2 ∂μ) ≤
+      (∫ t in s, ω t ^ (3 / 2 : ℝ) ∂μ) ^ (2 / 3 : ℝ) *
+        (∫ t, |z t| ^ 6 ∂μ) ^ (1 / 3 : ℝ) := by
+  obtain ⟨h₁, h₂⟩ := weightedPairLp hz h6 hw hn hω
+  have hh := integral_mul_le_Lp_mul_Lq_of_nonneg tailExponents
+    (Eventually.of_forall hn) (Eventually.of_forall fun t => sq_nonneg (z t))
+    (h₁.restrict s) (h₂.restrict s)
+  simp only [squareRpowThree, show (1 : ℝ) / (3 / 2) = 2 / 3 by norm_num] at hh
+  have h6pos : ∀ t, 0 ≤ |z t| ^ 6 := fun t => pow_nonneg (abs_nonneg _) _
+  have htail := setIntegral_le_integral (s := s) h6 (Eventually.of_forall h6pos)
+  exact hh.trans (mul_le_mul_of_nonneg_left
+    (Real.rpow_le_rpow (integral_nonneg h6pos) htail (by norm_num))
+    (Real.rpow_nonneg (integral_nonneg fun t => Real.rpow_nonneg (hn t) _) _))
+
+/-- On decreasing measurable exteriors which eventually miss almost every
+point, the weight factor in the L⁶ to weighted L² estimate tends to zero. -/
+theorem tailWeightTendsto {ω : M → ℝ} (hω : Integrable (fun t => ω t ^ (3 / 2 : ℝ)) μ)
+    (s : ℕ → Set M) (hs : ∀ n, MeasurableSet (s n)) (ha : Antitone s)
+    (he : ∀ᵐ t ∂μ, ∃ n, t ∉ s n) :
+    Tendsto (fun n => (∫ t in s n, ω t ^ (3 / 2 : ℝ) ∂μ) ^ (2 / 3 : ℝ)) atTop (𝓝 0) := by
+  let f (t : M) := ω t ^ (3 / 2 : ℝ)
+  have hlim : ∀ᵐ t ∂μ, Tendsto (fun n => (s n).indicator f t) atTop (𝓝 0) := by
+    filter_upwards [he] with t ht
+    obtain ⟨k, hk⟩ := ht
+    apply tendsto_const_nhds.congr'
+    filter_upwards [eventually_ge_atTop k] with n hnk
+    exact (indicator_of_notMem (fun hn => hk (ha hnk hn)) f).symm
+  have hbound (n : ℕ) : ∀ᵐ t ∂μ, ‖(s n).indicator f t‖ ≤ ‖f t‖ := by
+    filter_upwards with t
+    by_cases h : t ∈ s n <;> simp [h]
+  have h := tendsto_integral_of_dominated_convergence (μ := μ)
+    (F := fun n => (s n).indicator f) (f := fun _ => (0 : ℝ)) (fun t => ‖f t‖)
+    (fun n => (hω.indicator (hs n)).aestronglyMeasurable) hω.norm hbound hlim
+  simp only [integral_indicator (hs _), integral_zero] at h
+  exact h.rpow_const_nhds_zero (by norm_num : (0 : ℝ) < 2 / 3)
+
+end Penrose.Rellich
+
+namespace Penrose.Rellich
+
+/-- A dense family remains dense inside the open unit ball when restricted
+to members of norm strictly less than one. -/
+theorem denseSmoothBall {S X : Type} [NormedAddCommGroup S] (core : X → S)
+    (hd : DenseRange core) :
+    Metric.ball (0 : S) 1 ⊆ closure (Set.range (fun x : { x : X // ‖core x‖ < 1 } =>
+      core x.1)) := by
+  have hs : Metric.ball (0 : S) 1 ∩ Set.range core ⊆
+      Set.range (fun x : { x : X // ‖core x‖ < 1 } => core x.1) := by
+    rintro _ ⟨hx, x, rfl⟩
+    exact ⟨⟨x, by simpa only [Metric.mem_ball, dist_zero_right] using hx⟩, rfl⟩
+  intro y hy
+  exact closure_mono hs (Metric.isOpen_ball.inter_closure ⟨hy, hd y⟩)
+
+/-- Total boundedness of the image on a dense core of the open unit ball
+suffices for compactness on the whole normed domain. -/
+theorem compactOnDenseBall {S E X : Type} [NormedAddCommGroup S] [NormedSpace ℝ S]
+    [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
+    (T : S →L[ℝ] E) (core : X → S) (hd : DenseRange core)
+    (ht : TotallyBounded (Set.range (fun x : { x : X // ‖core x‖ < 1 } => T (core x.1)))) :
+    IsCompactOperator T := by
+  let A := Set.range (fun x : { x : X // ‖core x‖ < 1 } => core x.1)
+  have hA : TotallyBounded (T '' A) := by
+    apply ht.subset
+    rintro _ ⟨_, ⟨x, rfl⟩, rfl⟩
+    exact ⟨x, rfl⟩
+  have hsub : T '' Metric.ball (0 : S) 1 ⊆ closure (T '' A) :=
+    (Set.image_mono (denseSmoothBall core hd)).trans
+      (image_closure_subset_closure_image T.continuous)
+  apply (isCompactOperator_iff_isCompact_closure_image_ball T.toLinearMap one_pos).mpr
+  exact isCompact_iff_totallyBounded_isComplete.mpr
+    ⟨(hA.closure.subset hsub).closure, isClosed_closure.isComplete⟩
+
+end Penrose.Rellich
+
+namespace Penrose.Rellich
+
+open MeasureTheory Filter Set
+open scoped Topology
+
+variable {M X : Type*} [MeasurableSpace M] {μ : Measure M} {ω : M → ℝ}
+
+private theorem weightedDifferenceMajorant {w : ℝ} (hw : 0 ≤ w) (a b : ℝ) :
+    w * (a - b) ^ 2 ≤ 2 * (w * a ^ 2 + w * b ^ 2) := by
+  nlinarith only [mul_nonneg hw (sq_nonneg (a + b))]
+
+/-- Integrability of the weighted squared distance between any two
+members of an L⁶ family. A uniform norm bound is unnecessary here. -/
+theorem weightedDifferenceIntegrable (z : X → M → ℝ)
+    (hz : ∀ x, Measurable (z x)) (h6 : ∀ x, Integrable (fun t => |z x t| ^ 6) μ)
+    (hw : Measurable ω) (hn : ∀ t, 0 ≤ ω t)
+    (hω : Integrable (fun t => ω t ^ (3 / 2 : ℝ)) μ) (x y : X) :
+    Integrable (fun t => ω t * (z x t - z y t) ^ 2) μ := by
+  have hi (u : X) := weightedSquareIntegrable (hz u) (h6 u) hw hn hω
+  apply (((hi x).add (hi y)).const_mul 2).mono'
+    (hw.mul (((hz x).sub (hz y)).pow_const (2 : ℕ))).aestronglyMeasurable
+  filter_upwards with t
+  change ‖ω t * (z x t - z y t) ^ 2‖ ≤ 2 * (ω t * z x t ^ 2 + ω t * z y t ^ 2)
+  rw [Real.norm_of_nonneg (mul_nonneg (hn t) (sq_nonneg _))]
+  exact weightedDifferenceMajorant (hn t) (z x t) (z y t)
+
+/-- A single exterior makes every pairwise weighted square integral small.
+The uniform bound is on sixth moments with respect to the original measure. -/
+theorem uniformWeightedTail (z : X → M → ℝ) {B : ℝ}
+    (hz : ∀ x, Measurable (z x)) (h6 : ∀ x, Integrable (fun t => |z x t| ^ 6) μ)
+    (hB : ∀ x, (∫ t, |z x t| ^ 6 ∂μ) ≤ B)
+    (hw : Measurable ω) (hn : ∀ t, 0 ≤ ω t)
+    (hω : Integrable (fun t => ω t ^ (3 / 2 : ℝ)) μ)
+    (U : ℕ → Set M) (hs : ∀ n, MeasurableSet (U n)) (ha : Antitone U)
+    (he : ∀ᵐ t ∂μ, ∃ n, t ∉ U n) :
+    ∀ ε : ℝ, 0 < ε → ∃ n : ℕ, ∀ x y : X,
+      (∫ t in U n, ω t * (z x t - z y t) ^ 2 ∂μ) ≤ ε := by
+  intro ε hε
+  let R (n : ℕ) :=
+    (∫ t in U n, ω t ^ (3 / 2 : ℝ) ∂μ) ^ (2 / 3 : ℝ) * B ^ (1 / 3 : ℝ)
+  have hlim : Tendsto (fun n => 4 * R n) atTop (𝓝 0) := by
+    simpa only [R, zero_mul, mul_zero] using
+      ((tailWeightTendsto hω U hs ha he).mul_const (B ^ (1 / 3 : ℝ))).const_mul 4
+  obtain ⟨n, hsmall⟩ := (hlim.eventually_lt_const hε).exists
+  have hbound (x : X) : (∫ t in U n, ω t * z x t ^ 2 ∂μ) ≤ R n := by
+    apply (weightedTailBound (hz x) (h6 x) hw hn hω (U n)).trans
+    exact mul_le_mul_of_nonneg_left
+      (Real.rpow_le_rpow (integral_nonneg fun _ => pow_nonneg (abs_nonneg _) _) (hB x)
+        (by norm_num))
+      (Real.rpow_nonneg (integral_nonneg fun t => Real.rpow_nonneg (hn t) _) _)
+  refine ⟨n, fun x y => ?_⟩
+  have hi (u : X) : IntegrableOn (fun t => ω t * z u t ^ 2) (U n) μ :=
+    (weightedSquareIntegrable (hz u) (h6 u) hw hn hω).integrableOn
+  have hdiff := (weightedDifferenceIntegrable z hz h6 hw hn hω x y).integrableOn (s := U n)
+  calc
+    _ ≤ ∫ t in U n, 2 * (ω t * z x t ^ 2 + ω t * z y t ^ 2) ∂μ :=
+      integral_mono hdiff (((hi x).add (hi y)).const_mul 2)
+        (fun t => weightedDifferenceMajorant (hn t) (z x t) (z y t))
+    _ ≤ ε := by
+      rw [integral_const_mul, integral_add (hi x) (hi y)]
+      linarith only [hbound x, hbound y, hsmall]
+
+end Penrose.Rellich
+
+namespace Penrose.Rellich
+
+open MeasureTheory Set
+
+/-- Localizing a function to a chart gives global mass and energy bounds.
+The values of f outside the compact chart region are unrestricted. -/
+theorem localCutoffEnergy (J : Set Chart3) (χ f : Chart3 → ℝ)
+    (hJ : IsCompact J) (hχ : ContDiff ℝ 1 χ) (hs : tsupport χ ⊆ J)
+    (hf : ∀ x ∈ J, ContDiffAt ℝ 1 f x) {C A B : ℝ}
+    (hχ₀ : ∀ x ∈ J, |χ x| ≤ 1) (hχ₁ : ∀ x ∈ J, ‖fderiv ℝ χ x‖ ≤ C)
+    (hA : (∫ x in J, f x ^ 2) ≤ A)
+    (hB : (∫ x in J, ‖fderiv ℝ f x‖ ^ 2) ≤ B) :
+    HasCompactSupport (χ * f) ∧ ContDiff ℝ 1 (χ * f) ∧
+    (∫ x, |(χ * f) x|) ≤ volume.real J + A ∧
+    (∫ x, ‖fderiv ℝ (χ * f) x‖ ^ 2) ≤ 2 * (B + C ^ 2 * A) := by
+  have hsub : tsupport (χ * f) ⊆ J := tsupport_mul_subset_left.trans hs
+  have hc : HasCompactSupport (χ * f) := hJ.of_isClosed_subset (isClosed_tsupport _) hsub
+  have hd : ContDiff ℝ 1 (χ * f) := by
+    apply contDiff_iff_contDiffAt.mpr
+    intro x
+    by_cases hx : x ∈ J
+    · exact (hχ.contDiffAt).mul (hf x hx)
+    · exact (contDiffAt_const (c := (0 : ℝ))).congr_of_eventuallyEq
+        (notMem_tsupport_iff_eventuallyEq.mp (fun h => hx (hsub h)))
+  have hf₀ : ContinuousOn f J :=
+    fun x hx => (hf x hx).continuousAt.continuousWithinAt
+  have hf₁ : ContinuousOn (fderiv ℝ f) J :=
+    fun x hx => ((hf x hx).continuousAt_fderiv one_ne_zero).continuousWithinAt
+  have hfi : Integrable (fun x => f x ^ 2) (volume.restrict J) :=
+    ContinuousOn.integrableOn_compact hJ (hf₀.pow 2)
+  have hdi : Integrable (fun x => ‖fderiv ℝ f x‖ ^ 2) (volume.restrict J) :=
+    ContinuousOn.integrableOn_compact hJ (hf₁.norm.pow 2)
+  refine ⟨hc, hd, ?_, ?_⟩
+  · have hconst : Integrable (fun _ : Chart3 => (1 : ℝ)) (volume.restrict J) :=
+      integrableOn_const hJ.measure_ne_top
+    have hu : IntegrableOn (fun x => |(χ * f) x|) J volume :=
+      ContinuousOn.integrableOn_compact hJ hd.continuous.abs.continuousOn
+    calc
+      _ = ∫ x in J, |(χ * f) x| := by
+        refine (setIntegral_eq_integral_of_forall_compl_eq_zero ?_).symm
+        intro x hx
+        rw [image_eq_zero_of_notMem_tsupport (show x ∉ tsupport (χ * f) from
+          fun h => hx (hsub h)), abs_zero]
+      _ ≤ ∫ x in J, 1 + f x ^ 2 := by
+        refine setIntegral_mono_on hu (hconst.add hfi) hJ.measurableSet ?_
+        intro x hx
+        change |χ x * f x| ≤ 1 + f x ^ 2
+        rw [abs_mul]
+        have key := mul_le_mul_of_nonneg_right (hχ₀ x hx) (abs_nonneg (f x))
+        nlinarith only [key, sq_nonneg (|f x| - 1), sq_abs (f x), sq_nonneg (f x)]
+      _ ≤ volume.real J + A := by
+        rw [integral_add hconst hfi, setIntegral_const, smul_eq_mul, mul_one]
+        exact add_le_add_right hA _
+  · have hu : IntegrableOn (fun x => ‖fderiv ℝ (χ * f) x‖ ^ 2) J volume :=
+      ContinuousOn.integrableOn_compact hJ
+        (((hd.continuous_fderiv one_ne_zero).norm.pow 2).continuousOn)
+    have ht := hfi.const_mul (C ^ 2)
+    calc
+      _ = ∫ x in J, ‖fderiv ℝ (χ * f) x‖ ^ 2 := by
+        refine (setIntegral_eq_integral_of_forall_compl_eq_zero ?_).symm
+        intro x hx
+        rw [fderiv_of_notMem_tsupport ℝ (show x ∉ tsupport (χ * f) from
+          fun h => hx (hsub h)), norm_zero]
+        norm_num
+      _ ≤ ∫ x in J, 2 * (‖fderiv ℝ f x‖ ^ 2 + C ^ 2 * f x ^ 2) := by
+        refine setIntegral_mono_on hu ((hdi.add ht).const_mul 2) hJ.measurableSet ?_
+        intro x hx
+        have hn : ‖fderiv ℝ (χ * f) x‖ ≤ ‖fderiv ℝ f x‖ + |f x| * C := by
+          rw [fderiv_mul (hχ.differentiable one_ne_zero x) ((hf x hx).differentiableAt one_ne_zero)]
+          refine (norm_add_le _ _).trans ?_
+          rw [norm_smul, norm_smul, Real.norm_eq_abs, Real.norm_eq_abs]
+          exact add_le_add (mul_le_of_le_one_left (norm_nonneg _) (hχ₀ x hx))
+            (mul_le_mul_of_nonneg_left (hχ₁ x hx) (abs_nonneg _))
+        refine (pow_le_pow_left₀ (norm_nonneg _) hn 2).trans ?_
+        have hsq : (|f x| * C) ^ 2 = C ^ 2 * f x ^ 2 := by
+          rw [mul_pow, sq_abs, mul_comm]
+        rw [← hsq]
+        nlinarith only [sq_nonneg (‖fderiv ℝ f x‖ - |f x| * C)]
+      _ ≤ 2 * (B + C ^ 2 * A) := by
+        rw [integral_const_mul, integral_add hdi ht, integral_const_mul]
+        exact mul_le_mul_of_nonneg_left
+          (add_le_add hB (mul_le_mul_of_nonneg_left hA (sq_nonneg C))) (by norm_num)
+
+end Penrose.Rellich
+
+namespace Penrose.Rellich
+
+open MeasureTheory Set Filter
+
+/-- Control a weighted square integral on a compact chart patch by the
+Euclidean square integral of its representatives. The two upper bounds
+on density and weight are only needed on the given compact set. -/
+theorem patchIntegral {M : Type*} [TopologicalSpace M] [T2Space M]
+    [MeasurableSpace M] [BorelSpace M]
+    (μ : Measure M) (e : OpenPartialHomeomorph M Chart3) (K : Set Chart3)
+    (σ : Chart3 → ℝ) (ω u v : M → ℝ) (f g : Chart3 → ℝ) {D C : ℝ}
+    (hK : IsCompact K) (hsub : K ⊆ e.target)
+    (hvol : μ.restrict e.source = Measure.map e.symm
+      ((volume.restrict e.target).withDensity (fun y => ENNReal.ofReal (σ y))))
+    (hσ : Measurable σ) (hσ0 : ∀ y, 0 ≤ σ y) (hD : ∀ y ∈ K, σ y ≤ D)
+    (hω : ∀ x, 0 ≤ ω x) (hC : ∀ y ∈ K, ω (e.symm y) ≤ C)
+    (hint : IntegrableOn (fun x => ω x * (u x - v x) ^ 2) (e.source ∩ e ⁻¹' K) μ)
+    (hf : Continuous f) (hg : Continuous g)
+    (hfu : ∀ y ∈ K, f y = u (e.symm y)) (hgv : ∀ y ∈ K, g y = v (e.symm y)) :
+    (∫ x in e.source ∩ e ⁻¹' K, ω x * (u x - v x) ^ 2 ∂μ) ≤
+      D * C * (∫ y in K, (f y - g y) ^ 2) := by
+  classical
+  let S := e.source ∩ e ⁻¹' K
+  let F (x : M) := ω x * (u x - v x) ^ 2
+  let G (y : Chart3) := σ y * F (e.symm y)
+  have hS : MeasurableSet S := by
+    rw [show S = e.symm '' K from (e.symm_image_eq_source_inter_preimage hsub).symm]
+    exact (hK.image_of_continuousOn (e.continuousOn_symm.mono hsub)).measurableSet
+  have hm : AEMeasurable e.symm
+      ((volume.restrict e.target).withDensity (fun y => ENNReal.ofReal (σ y))) :=
+    (e.continuousOn_symm.aemeasurable e.open_target.measurableSet).mono_ac
+      (withDensity_absolutelyContinuous _ _)
+  have ha : AEStronglyMeasurable (S.indicator F) (μ.restrict e.source) :=
+    (hint.integrable_indicator hS).aestronglyMeasurable.mono_measure Measure.restrict_le_self
+  have hpoint (y : Chart3) (hy : y ∈ e.target) :
+      (ENNReal.ofReal (σ y)).toReal • S.indicator F (e.symm y) = K.indicator G y := by
+    rw [ENNReal.toReal_ofReal (hσ0 y), smul_eq_mul]
+    have hmem : e.symm y ∈ S ↔ y ∈ K := by
+      simp [S, e.map_target hy, e.right_inv hy]
+    by_cases hk : y ∈ K
+    · rw [indicator_of_mem (hmem.mpr hk), indicator_of_mem hk]
+    · rw [indicator_of_notMem (mt hmem.mp hk), indicator_of_notMem hk, mul_zero]
+  have hcomp : IntegrableOn (fun y => D * C * (f y - g y) ^ 2) K volume :=
+    ContinuousOn.integrableOn_compact hK
+      (continuous_const.mul ((hf.sub hg).pow 2)).continuousOn
+  calc
+    _ = ∫ x in e.source, S.indicator F x ∂μ := by
+      rw [setIntegral_indicator hS, inter_eq_self_of_subset_right
+        (show S ⊆ e.source from inter_subset_left)]
+    _ = ∫ y in e.target, (ENNReal.ofReal (σ y)).toReal • S.indicator F (e.symm y) := by
+      rw [hvol] at ha ⊢
+      rw [integral_map hm ha]
+      exact integral_withDensity_eq_integral_toReal_smul hσ.ennreal_ofReal
+        (Eventually.of_forall fun _ => ENNReal.ofReal_lt_top) _
+    _ = ∫ y in e.target, K.indicator G y :=
+      setIntegral_congr_fun e.open_target.measurableSet hpoint
+    _ = ∫ y in K, G y := by
+      rw [setIntegral_indicator hK.measurableSet, inter_eq_self_of_subset_right hsub]
+    _ ≤ ∫ y in K, D * C * (f y - g y) ^ 2 := by
+      apply setIntegral_mono_of_nonneg _ _ hcomp
+      · intro y _
+        exact mul_nonneg (hσ0 y) (mul_nonneg (hω _) (sq_nonneg _))
+      · intro y hy
+        change σ y * (ω (e.symm y) * (u (e.symm y) - v (e.symm y)) ^ 2) ≤
+          D * C * (f y - g y) ^ 2
+        rw [hfu y hy, hgv y hy, ← mul_assoc]
+        exact mul_le_mul_of_nonneg_right
+          (mul_le_mul (hD y hy) (hC y hy) (hω _) ((hσ0 y).trans (hD y hy))) (sq_nonneg _)
+    _ = _ := integral_const_mul _ _
+
+end Penrose.Rellich
+
+namespace Penrose.Rellich
+
+open Set Filter
+open scoped Topology Manifold ContDiff
+
+/-- Localize inside the target of a chart with a cutoff that is constant
+on a compact neighborhood and has bounded first derivative. -/
+theorem patchCutoff {M : Type*} [TopologicalSpace M]
+    (e : OpenPartialHomeomorph M Chart3) (t : M) (ht : t ∈ e.source) :
+    ∃ (K J : Set Chart3) (χ : Chart3 → ℝ) (L : ℝ),
+      IsCompact K ∧ IsCompact J ∧ K ⊆ J ∧ J ⊆ e.target ∧
+      t ∈ interior (e.source ∩ e ⁻¹' K) ∧ ContDiff ℝ 1 χ ∧ tsupport χ ⊆ J ∧
+      (∀ y ∈ K, χ y = 1) ∧ (∀ y ∈ J, |χ y| ≤ 1) ∧
+      (∀ y ∈ J, ‖fderiv ℝ χ y‖ ≤ L) := by
+  obtain ⟨U, hoU, hU, hu, hK⟩ := exists_open_between_and_isCompact_closure
+    isCompact_singleton e.open_target (singleton_subset_iff.mpr (e.map_source ht))
+  obtain ⟨V, hoV, hV, hv, hJ⟩ :=
+    exists_open_between_and_isCompact_closure hK e.open_target hu
+  have hsep : Disjoint Vᶜ (closure U) := disjoint_left.mpr fun _ hx hy => hx (hV hy)
+  obtain ⟨χ, hzero, hone, hrange⟩ := exists_contMDiffMap_zero_one_nhds_of_isClosed
+    (n := 1) 𝓘(ℝ, Chart3) hoV.isClosed_compl hK.isClosed hsep
+  have hχ : ContDiff ℝ 1 (χ : Chart3 → ℝ) := χ.contMDiff.contDiff
+  obtain ⟨L, hL⟩ := hJ.exists_bound_of_continuousOn
+    (contDiff_one_iff_fderiv.mp hχ).2.continuousOn
+  refine ⟨closure U, closure V, χ, L, hK, hJ, hV.trans subset_closure, hv, ?_, hχ,
+    ?_, ?_, ?_, hL⟩
+  · have hn : closure U ∈ 𝓝 (e t) :=
+      mem_of_superset (hoU.mem_nhds (singleton_subset_iff.mp hU)) subset_closure
+    exact mem_interior_iff_mem_nhds.mpr
+      (inter_mem (e.open_source.mem_nhds ht) ((e.continuousAt ht).preimage_mem_nhds hn))
+  · intro y hy
+    apply subset_closure
+    by_contra hn
+    have hlocal : ∀ᶠ x in 𝓝 y, χ x = 0 := hzero.filter_mono (nhds_le_nhdsSet hn)
+    exact (notMem_tsupport_iff_eventuallyEq.mpr hlocal) hy
+  · intro y hy
+    exact (hone.filter_mono (nhds_le_nhdsSet hy)).self_of_nhds
+  · intro y _
+    exact (abs_of_nonneg (hrange y).1).trans_le (hrange y).2
+
+end Penrose.Rellich
+
+namespace Penrose.Rellich
+
+open MeasureTheory Set Filter
+
+/-- Transfer an upper bound from a compact coordinate patch back to the
+whole manifold. The integrability of the density times the pullback is a
+consequence of integrability on the manifold and the chart volume law. -/
+theorem reversePatch {M : Type*} [TopologicalSpace M] [MeasurableSpace M] [BorelSpace M]
+    (μ : Measure M) (e : OpenPartialHomeomorph M Chart3) (J : Set Chart3)
+    (σ : Chart3 → ℝ) (F : M → ℝ) (g : Chart3 → ℝ) {C : ℝ}
+    (hJ : IsCompact J) (hsub : J ⊆ e.target)
+    (hvol : μ.restrict e.source = Measure.map e.symm
+      ((volume.restrict e.target).withDensity (fun y => ENNReal.ofReal (σ y))))
+    (hσ : Measurable σ) (hσ0 : ∀ y, 0 ≤ σ y) (hF : Integrable F μ)
+    (hn : ∀ t, 0 ≤ F t) (hc : 0 ≤ C) (hg : ContinuousOn g J)
+    (hle : ∀ y ∈ J, g y ≤ C * (σ y * F (e.symm y))) :
+    (∫ y in J, g y) ≤ C * ∫ t, F t ∂μ := by
+  let G (y : Chart3) := σ y * F (e.symm y)
+  let ν := (volume.restrict e.target).withDensity (fun y => ENNReal.ofReal (σ y))
+  have hm : AEMeasurable e.symm ν :=
+    (e.continuousOn_symm.aemeasurable e.open_target.measurableSet).mono_ac
+      (withDensity_absolutelyContinuous _ _)
+  have hmap : Integrable F (Measure.map e.symm ν) := by
+    rw [← show μ.restrict e.source = Measure.map e.symm ν from hvol]
+    exact hF.integrableOn
+  have ht : ∀ᵐ y ∂volume.restrict e.target, ENNReal.ofReal (σ y) < ⊤ :=
+    Eventually.of_forall fun _ => ENNReal.ofReal_lt_top
+  have hG : IntegrableOn G e.target volume := by
+    have hi := (integrable_withDensity_iff_integrable_smul' hσ.ennreal_ofReal ht).mp
+      (hmap.comp_aemeasurable hm)
+    simpa only [IntegrableOn, G, Function.comp_apply, ENNReal.toReal_ofReal (hσ0 _),
+      smul_eq_mul] using hi
+  have htotal : (∫ y in e.target, G y) = ∫ t in e.source, F t ∂μ := by
+    rw [show μ.restrict e.source = Measure.map e.symm ν from hvol,
+      integral_map hm hmap.aestronglyMeasurable]
+    unfold ν
+    rw [integral_withDensity_eq_integral_toReal_smul hσ.ennreal_ofReal ht]
+    simp only [G, ENNReal.toReal_ofReal (hσ0 _), smul_eq_mul]
+  have hmajor : Integrable (fun y => C * G y) (volume.restrict J) :=
+    Integrable.const_mul (hG.mono_set hsub) C
+  calc
+    _ ≤ ∫ y in J, C * G y :=
+      setIntegral_mono_on (hg.integrableOn_compact hJ) hmajor hJ.measurableSet hle
+    _ = C * ∫ y in J, G y := integral_const_mul _ _
+    _ ≤ C * ∫ y in e.target, G y := by
+      apply mul_le_mul_of_nonneg_left _ hc
+      exact integral_mono_measure (Measure.restrict_mono hsub le_rfl)
+        (Eventually.of_forall fun y => mul_nonneg (hσ0 y) (hn _)) hG
+    _ = C * ∫ t in e.source, F t ∂μ := by rw [htotal]
+    _ ≤ _ := mul_le_mul_of_nonneg_left
+      (setIntegral_le_integral hF (Eventually.of_forall hn)) hc
+
+end Penrose.Rellich
+
+namespace Penrose.Rellich
+
+open MeasureTheory Set Filter Metric
+open scoped Topology
+
+noncomputable section
+
+/-- Squared distance of two chart representatives restricted to K. -/
+def localSq (K : Set Chart3) (u v : Chart3 → ℝ) : ℝ :=
+  ∫ x in K, (u x - v x) ^ 2
+
+theorem localSq_symm (K : Set Chart3) (u v : Chart3 → ℝ) :
+    localSq K u v = localSq K v u := by
+  unfold localSq
+  exact integral_congr_ae (Eventually.of_forall fun x => by dsimp; ring)
+
+theorem localSq_triangle {K : Set Chart3} (hK : IsCompact K)
+    {u v w : Chart3 → ℝ} (hu : Continuous u) (hv : Continuous v) (hw : Continuous w) :
+    localSq K u w ≤ 2 * (localSq K u v + localSq K v w) := by
+  have i₁ : IntegrableOn (fun t => (u t - v t)^2) K volume := ((hu.sub hv).pow 2).continuousOn.integrableOn_compact (μ := volume) hK
+  have i₂ : IntegrableOn (fun t => (v t - w t)^2) K volume := ((hv.sub hw).pow 2).continuousOn.integrableOn_compact (μ := volume) hK
+  have i₃ : IntegrableOn (fun t => (u t - w t)^2) K volume := ((hu.sub hw).pow 2).continuousOn.integrableOn_compact (μ := volume) hK
+  unfold localSq
+  rw [← integral_add i₁ i₂, ← integral_const_mul]
+  refine integral_mono i₃ ((i₁.add i₂).const_mul 2) ?_
+  intro x
+  change (u x - w x)^2 ≤ 2 * ((u x - v x)^2 + (v x - w x)^2)
+  nlinarith only [sq_nonneg (u x - 2 * v x + w x)]
+
+/-- A common approximation bound over all of Euclidean space and a
+uniform comparison of the smoothed functions on K yield a local L² net. -/
+private theorem localSq_approx {K : Set Chart3} (hK : IsCompact K)
+    {u v g h : Chart3 → ℝ} (hu : Continuous u) (hv : Continuous v)
+    (hg : Continuous g) (hh : Continuous h) {δ D : ℝ}
+    (h₁ : Integrable (fun x => (u x - g x)^2))
+    (h₂ : Integrable (fun x => (v x - h x)^2))
+    (he₁ : (∫ x, (u x - g x)^2) ≤ δ^2 * D)
+    (he₂ : (∫ x, (v x - h x)^2) ≤ δ^2 * D)
+    (hclose : ∀ x ∈ K, |g x - h x| < δ) :
+    localSq K u v ≤ δ^2 * (6 * D + 4 * volume.real K) := by
+  have ha : localSq K u g ≤ δ^2 * D :=
+    (setIntegral_le_integral h₁ (Eventually.of_forall fun _ => sq_nonneg _)).trans he₁
+  have hb : localSq K h v ≤ δ^2 * D := by
+    rw [localSq_symm]
+    exact (setIntegral_le_integral h₂ (Eventually.of_forall fun _ => sq_nonneg _)).trans he₂
+  have hc : localSq K g h ≤ δ^2 * volume.real K := by
+    unfold localSq
+    apply le_trans (le_abs_self _)
+    rw [← Real.norm_eq_abs]
+    apply norm_setIntegral_le_of_norm_le_const hK.measure_lt_top
+    intro x hx
+    rw [Real.norm_of_nonneg (sq_nonneg _), ← sq_abs (g x - h x)]
+    exact pow_le_pow_left₀ (abs_nonneg _) (hclose x hx).le 2
+  have htrip := localSq_triangle hK hu hg hv
+  have hpair := localSq_triangle hK hg hh hv
+  linarith only [htrip, hpair, ha, hb, hc]
+
+private theorem smallRadius {ε : ℝ} (he : 0 < ε) {B : ℝ} (hb : 0 ≤ B) :
+    ∃ δ : ℝ, 0 < δ ∧ δ^2 * B < ε := by
+  have hpos : 0 < ε / (B+1) := by positivity
+  refine ⟨Real.sqrt (ε / (B+1)), Real.sqrt_pos.mpr hpos, ?_⟩
+  rw [Real.sq_sqrt hpos.le, div_mul_eq_mul_div, div_lt_iff₀ (by positivity : 0 < B+1)]
+  linarith
+
+
+/-- Families of compactly supported, continuously differentiable chart
+functions with common integral bounds. Only the restriction to K is
+used for comparison. The supports may depend on the family member. -/
+structure ChartFamily (X : Type) where
+  K : Set Chart3
+  compact : IsCompact K
+  f : X → Chart3 → ℝ
+  smooth : ∀ i, ContDiff ℝ 1 (f i)
+  support : ∀ i, HasCompactSupport (f i)
+  A : ℝ
+  D : ℝ
+  hA : 0 < A
+  hD : 0 ≤ D
+  mass : ∀ i, (∫ x, |f i x|) ≤ A
+  energy : ∀ i, (∫ x, ‖fderiv ℝ (f i) x‖ ^ 2) ≤ D
+
+/-- Local Rellich estimate from translation energy and finite sampling.
+For each squared tolerance we find finitely many original functions
+whose restrictions to K approximate the whole family. -/
+theorem ChartFamily.net {X : Type} (d : ChartFamily X) (ε : ℝ) (he : 0 < ε) :
+    ∃ s : Set X, s.Finite ∧ ∀ i, ∃ j ∈ s, localSq d.K (d.f i) (d.f j) < ε := by
+  have hD := d.hD
+  obtain ⟨δ, hδ, hsmall⟩ := smallRadius he
+    (show 0 ≤ 6 * d.D + 4 * volume.real d.K from
+      add_nonneg (by positivity) (mul_nonneg (by norm_num) measureReal_nonneg))
+  obtain ⟨φ, L, hp, hpc, hn, hunit, hsupp, hL, hlip⟩ := localKernel δ hδ
+  obtain ⟨B, hB, hmax⟩ := kernelUniformBound φ hp hpc
+  let g (i : X) (x : Chart3) := ∫ z, φ z * d.f i (x + z)
+  have hreg (i : X) := kernelRegularity (d.f i) φ (d.smooth i).continuous hp
+    (d.support i) hpc hL.le hB hlip hmax (d.mass i)
+  have hg (i : X) : Continuous (g i) :=
+    kernelContinuous (d.f i) φ (d.smooth i).continuous hp (d.support i) hpc hL.le hlip
+  obtain ⟨s, hs, hnet⟩ := sampleNet d.K d.compact g (mul_pos hL d.hA)
+    (fun i => (hreg i).1) (B := B*d.A) (fun i x _ => (hreg i).2 x) δ hδ
+  have hi (i : X) : Integrable (fun x => (d.f i x - g i x)^2) :=
+    kernelErrorIntegrable _ _ (d.smooth i).continuous (d.support i) hp hpc hn hunit
+  have herr (i : X) : (∫ x, (d.f i x - g i x)^2) ≤ δ^2 * d.D := by
+    apply kernelError _ φ (d.smooth i).continuous (d.support i) hp hpc hn hunit hδ hD hsupp
+    intro z
+    exact (translateEnergy _ (d.smooth i) (d.support i) z).trans
+      (mul_le_mul_of_nonneg_left (d.energy i) (sq_nonneg _))
+  refine ⟨s, hs, fun i => ?_⟩
+  obtain ⟨j, hj, hclose⟩ := hnet i
+  exact ⟨j, hj, (localSq_approx d.compact (d.smooth i).continuous (d.smooth j).continuous
+    (hg i) (hg j) (hi i) (hi j) (herr i) (herr j) hclose).trans_lt hsmall⟩
+
+/-- Patchwise squared-distance nets with a single center index for all
+charts. This keeps the centers in the original family. -/
+theorem simultaneousChartNet {X I : Type} [Fintype I] (p : I → ChartFamily X)
+    (ε : ℝ) (he : 0 < ε) :
+    ∃ s : Set X, s.Finite ∧ ∀ i, ∃ j ∈ s, ∀ a,
+      localSq (p a).K ((p a).f i) ((p a).f j) < ε := by
+  let D (a : I) (i j : X) := localSq (p a).K ((p a).f i) ((p a).f j)
+  exact commonNet D (fun _ _ _ => localSq_symm _ _ _)
+    (fun a i j k => localSq_triangle (p a).compact ((p a).smooth i).continuous
+      ((p a).smooth j).continuous ((p a).smooth k).continuous)
+    (fun a => (p a).net) ε he
+
+
+/-- A compact core covered by finitely many measurable patches may be
+estimated by their sum. The patches may overlap arbitrarily. -/
+private theorem coverIntegral {M I : Type} [MeasurableSpace M] [Fintype I]
+    (μ : Measure M) (g : M → ℝ) (hg : Integrable g μ) (hpos : ∀ x, 0 ≤ g x)
+    (U : Set M) (hu : MeasurableSet U) (P : I → Set M)
+    (hp : ∀ a, MeasurableSet (P a)) (hcov : Uᶜ ⊆ ⋃ a, P a) :
+    (∫ x, g x ∂μ) ≤ (∫ x in U, g x ∂μ) + ∑ a, ∫ x in P a, g x ∂μ := by
+  classical
+  let F (a : I) := (P a).indicator g
+  have hi (a : I) : Integrable (F a) μ := hg.indicator (hp a)
+  have hle (x : M) : g x ≤ U.indicator g x + ∑ a, F a x := by
+    have hn (a : I) (_ : a ∈ Finset.univ) : 0 ≤ F a x :=
+      Set.indicator_nonneg (fun y _ => hpos y) _
+    by_cases hx : x ∈ U
+    · rw [indicator_of_mem hx]
+      exact le_add_of_nonneg_right (Finset.sum_nonneg hn)
+    · obtain ⟨a, ha⟩ := Set.mem_iUnion.mp (hcov hx)
+      rw [indicator_of_notMem hx, zero_add]
+      have hy := Finset.single_le_sum hn (Finset.mem_univ a)
+      simpa only [F, indicator_of_mem ha] using hy
+  have hsum : Integrable (fun x => ∑ a, F a x) μ :=
+    integrable_finsetSum _ fun a _ => hi a
+  have h := integral_mono hg ((hg.indicator hu).add hsum) hle
+  simp only [Pi.add_apply, integral_add (hg.indicator hu) hsum, integral_indicator hu,
+    integral_finsetSum _ (fun a _ => hi a)] at h
+  refine h.trans_eq ?_
+  congr 1
+  exact Finset.sum_congr rfl (fun a _ => integral_indicator (hp a))
+
+/-- A chart where smooth representatives can be cut off with uniformly
+bounded local L² and gradient energy. The inner compact K is the part
+used for comparison. The larger compact J contains the cutoff support. -/
+structure EnergyPatch {M X : Type} [TopologicalSpace M] [MeasurableSpace M]
+    (μ : Measure M) (z : X → M → ℝ) (weight : M → ℝ) where
+  e : OpenPartialHomeomorph M Chart3
+  K : Set Chart3
+  J : Set Chart3
+  hK : IsCompact K
+  hJ : IsCompact J
+  inner : K ⊆ J
+  inTarget : J ⊆ e.target
+  σ : Chart3 → ℝ
+  coordinateMeasure : μ.restrict e.source = Measure.map e.symm
+    ((volume.restrict e.target).withDensity (fun y => ENNReal.ofReal (σ y)))
+  measurable : Measurable σ
+  nonneg : ∀ y, 0 ≤ σ y
+  densityMax : ℝ
+  weightMax : ℝ
+  densityPositive : 0 ≤ densityMax
+  weightPositive : 0 ≤ weightMax
+  densityBound : ∀ y ∈ K, σ y ≤ densityMax
+  weightBound : ∀ y ∈ K, weight (e.symm y) ≤ weightMax
+  cutoff : Chart3 → ℝ
+  smooth : ContDiff ℝ 1 cutoff
+  support : tsupport cutoff ⊆ J
+  one : ∀ y ∈ K, cutoff y = 1
+  bounded : ∀ y ∈ J, |cutoff y| ≤ 1
+  slope : ℝ
+  derivative : ∀ y ∈ J, ‖fderiv ℝ cutoff y‖ ≤ slope
+  A : ℝ
+  B : ℝ
+  ha : 0 ≤ A
+  hb : 0 ≤ B
+  localRegularity : ∀ i, ∀ y ∈ J, ContDiffAt ℝ 1 (z i ∘ e.symm) y
+  localMass : ∀ i, (∫ y in J, (z i (e.symm y)) ^ 2) ≤ A
+  localEnergy : ∀ i, (∫ y in J, ‖fderiv ℝ (z i ∘ e.symm) y‖ ^ 2) ≤ B
+
+namespace EnergyPatch
+variable {M X : Type} [TopologicalSpace M] [MeasurableSpace M]
+  {μ : Measure M} {z : X → M → ℝ} {weight : M → ℝ}
+
+def region (p : EnergyPatch μ z weight) := p.e.source ∩ p.e ⁻¹' p.K
+
+def family (p : EnergyPatch μ z weight) : ChartFamily X := by
+  have loc (i : X) := localCutoffEnergy p.J p.cutoff (z i ∘ p.e.symm) p.hJ
+    p.smooth p.support (p.localRegularity i) p.bounded p.derivative (p.localMass i) (p.localEnergy i)
+  have ha := p.ha
+  have hb := p.hb
+  have hvol : 0 ≤ volume.real p.J := measureReal_nonneg
+  exact {
+    K := p.K, compact := p.hK, f := fun i => p.cutoff * (z i ∘ p.e.symm)
+    smooth := fun i => (loc i).2.1, support := fun i => (loc i).1
+    A := volume.real p.J + p.A + 1, D := 2 * (p.B + p.slope ^ 2 * p.A)
+    hA := by positivity
+    hD := by positivity
+    mass := fun i => (loc i).2.2.1.trans (le_add_of_nonneg_right zero_le_one)
+    energy := fun i => (loc i).2.2.2 }
+
+theorem regionCompact (p : EnergyPatch μ z weight) : IsCompact p.region := by
+  unfold region
+  rw [← p.e.symm_image_eq_source_inter_preimage (p.inner.trans p.inTarget)]
+  exact p.hK.image_of_continuousOn (p.e.continuousOn_symm.mono (p.inner.trans p.inTarget))
+
+theorem comparison [T2Space M] [BorelSpace M] (p : EnergyPatch μ z weight)
+    (i j : X) (hn : ∀ t, 0 ≤ weight t)
+    (hi : Integrable (fun t => weight t * (z i t - z j t) ^ 2) μ) :
+    (∫ t in p.region, weight t * (z i t - z j t)^2 ∂μ) ≤
+      p.densityMax * p.weightMax * localSq p.family.K (p.family.f i) (p.family.f j) := by
+  have h (k : X) (y : Chart3) (hy : y ∈ p.K) : p.family.f k y = z k (p.e.symm y) := by
+    change p.cutoff y * z k (p.e.symm y) = _
+    rw [p.one y hy, one_mul]
+  exact patchIntegral μ p.e p.K p.σ weight (z i) (z j) _ _ p.hK (p.inner.trans p.inTarget)
+    p.coordinateMeasure p.measurable p.nonneg p.densityBound hn p.weightBound
+    hi.integrableOn (p.family.smooth i).continuous (p.family.smooth j).continuous (h i) (h j)
+
+end EnergyPatch
+
+
+/-- Weighted local energy control on a family, in the original volume.
+The local patches need only cover by their interiors. Finite covers are
+constructed separately at each tolerance. -/
+structure WeightedFamily {M X : Type} [TopologicalSpace M] [MeasurableSpace M]
+    (μ : Measure M) (z : X → M → ℝ) (weight : M → ℝ) where
+  U : ℕ → Set M
+  measurable : ∀ n, MeasurableSet (U n)
+  decreasing : Antitone U
+  compactCore : ∀ n, IsCompact (U n)ᶜ
+  exhaust : ∀ᵐ t ∂μ, ∃ n, t ∉ U n
+  hz : ∀ x, Measurable (z x)
+  integrable : ∀ x, Integrable (fun t => |z x t| ^ 6) μ
+  budget : ℝ
+  bound : ∀ x, (∫ t, |z x t| ^ 6 ∂μ) ≤ budget
+  hw : Measurable weight
+  nonneg : ∀ t, 0 ≤ weight t
+  tail : Integrable (fun t => weight t ^ (3/2 : ℝ)) μ
+  patch : M → EnergyPatch μ z weight
+  covers : ∀ t, t ∈ interior (patch t).region
+
+theorem WeightedFamily.net {M X : Type} [TopologicalSpace M] [MeasurableSpace M]
+    [BorelSpace M] [T2Space M] {μ : Measure M} {z : X → M → ℝ} {weight : M → ℝ}
+    (a : WeightedFamily μ z weight) (ε : ℝ) (he : 0 < ε) :
+    ∃ s : Set X, s.Finite ∧ ∀ i, ∃ j ∈ s,
+      (∫ t, weight t * (z i t - z j t) ^ 2 ∂μ) < ε := by
+  classical
+  obtain ⟨n, hn⟩ := uniformWeightedTail z a.hz a.integrable a.bound a.hw a.nonneg a.tail
+    a.U a.measurable a.decreasing a.exhaust (ε/2) (half_pos he)
+  obtain ⟨T, hT⟩ := (a.compactCore n).elim_finite_subcover
+    (fun t => interior (a.patch t).region) (fun _ => isOpen_interior)
+    (fun t _ => mem_iUnion.mpr ⟨t, a.covers t⟩)
+  let p (i : ↥T) := a.patch i.1
+  have hcov : (a.U n)ᶜ ⊆ ⋃ i : ↥T, (p i).region := by
+    intro t ht
+    obtain ⟨i, hi, hm⟩ := mem_iUnion₂.mp (hT ht)
+    exact mem_iUnion.mpr ⟨⟨i, hi⟩, interior_subset hm⟩
+  let C (i : ↥T) := (p i).densityMax * (p i).weightMax
+  have hC (i : ↥T) : 0 ≤ C i :=
+    mul_nonneg (p i).densityPositive (p i).weightPositive
+  have hsum : 0 ≤ ∑ i, C i := Finset.sum_nonneg fun i _ => hC i
+  obtain ⟨δ, hδ, hsmall⟩ := smallRadius (half_pos he) hsum
+  obtain ⟨s, hs, hnet⟩ := simultaneousChartNet (fun i => (p i).family)
+    (δ^2) (sq_pos_of_pos hδ)
+  refine ⟨s, hs, fun i => ?_⟩
+  obtain ⟨j, hj, hclose⟩ := hnet i
+  refine ⟨j, hj, ?_⟩
+  let g (t : M) := weight t * (z i t - z j t)^2
+  have hint : Integrable g μ :=
+    weightedDifferenceIntegrable z a.hz a.integrable a.hw a.nonneg a.tail i j
+  have htotal := coverIntegral μ g hint (fun t => mul_nonneg (a.nonneg t) (sq_nonneg _))
+    (a.U n) (a.measurable n) (fun k => (p k).region)
+    (fun k => (p k).regionCompact.measurableSet) hcov
+  have hcore : (∑ k, ∫ t in (p k).region, g t ∂μ) < ε/2 := by
+    refine lt_of_le_of_lt ?_ hsmall
+    rw [Finset.mul_sum]
+    refine Finset.sum_le_sum fun k _ => ?_
+    rw [mul_comm (δ^2)]
+    exact ((p k).comparison i j a.nonneg hint).trans
+      (mul_le_mul_of_nonneg_left (hclose k).le (hC k))
+  exact htotal.trans_lt ((add_lt_add_of_le_of_lt (hn i j) hcore).trans_eq (add_halves ε))
+
+/-- A linear observation of a Sobolev space that is controlled in a
+weighted L² norm on its smooth unit ball is compact in the completed
+space. Uniform energy control on charts replaces a Rellich assumption. -/
+structure ChartObservation {S E : Type} [NormedAddCommGroup S] [NormedSpace ℝ S]
+    [NormedAddCommGroup E] [NormedSpace ℝ E] (T : S →L[ℝ] E) where
+  M : Type
+  topology : TopologicalSpace M
+  measurable : MeasurableSpace M
+  borel : @BorelSpace M topology measurable
+  separated : @T2Space M topology
+  μ : @Measure M measurable
+  X : Type
+  core : X → S
+  dense : DenseRange core
+  z : {x : X // ‖core x‖ < 1} → M → ℝ
+  weight : M → ℝ
+  family : @WeightedFamily M _ topology measurable μ z weight
+  controls : ∀ i j : {x : X // ‖core x‖ < 1},
+    ‖T (core i.1) - T (core j.1)‖ ^ 2 ≤
+      ∫ t, weight t * (z i t - z j t)^2 ∂μ
+
+theorem ChartObservation.compact {S E : Type} [NormedAddCommGroup S] [NormedSpace ℝ S]
+    [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E] {T : S →L[ℝ] E}
+    (a : ChartObservation T) : IsCompactOperator T := by
+  classical
+  let _ := a.topology
+  let _ := a.measurable
+  let _ := a.borel
+  let _ := a.separated
+  apply compactOnDenseBall T a.core a.dense
+  apply Metric.totallyBounded_iff.mpr
+  intro ε he
+  obtain ⟨s, hs, hnet⟩ := a.family.net (ε^2) (sq_pos_of_pos he)
+  let f := fun i : {x : a.X // ‖a.core x‖ < 1} => T (a.core i.1)
+  refine ⟨f '' s, hs.image f, ?_⟩
+  rintro _ ⟨i, rfl⟩
+  obtain ⟨j, hj, h⟩ := hnet i
+  refine Set.mem_iUnion₂.mpr ⟨f j, Set.mem_image_of_mem f hj, Metric.mem_ball.mpr ?_⟩
+  rw [dist_eq_norm]
+  exact (sq_lt_sq₀ (norm_nonneg _) he.le).mp ((a.controls i j).trans_lt h)
+
+
+/-- Compactness passes through a pointwise comparison of norms. The
+estimate automatically annihilates the kernel of the compact observation.
+No inverse of it is needed. -/
+theorem compactDominated {S E F : Type} [NormedAddCommGroup S] [NormedSpace ℝ S]
+    [NormedAddCommGroup E] [NormedSpace ℝ E]
+    [NormedAddCommGroup F] [NormedSpace ℝ F] [CompleteSpace F]
+    (e : S →L[ℝ] E) (T : S →L[ℝ] F) (he : IsCompactOperator e)
+    {C : ℝ} (hC : 0 < C) (h : ∀ z, ‖T z‖ ≤ C * ‖e z‖) :
+    IsCompactOperator T := by
+  classical
+  let U := Metric.ball (0 : S) 1
+  have hs : TotallyBounded (e '' U) :=
+    ((isCompactOperator_iff_isCompact_closure_image_ball e.toLinearMap one_pos).mp he
+      |>.totallyBounded).subset subset_closure
+  have hout : TotallyBounded (T '' U) := by
+    apply Metric.totallyBounded_iff.mpr
+    intro ε hε
+    obtain ⟨s, hsub, hfin, hcover⟩ :=
+      Metric.finite_approx_of_totallyBounded hs (ε/C) (div_pos hε hC)
+    have hpre (a : s) : ∃ x ∈ U, e x = a.1 := hsub a.2
+    choose y _ hy using hpre
+    let centers (a : s) := T (y a)
+    let _ : Fintype s := hfin.fintype
+    refine ⟨range centers, finite_range centers, ?_⟩
+    rintro _ ⟨x, hx, rfl⟩
+    obtain ⟨a, ha, hm⟩ := mem_iUnion₂.mp (hcover (mem_image_of_mem e hx))
+    let b : s := ⟨a, ha⟩
+    refine mem_iUnion₂.mpr ⟨centers b, mem_range_self b, Metric.mem_ball.mpr ?_⟩
+    change dist (T x) (T (y b)) < ε
+    rw [dist_eq_norm, ← map_sub]
+    apply (h (x - y b)).trans_lt
+    rw [map_sub, hy b, ← dist_eq_norm, mul_comm, ← lt_div_iff₀ hC]
+    exact Metric.mem_ball.mp hm
+  exact (isCompactOperator_iff_isCompact_closure_image_ball T.toLinearMap one_pos).mpr
+    (isCompact_iff_totallyBounded_isComplete.mpr ⟨hout.closure, isClosed_closure.isComplete⟩)
+
+
+/-- Geometry of a coordinate neighborhood before compact cutoffs have
+been chosen. The factor distorts a squared covector norm by at most
+a continuous multiple of the physical energy times the local density. -/
+structure CoordinateEnergy {M X : Type} [TopologicalSpace M] [MeasurableSpace M]
+    (μ : Measure M) (z energy : X → M → ℝ) (t : M) where
+  e : OpenPartialHomeomorph M Chart3
+  center : t ∈ e.source
+  σ : Chart3 → ℝ
+  volumeChart : μ.restrict e.source = Measure.map e.symm
+    ((volume.restrict e.target).withDensity (fun y => ENNReal.ofReal (σ y)))
+  meas : Measurable σ
+  sign : ∀ y, 0 ≤ σ y
+  positive : ∀ y ∈ e.target, 0 < σ y
+  cont : ContinuousOn σ e.target
+  smooth : ∀ i, ∀ y ∈ e.target, ContDiffAt ℝ 1 (z i ∘ e.symm) y
+  factor : Chart3 → ℝ
+  contFactor : ContinuousOn factor e.target
+  controls : ∀ i, ∀ y ∈ e.target, ‖fderiv ℝ (z i ∘ e.symm) y‖^2 ≤
+    factor y * (σ y * energy i (e.symm y))
+
+private theorem localBound {M : Type} [TopologicalSpace M] {K : Set M} (hK : IsCompact K)
+    {f : M → ℝ} (hf : ContinuousOn f K) : ∃ L : ℝ, 0 ≤ L ∧ ∀ y ∈ K, f y ≤ L := by
+  obtain ⟨B, hB⟩ := hK.exists_bound_of_continuousOn hf
+  refine ⟨max 0 B, le_max_left _ _, fun y hy => ?_⟩
+  exact (le_abs_self _).trans ((Real.norm_eq_abs _).symm.le.trans ((hB _ hy).trans (le_max_right _ _)))
+
+/-- Obtain a cutoff patch around any prescribed point using geometric
+norm comparison alone. Both bounds are uniform over the smooth family. -/
+theorem CoordinateEnergy.localize {M X : Type} [MeasurableSpace M] [TopologicalSpace M]
+    [BorelSpace M] {μ : Measure M} {z energy : X → M → ℝ} {t : M}
+    (p : CoordinateEnergy μ z energy t) {w : M → ℝ} (hw : Continuous w) (hp : ∀ x, 0 < w x)
+    (hE : ∀ i, Integrable (energy i) μ) (hEn : ∀ i x, 0 ≤ energy i x)
+    (hEt : ∀ i, (∫ x, energy i x ∂μ) ≤ 1)
+    (hm : ∀ i, Integrable (fun x => w x * z i x ^ 2) μ)
+    {A : ℝ} (hA : 0 ≤ A) (hmass : ∀ i, (∫ x, w x * z i x ^ 2 ∂μ) ≤ A) :
+    ∃ q : EnergyPatch μ z w, t ∈ interior q.region := by
+  obtain ⟨K, J, χ, L, hK, hJ, hkj, hj, ht, hχ, hs, hone, hb, hd⟩ :=
+    patchCutoff p.e t p.center
+  have hσ := p.cont.mono hj
+  have hwc : ContinuousOn (fun y => w (p.e.symm y)) J :=
+    hw.comp_continuousOn (p.e.continuousOn_symm.mono hj)
+  obtain ⟨D, hD, hdb⟩ := localBound hJ hσ
+  obtain ⟨C, hC, hcb⟩ := localBound hJ hwc
+  obtain ⟨R, hR, hrb⟩ := localBound hJ ((hσ.mul hwc).inv₀
+    (fun y hy => (mul_pos (p.positive y (hj hy)) (hp _)).ne'))
+  obtain ⟨T, hT, htb⟩ := localBound hJ (p.contFactor.mono hj)
+  have hreg (i : X) (y : Chart3) (hy : y ∈ J) := p.smooth i y (hj hy)
+  have h₁ (i : X) : (∫ y in J, z i (p.e.symm y)^2) ≤ R * A := by
+    have hz : ContinuousOn (z i ∘ p.e.symm) J :=
+      fun y hy => (hreg i y hy).continuousAt.continuousWithinAt
+    refine le_trans ?_ (mul_le_mul_of_nonneg_left (hmass i) hR)
+    refine reversePatch μ p.e J p.σ _ _ hJ hj p.volumeChart p.meas p.sign (hm i)
+      (fun x => mul_nonneg (hp x).le (sq_nonneg _)) hR (hz.pow 2) ?_
+    intro y hy
+    have hsd := mul_pos (p.positive y (hj hy)) (hp (p.e.symm y))
+    have hinv : (p.σ y * w (p.e.symm y))⁻¹ ≤ R := hrb y hy
+    have h1 : 1 ≤ R * (p.σ y * w (p.e.symm y)) := by
+      rw [← one_div] at hinv
+      exact (div_le_iff₀ hsd).mp hinv
+    change (z i (p.e.symm y)) ^ 2 ≤ R * (p.σ y * (w (p.e.symm y) * (z i (p.e.symm y))^2))
+    rw [← mul_assoc (p.σ y), ← mul_assoc]
+    exact le_mul_of_one_le_left (sq_nonneg _) h1
+  have h₂ (i : X) : (∫ y in J, ‖fderiv ℝ (z i ∘ p.e.symm) y‖^2) ≤ T := by
+    have hg : ContinuousOn (fderiv ℝ (z i ∘ p.e.symm)) J :=
+      fun y hy => ((hreg i y hy).continuousAt_fderiv one_ne_zero).continuousWithinAt
+    refine le_trans ?_ (mul_le_of_le_one_right hT (hEt i))
+    refine reversePatch μ p.e J p.σ _ _ hJ hj p.volumeChart p.meas p.sign (hE i)
+      (hEn i) hT (hg.norm.pow 2) ?_
+    intro y hy
+    exact (p.controls i y (hj hy)).trans
+      (mul_le_mul_of_nonneg_right (htb y hy) (mul_nonneg (p.sign _) (hEn i _)))
+  exact ⟨{
+    e := p.e, K := K, J := J, hK := hK, hJ := hJ, inner := hkj, inTarget := hj
+    σ := p.σ, coordinateMeasure := p.volumeChart, measurable := p.meas, nonneg := p.sign
+    densityMax := D, weightMax := C, densityPositive := hD, weightPositive := hC
+    densityBound := fun y hy => hdb y (hkj hy), weightBound := fun y hy => hcb y (hkj hy)
+    cutoff := χ, smooth := hχ, support := hs, one := hone, bounded := hb
+    slope := L, derivative := hd, A := R * A, B := T, ha := mul_nonneg hR hA, hb := hT
+    localRegularity := hreg, localMass := h₁, localEnergy := h₂ }, ht⟩
+
+
+section Sobolev
+
+open Penrose.FixedPoint
+
+/-- Compact sets have a positive lower bound for the scalar weight.
+The resulting comparison constant may depend on the chosen core. -/
+theorem compactWeightControl {M : Type} [TopologicalSpace M]
+    (w : M → ℝ) (hw : Continuous w) (hp : ∀ t, 0 < w t)
+    {K : Set M} (hc : IsCompact K) :
+    ∃ C : ℝ, 0 < C ∧ ∀ t ∈ K, 1 ≤ C ^ 2 * w t := by
+  by_cases hne : K.Nonempty
+  · obtain ⟨x, hx, hmin⟩ := hc.exists_isMinOn hne hw.continuousOn
+    have h := hp x
+    refine ⟨Real.sqrt (1 / w x), Real.sqrt_pos.mpr (by positivity), fun t ht => ?_⟩
+    rw [Real.sq_sqrt (by positivity : 0 ≤ 1 / w x), one_div, ← div_eq_inv_mul]
+    exact (one_le_div h).mpr (hmin ht)
+  · exact ⟨1, one_pos, fun t ht => (hne ⟨t, ht⟩).elim⟩
+
+/-- The scalar, drift and core height maps share one positive weight.
+The patch data concern only the dense smooth part of the scalar ball. -/
+structure SobolevAtlas {X S E H D M V : Type} [MeasurableSpace M] [TopologicalSpace M]
+    [NormedAddCommGroup H] [InnerProductSpace ℝ H]
+    [NormedAddCommGroup S] [InnerProductSpace ℝ S]
+    [NormedAddCommGroup E] [NormedSpace ℝ E]
+    [NormedAddCommGroup D] [InnerProductSpace ℝ D] [CompleteSpace D]
+    [NormedAddCommGroup V] [InnerProductSpace ℝ V]
+    {μ : Measure M} {B K : X → S →L[ℝ] S} {ell : ℝ}
+    {d : ScalarFields V μ B K ell} {f : X → S} {source : X × S → D}
+    {obs : H →L[ℝ] D} (e : S →L[ℝ] E) (a : EndGeometry d f source obs) where
+  w : M → ℝ
+  continuous : Continuous w
+  positive : ∀ t, 0 < w t
+  tail : Integrable (fun t => w t ^ (3/2 : ℝ)) μ
+  norm : ∀ z, ‖e z‖ ^ 2 = ∫ t, w t * (d.v z t) ^ 2 ∂μ
+  sub : ∀ z y, ∀ᵐ t ∂μ, d.v (z-y) t = d.v z t - d.v y t
+  smooth : Type
+  core : smooth → S
+  dense : DenseRange core
+  value : {x : smooth // ‖core x‖ < 1} → M → ℝ
+  measurable : ∀ i, Measurable (value i)
+  agrees : ∀ i, value i =ᵐ[μ] d.v (core i.1)
+  pointEnergy : {x : smooth // ‖core x‖ < 1} → M → ℝ
+  energyNonneg : ∀ i t, 0 ≤ pointEnergy i t
+  energyAgrees : ∀ i, pointEnergy i =ᵐ[μ] fun t => ‖d.dv (core i.1) t‖ ^ 2
+  charts : ∀ t, CoordinateEnergy μ value pointEnergy t
+  compact : ∀ j, IsCompact (a.U j)ᶜ
+  exhaust : ∀ᵐ t ∂μ, ∃ j, t ∉ a.U j
+  driftSupport : ∀ x, ∀ᵐ t ∂μ, t ∈ a.U 0 → d.drift x t = 0
+  includeHeight : H →L[ℝ] S
+  restricted : ∀ j h, ‖a.projection j (obs h)‖ ^ 2 =
+    ∫ t in (a.U j)ᶜ, (d.v (includeHeight h) t) ^ 2 ∂μ
+  localIntegrable : ∀ j h, IntegrableOn
+    (fun t => (d.v (includeHeight h) t)^2) (a.U j)ᶜ μ
+
+variable {X S E H D M V : Type} [MeasurableSpace M] [TopologicalSpace M]
+    [NormedAddCommGroup H] [InnerProductSpace ℝ H]
+    [NormedAddCommGroup S] [InnerProductSpace ℝ S]
+    [NormedAddCommGroup E] [NormedSpace ℝ E]
+    [NormedAddCommGroup D] [InnerProductSpace ℝ D] [CompleteSpace D]
+    [NormedAddCommGroup V] [InnerProductSpace ℝ V]
+    {μ : Measure M} {B K : X → S →L[ℝ] S} {ell : ℝ}
+    {d : ScalarFields V μ B K ell} {f : X → S} {source : X × S → D}
+    {obs : H →L[ℝ] D} {e : S →L[ℝ] E} {a : EndGeometry d f source obs}
+
+theorem SobolevAtlas.scalarCompact [BorelSpace M] [T2Space M] [CompleteSpace E]
+    (p : SobolevAtlas e a) : IsCompactOperator e := by
+  have hi (i : {x : p.smooth // ‖p.core x‖ < 1}) :
+      Integrable (fun t => |p.value i t| ^ 6) μ := by
+    refine (d.sixth (p.core i.1)).congr ?_
+    filter_upwards [p.agrees i] with t ht
+    simp only [ht]
+  have hb (i : {x : p.smooth // ‖p.core x‖ < 1}) :
+      (∫ t, |p.value i t| ^ 6 ∂μ) ≤ d.sob ^ 6 := by
+    have hrep : (fun t => |p.value i t| ^ 6) =ᵐ[μ] fun t => |d.v (p.core i.1) t| ^ 6 :=
+      (p.agrees i).mono fun _ ht => by simp only [ht]
+    rw [integral_congr_ae hrep]
+    exact (d.sobolev _).trans (pow_le_pow_left₀ (mul_nonneg d.sobNonneg (norm_nonneg _))
+      (mul_le_of_le_one_right d.sobNonneg i.2.le) 6)
+  have hE (i : {x : p.smooth // ‖p.core x‖ < 1}) : Integrable (p.pointEnergy i) μ :=
+    (d.energyInt _).congr (p.energyAgrees i).symm
+  have hEt (i : {x : p.smooth // ‖p.core x‖ < 1}) : (∫ t, p.pointEnergy i t ∂μ) ≤ 1 := by
+    rw [integral_congr_ae (p.energyAgrees i), d.energy]
+    simpa only [one_pow] using pow_le_pow_left₀ (norm_nonneg _) i.2.le 2
+  have hm (i : {x : p.smooth // ‖p.core x‖ < 1}) :
+      Integrable (fun t => p.w t * p.value i t ^ 2) μ :=
+    weightedSquareIntegrable (p.measurable i) (hi i) p.continuous.measurable
+      (fun t => (p.positive t).le) p.tail
+  have hmass (i : {x : p.smooth // ‖p.core x‖ < 1}) :
+      (∫ t, p.w t * p.value i t ^ 2 ∂μ) ≤ ‖e‖ ^ 2 := by
+    have heq : (fun t => p.w t * p.value i t ^ 2) =ᵐ[μ]
+        (fun t => p.w t * d.v (p.core i.1) t ^ 2) :=
+      (p.agrees i).mono fun _ h => by simp only [h]
+    rw [integral_congr_ae heq, ← p.norm]
+    exact pow_le_pow_left₀ (norm_nonneg _) ((e.le_opNorm _).trans
+      (mul_le_of_le_one_right (norm_nonneg e) i.2.le)) 2
+  choose patches covers using fun t => (p.charts t).localize p.continuous p.positive
+    hE p.energyNonneg hEt hm (sq_nonneg ‖e‖) hmass
+  let w : WeightedFamily μ p.value p.w := {
+    U := a.U, measurable := a.measurable, decreasing := a.nested,
+    compactCore := p.compact, exhaust := p.exhaust, hz := p.measurable,
+    integrable := hi, budget := d.sob ^ 6, bound := hb,
+    hw := p.continuous.measurable, nonneg := fun t => (p.positive t).le,
+    tail := p.tail, patch := patches, covers := covers }
+  apply ChartObservation.compact
+  refine {
+    M := M, topology := inferInstance, measurable := inferInstance, borel := inferInstance,
+    separated := inferInstance, μ := μ, X := p.smooth, core := p.core, dense := p.dense,
+    z := p.value, weight := p.w, family := w, controls := ?_ }
+  intro i j
+  rw [← map_sub, p.norm]
+  apply le_of_eq
+  apply integral_congr_ae
+  filter_upwards [p.sub (p.core i.1) (p.core j.1), p.agrees i, p.agrees j] with t hs hi' hj'
+  simp only [hs, hi', hj']
+
+
+/-- The same weighted scalar embedding controls the compactly supported
+drift. Integrating by duality avoids differentiating any trial coefficient. -/
+theorem SobolevAtlas.driftCompact [BorelSpace M] [CompleteSpace S]
+    (p : SobolevAtlas e a) (he : IsCompactOperator e) (x : X) :
+    IsCompactOperator (K x) := by
+  obtain ⟨C, hC, hcore⟩ := compactWeightControl p.w p.continuous p.positive (p.compact 0)
+  have hu := d.upperNonneg
+  let R := (d.upper + 1) * C
+  have hR : 0 < R := mul_pos (by positivity) hC
+  apply compactDominated e (K x) he hR
+  intro z
+  have hi := weightedSquareIntegrable (d.vMeas z) (d.sixth z)
+    p.continuous.measurable (fun t => (p.positive t).le) p.tail
+  have hpoint : ∀ᵐ t ∂μ, ‖d.v z t • d.drift x t‖ ^ 2 ≤
+      R ^ 2 * (p.w t * d.v z t ^ 2) := by
+    filter_upwards [d.driftBound x, p.driftSupport x] with t hb hz
+    have hw := p.positive t
+    by_cases ht : t ∈ a.U 0
+    · rw [hz ht, smul_zero, norm_zero]
+      rw [zero_pow (by decide : (2 : ℕ) ≠ 0)]
+      positivity
+    · have hu' : ‖d.drift x t‖ ^ 2 ≤ R ^ 2 * p.w t := by
+        calc
+          _ ≤ (d.upper + 1) ^ 2 :=
+            pow_le_pow_left₀ (norm_nonneg _) (hb.trans (le_add_of_nonneg_right zero_le_one)) 2
+          _ ≤ (d.upper + 1) ^ 2 * (C ^ 2 * p.w t) :=
+            le_mul_of_one_le_right (sq_nonneg _) (hcore t ht)
+          _ = _ := by unfold R; ring
+      rw [norm_smul, Real.norm_eq_abs, mul_pow, sq_abs]
+      exact (mul_le_mul_of_nonneg_left hu' (sq_nonneg _)).trans_eq (by ring)
+  have hsq := rieszFieldEnergy μ d.dv (K x z) (fun t => d.v z t • d.drift x t)
+    _ (hi.const_mul (R^2)) hpoint (d.energyInt _) (d.energy _)
+      (d.driftInt x z _) (d.lowerOrder x z _)
+  rw [integral_const_mul, ← p.norm, ← mul_pow] at hsq
+  exact (sq_le_sq₀ (norm_nonneg _) (mul_nonneg hR.le (norm_nonneg _))).mp hsq
+
+/-- Each compact core admits its own lower weight bound. No bound uniform
+in the exhaustion radius is assumed or required. -/
+theorem SobolevAtlas.heightCompact [BorelSpace M]
+    (p : SobolevAtlas e a) (he : IsCompactOperator e) (j : ℕ) :
+    IsCompactOperator ((a.projection j).comp obs) := by
+  obtain ⟨C, hC, hcore⟩ := compactWeightControl p.w p.continuous p.positive (p.compact j)
+  have hi : IsCompactOperator (e.comp p.includeHeight) := he.comp_clm p.includeHeight
+  apply compactDominated (e.comp p.includeHeight) _ hi hC
+  intro h
+  let z := p.includeHeight h
+  have hw := weightedSquareIntegrable (d.vMeas z) (d.sixth z)
+    p.continuous.measurable (fun t => (p.positive t).le) p.tail
+  apply (sq_le_sq₀ (norm_nonneg _) (mul_nonneg hC.le (norm_nonneg _))).mp
+  rw [ContinuousLinearMap.comp_apply, p.restricted, mul_pow, ContinuousLinearMap.comp_apply,
+    p.norm, ← integral_const_mul]
+  have hnonneg : ∀ t, 0 ≤ C ^ 2 * (p.w t * d.v z t ^ 2) :=
+    fun t => mul_nonneg (sq_nonneg _) (mul_nonneg (p.positive t).le (sq_nonneg _))
+  apply le_trans _ (setIntegral_le_integral (s := (a.U j)ᶜ) (hw.const_mul (C^2))
+    (Eventually.of_forall hnonneg))
+  apply setIntegral_mono_on (p.localIntegrable j h) (hw.const_mul (C^2)).integrableOn
+    (a.measurable j).compl
+  intro t ht
+  rw [← mul_assoc]
+  exact le_mul_of_one_le_left (sq_nonneg _) (hcore t ht)
+
+end Sobolev
+
+open Penrose.FixedPoint
+
+/-- Simultaneous existence using local scalar energy bounds on smooth
+functions. Compactness of the embedding, every drift, and every truncated
+height observation are derived from one atlas and one scalar weight. -/
+theorem coupledFromCharts {S E H D M V V₀ : Type}
+    [NormedAddCommGroup V₀] [InnerProductSpace ℝ V₀]
+    [MeasurableSpace M] [TopologicalSpace M] [BorelSpace M] [T2Space M]
+    [NormedAddCommGroup V] [InnerProductSpace ℝ V]
+    [NormedAddCommGroup S] [InnerProductSpace ℝ S] [CompleteSpace S]
+    [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
+    [NormedAddCommGroup H] [InnerProductSpace ℝ H] [CompleteSpace H]
+    [NormedAddCommGroup D] [InnerProductSpace ℝ D] [CompleteSpace D]
+    (e : S →L[ℝ] E) (B K : E × H → S →L[ℝ] S) (f : E × H → S)
+    (hc : ∀ z, Continuous (fun x => B x z + K x z))
+    (hf : Continuous f) {R : ℝ} (hb : ∀ x, ‖f x‖ ≤ R)
+    {ell : ℝ} (hell : 0 < ell) {μ : Measure M} (scalar : ScalarFields V₀ μ B K ell)
+    {G : H → M → V} {W : E → M → V → V}
+    (A : E → H → H) (form : HeightForm μ G W A)
+    (source : (E × H) × S → D) (hs : Continuous source)
+    (obs : H →L[ℝ] D)
+    (fields : EndGeometry scalar f source obs)
+    (atlas : SobolevAtlas e fields) :
+    ∃ z : S, ∃ h : H, B (e z, h) z + K (e z, h) z = f (e z, h) ∧
+      A (e z) h = obs.adjoint (source ((e z, h), z)) ∧
+      ‖z‖ ≤ ((ell + 1 + (scalar.estimates hell).constant) / ell) ^ 5 * R := by
+  have he := atlas.scalarCompact
+  let completeFields : EndFields scalar f source obs :=
+    { toEndGeometry := fields, compact := atlas.heightCompact he }
+  exact coupledSolve e he B K f (atlas.driftCompact he) hc hf hb hell scalar
+    A form source hs obs completeFields
+
+
+end
+end Penrose.Rellich
