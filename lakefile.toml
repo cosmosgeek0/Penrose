@@ -1,12 +1,15 @@
 name = "penrose-estimates"
 version = "0.1.0"
-defaultTargets = ["PenroseEstimates", "PenroseSobolev"]
+defaultTargets = ["PenroseEstimates", "PenroseSobolev", "PenroseLocal"]
 
 [[lean_lib]]
 name = "PenroseEstimates"
 
 [[lean_lib]]
 name = "PenroseSobolev"
+
+[[lean_lib]]
+name = "PenroseLocal"
 
 [[require]]
 name = "mathlib"

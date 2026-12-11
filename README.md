@@ -20,6 +20,14 @@ The missing step is to supply all the required data and estimates for the partic
 
 [Revision 3 and its separate Sobolev development](https://github.com/cosmosgeek0/Penrose/tree/5e8f4bae4d7a267865a2bf160574078cb3470b61) remain available. [PenroseSobolev.lean](PenroseSobolev.lean) now imports the integrated development for compatibility.
 
+### Additional estimates after Revision 4
+
+[PenroseLocal.lean](PenroseLocal.lean) contains 22 further theorems. In particular, [the exterior Hardy estimate](PenroseLocal.lean#L557) controls the integral of $u^2/|x|^2$ outside a ball by 36 times the exterior gradient energy under the stated integrability conditions. [The end estimate](PenroseLocal.lean#L605) controls a sixth-power integral beyond a larger radius. [The positive weight construction](PenroseLocal.lean#L1074) supplies a continuous positive weight with integrable $3/2$ power. These estimates compiled and passed kernel replay. They address some of the analytic inputs and leave the full geometric application open.
+
+## Mass comparison at a finite radius
+
+[Brown–York mass on a finite outer sphere](Finite-radius-comparison.pdf) ([LaTeX](Finite-radius-comparison.tex)) derives an exact conformal collar identity and the corresponding one-sided graph estimate. It explains why a reflected two-ended region and a single exterior have different volume coefficients. The interior geometry is an explicit additional hypothesis.
+
 ## Two useful calculations for boundary variations
 
 ### Folding cuts across a mirror
@@ -60,6 +68,8 @@ lake env lean -DwarningAsError=true PenroseEstimates.lean
 lake env lean -DwarningAsError=true PenroseSobolev.lean
 lake env leanchecker -v PenroseEstimates
 lake env leanchecker -v PenroseSobolev
+lake env lean -DwarningAsError=true PenroseLocal.lean
+lake env leanchecker -v PenroseLocal
 ```
 
 On 11 December 2026 the earlier supporting module compiled with warnings treated as errors and its compiled module replayed successfully with `leanchecker` against mathlib revision `d13f23b723b8a846827a245b89c10fc7d3f11612`. The graph estimates use the positive-square identity from [The spacetime Penrose inequality with charge and original-data rigidity](https://github.com/openai/math/tree/main/preprints/The-spacetime-Penrose-inequality-with-charge-and-original-data-rigidity-October-5-2026). The Lean file identifies its mathematical inputs.

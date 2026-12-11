@@ -1,0 +1,113 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=27mm,headheight=15pt]{geometry}
+\usepackage{amsmath,amssymb,lmodern,microtype,fancyhdr,xcolor}
+\ifdefined\XeTeXversion
+  \IfFileExists{/System/Library/Fonts/Supplemental/Georgia.ttf}{%
+  \DeclareFontFamily{TU}{penroman}{}
+  \DeclareFontShape{TU}{penroman}{m}{n}{<-> "[/System/Library/Fonts/Supplemental/Georgia.ttf]:mapping=tex-text;"}{}
+  \DeclareFontShape{TU}{penroman}{m}{it}{<-> "[/System/Library/Fonts/Supplemental/Georgia Italic.ttf]:mapping=tex-text;"}{}
+  \DeclareFontShape{TU}{penroman}{bx}{n}{<-> "[/System/Library/Fonts/Supplemental/Georgia Bold.ttf]:mapping=tex-text;"}{}
+  \DeclareFontShape{TU}{penroman}{bx}{it}{<-> "[/System/Library/Fonts/Supplemental/Georgia Bold Italic.ttf]:mapping=tex-text;"}{}
+  \DeclareFontShape{TU}{penroman}{b}{n}{<->ssub*penroman/bx/n}{}
+  \DeclareFontShape{TU}{penroman}{b}{it}{<->ssub*penroman/bx/it}{}
+  \renewcommand{\rmdefault}{penroman}
+  }{}
+\fi
+\ifdefined\XeTeXversion
+\renewcommand{\ttdefault}{penroman}
+\fi
+\usepackage[colorlinks=true]{hyperref}
+\definecolor{teal}{HTML}{12635E}
+\definecolor{ink}{HTML}{162E46}
+\hypersetup{urlcolor=teal,linkcolor=teal,pdfauthor={admin@cosmosgeek.org and b321014@iiit-bh.ac.in},pdftitle={Brown--York mass on a finite outer sphere}}
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\small\color{teal}Spacetime Penrose inequality}
+\fancyhead[R]{\small\color{teal}Boundary calculations}
+\fancyfoot[R]{\small\thepage}
+\setlength{\parindent}{0pt}\setlength{\parskip}{5pt}
+\begin{document}
+{\large\color{teal}Technical supplement\par}
+{\LARGE\color{ink}\bfseries Brown--York mass on a finite outer sphere\par}
+{\small\texttt{admin@cosmosgeek.org}\quad\texttt{b321014@iiit-bh.ac.in}\par}
+\medskip
+One way to control mass during a deformation is to work at a finite outer sphere. This avoids taking an ADM limit of a sequence of changing metrics. The computation below concerns smooth data at that sphere. It leaves open the construction of an appropriate solution in the interior. It is a separate calculation from the whole-end argument in the \href{https://github.com/cosmosgeek0/Penrose/blob/main/Spacetime-Penrose.pdf}{working paper}.
+
+\section{A conformal collar with an exact flux law}
+
+Let $S$ be a boundary sphere of a compact Riemannian three-manifold $(\Omega,g)$. Write $\nu$ for its outward unit normal, $\sigma$ for the induced metric, and $H$ for the trace of its second fundamental form, positive on round Euclidean spheres. Assume positive intrinsic Gauss curvature. Let $H_0$ denote the mean curvature of the convex Euclidean reference embedding. Use the normalization
+
+\[
+m_{\mathrm{BY}}(S,g)=\frac{1}{8\pi}\int_S(H_0-H)\,dA.
+\]
+
+Suppose $Z=0$ along $S$, $b$ is smooth in a collar, and $\epsilon$ is a constant. Define $\gamma=e^{2(\epsilon+bZ)}g$ in the collar and assume the boundary flux of a smooth vector field $V$ is $V\cdot\nu=2b\partial_\nu Z$. Then
+
+\[
+m_{\mathrm{BY}}(S,\gamma)
+=e^\epsilon\left(m_{\mathrm{BY}}(S,g)-\frac{1}{8\pi}\int_S V\cdot\nu\,dA\right).
+\]
+
+Indeed the intrinsic metric scales by $e^{2\epsilon}$, so the reference embedding scales by $e^\epsilon$ and its total mean curvature by the same factor. The physical mean curvature becomes $e^{-\epsilon}(H+2b\partial_\nu Z)$ since $Z\partial_\nu b=0$ on $S$. Multiplying by the area factor $e^{2\epsilon}$ gives the formula. Only the boundary values and first derivatives enter. In particular, the weight $b$ need not be angularly constant.
+
+\section{A graph collar with a one-sided estimate}
+
+Here the reference metric changes nonuniformly. Suppose $f=0$ and $Y=1$ along $S$, with $Y>0$ nearby. In the collar put
+
+\[
+D=1+|\nabla f|_g^2,\quad
+t=\log Y-\tfrac14\log D,\quad
+\bar g=g+df\otimes df,\quad
+\widehat g=e^{2t}\bar g.
+\]
+
+Write $v=\partial_\nu f$. Assume on the sphere that
+
+\[
+D^{-1}\nabla^2 f(\nu,\nu)+Hv=0,\qquad
+V\cdot\nu=2D^{-3/4}\partial_\nu Y.
+\]
+
+The first condition is the boundary form of the minimal graph equation. For tangential vectors $X,Z$ the tangential Hessian is $v\,\mathrm{II}(X,Z)$ since $f$ is constant on $S$. The connection difference of $\bar g$ and $g$ is $\nabla^2 f\otimes \nabla f/D$, by the metric connection formula. Thus the graph normal is $\nu/\sqrt D$, its induced metric is $\sigma$ and its mean curvature is $H/\sqrt D$. Conformal change gives
+
+\[
+\widehat H\,d\widehat A
+=D^{-3/4}(H+2\partial_\nu t)\,dA.
+\]
+
+Now $\partial_\nu D=2v\nabla^2 f(\nu,\nu)=-2DHv^2$, so $2\partial_\nu t=2\partial_\nu Y+Hv^2$. This proves the exact density identity
+
+\[
+\widehat H\,d\widehat A=(D^{1/4}H+V\cdot\nu)\,dA.
+\]
+
+Suppose $H\ge0$ and the path $\sigma_s=e^{2st}\sigma$, $0\le s\le1$, has smooth strictly convex reference embeddings varying differentiably in $s$. If $K(s)$ denotes their total Euclidean mean curvature, the \href{https://arxiv.org/pdf/0906.5451\#page=10}{first variation of total mean curvature} with $\dot\sigma_s=2t\sigma_s$ gives
+
+\[
+K'(s)=\int_S tH_{0,s}\,dA_s\le0,
+\]
+
+because $t=-\tfrac14\log D\le0$ on $S$. Subtracting the physical density and using $D^{1/4}H\ge H$ gives
+
+\[
+m_{\mathrm{BY}}(S,e^{2\epsilon}\widehat g)
+\le e^\epsilon\left(m_{\mathrm{BY}}(S,g)-\frac{1}{8\pi}\int_S V\cdot\nu\,dA\right).
+\]
+
+Unlike the purely conformal collar, this argument needs the sign of the physical mean curvature and control of the reference embeddings.
+
+\section{Which volume coefficient applies?}
+
+If $S$ is the only boundary and $\operatorname{div}_g V=u\rho-E$, the divergence theorem substitutes $\int_\Omega (u\rho-E)\,dV_g$ for the flux. With other boundary faces their outward fluxes must first be subtracted. In particular, for a reflection exchanging two outer faces, preserving the metric and vector field, with no other boundary, the two outward fluxes are equal. The correction to the background mass inside the parentheses is then
+
+\[
+\frac{1}{16\pi}\int_\Omega(E-u\rho)\,dV_g .
+\]
+
+The factor $1/(16\pi)$ applies to the \emph{whole doubled volume}. Using one half with zero flux across its seam gives $1/(8\pi)$ instead. A third boundary carrying nonzero flux changes the formula.
+
+For example, take $\epsilon=1/n$, $u\rho\ge0$, and $E\le Cn^{-4}s$ for a fixed integrable $s\ge0$. Suppose separately that the modified Brown--York mass bounds $\sqrt{A/(16\pi)}$ from below for all sufficiently large truncation radii at each fixed $n$. If the background spheres satisfy the \href{https://arxiv.org/pdf/0711.2552\#page=3}{large-sphere convergence hypotheses of Fan, Shi and Tam}, the bound passes to the background ADM energy by first taking the radius to infinity, then $n$ to infinity. Recovering invariant mass also needs a rest-frame argument.
+
+No existence, scalar curvature, horizon area or gluing assertion follows from the boundary algebra. In particular, a conformal collar chosen to give the exact flux law may fail the scalar curvature condition needed for an interior comparison.
+
+The graph calculation uses the \href{https://github.com/openai/math/blob/main/preprints/The-spacetime-Penrose-inequality-with-charge-and-original-data-rigidity-October-5-2026/build/sections/filled\_system.tex}{filled-system framework}. This supplement was developed and edited with AI assistance. It has not been formally verified.
+\end{document}
