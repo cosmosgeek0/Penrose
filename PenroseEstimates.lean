@@ -3,6 +3,7 @@
 
 
 
+
 import Mathlib.Topology.Connected.Clopen
 import Mathlib.Topology.Compactness.Compact
 import Mathlib.Analysis.FunctionalSpaces.SobolevInequality
@@ -208,6 +209,16 @@ original-data rigidity*.
   excludes the full lower plateau, using compactness of its sublevel
   set and the local hypotheses of `MinimumData`. The area comparison
   `planeArea` uses the rank-one determinant ratios.
+
+* `Penrose.Sobolev.FilledFields.boundedChartPair` obtains the local
+  distributional equations for both unknowns on every chart from
+  the same global pair. The coordinate gradients are identified by
+  compact dual tests and recover the frame gradients almost everywhere.
+  `ChartFrame.coordinateCoercivity` transfers the scalar and graph
+  lower bounds to coordinate covectors. The geometric input includes
+  locally bounded measurable encoders and coordinate directions
+  compatible with the covector frame. These weak equations still
+  require local regularity before any pointwise comparison.
 
 Application to the prize requires the comparison exterior, the derivation
 of the stationary data at equality, the geometric realization of these
@@ -14862,3 +14873,959 @@ theorem planeArea (t b Y D Z : ℝ) (ht : b ≤ t) (hD : 1 ≤ D)
 
 end
 end Penrose.Plateau
+
+open Set Function Filter
+open scoped Manifold Topology ContDiff
+
+namespace Penrose.Sobolev
+
+variable {M : Type} [TopologicalSpace M] [ChartedSpace Chart3 M] [T2Space M]
+    [IsManifold 𝓘(ℝ, Chart3) 1 M]
+
+theorem chartTest (x : M) (φ : Chart3 → ℝ) (hφ : ContDiff ℝ 1 φ) (hc : HasCompactSupport φ)
+    (hs : tsupport φ ⊆ (chartAt Chart3 x).target) :
+    ∃ ψ : M → ℝ, ContMDiff 𝓘(ℝ, Chart3) 𝓘(ℝ) 1 ψ ∧ HasCompactSupport ψ ∧
+      (∀ p ∉ (chartAt Chart3 x).source,
+        ψ p = 0 ∧ mfderiv 𝓘(ℝ, Chart3) 𝓘(ℝ) ψ p = 0) ∧
+      (∀ y ∈ (chartAt Chart3 x).target, ψ ((chartAt Chart3 x).symm y) = φ y ∧
+        mfderiv 𝓘(ℝ, Chart3) 𝓘(ℝ) ψ ((chartAt Chart3 x).symm y) =
+          (fderiv ℝ φ y).comp (mfderiv 𝓘(ℝ, Chart3) 𝓘(ℝ, Chart3)
+            (chartAt Chart3 x) ((chartAt Chart3 x).symm y))) := by
+  classical
+  let e := chartAt Chart3 x
+  let ψ (p : M) := if p ∈ e.source then φ (e p) else 0
+  let K := e.symm '' tsupport φ
+  have hK : IsCompact K := hc.image_of_continuousOn (e.continuousOn_symm.mono hs)
+  have hKs : K ⊆ e.source := by
+    rintro p ⟨y, hy, rfl⟩
+    exact e.map_target (hs hy)
+  have zeroOff (p : M) (hp : p ∉ K) : ψ p = 0 := by
+    by_cases hin : p ∈ e.source
+    · rw [show ψ p = φ (e p) by simp [ψ, hin]]
+      apply notMem_support.mp
+      intro hn
+      exact hp ⟨e p, subset_tsupport φ hn, e.left_inv hin⟩
+    · simp [ψ, hin]
+  have germOff (p : M) (hp : p ∉ e.source) : ψ =ᶠ[𝓝 p] fun _ => (0 : ℝ) := by
+    have hp' : p ∈ Kᶜ := fun h => hp (hKs h)
+    filter_upwards [hK.isClosed.isOpen_compl.eventually_mem hp'] with q hq using zeroOff q hq
+  have germIn (p : M) (hp : p ∈ e.source) : ψ =ᶠ[𝓝 p] φ ∘ e := by
+    filter_upwards [e.open_source.eventually_mem hp] with q hq
+    simp [ψ, hq]
+  have chartSmooth (p : M) (hp : p ∈ e.source) : ContMDiffAt 𝓘(ℝ, Chart3) 𝓘(ℝ, Chart3) 1 e p :=
+    contMDiffOn_chart.contMDiffAt (e.open_source.mem_nhds hp)
+  refine ⟨ψ, ?_, HasCompactSupport.intro hK zeroOff, ?_, ?_⟩
+  · intro p
+    by_cases hp : p ∈ e.source
+    · exact (hφ.contMDiff.contMDiffAt.comp p (chartSmooth p hp)).congr_of_eventuallyEq (germIn p hp)
+    · exact contMDiffAt_const.congr_of_eventuallyEq (germOff p hp)
+  · intro p hp
+    refine ⟨(germOff p hp).eq_of_nhds, ?_⟩
+    rw [(germOff p hp).mfderiv_eq (I := 𝓘(ℝ, Chart3)) (I' := 𝓘(ℝ)), mfderiv_const]
+    simp
+  · intro y hy
+    have hp := e.map_target hy
+    refine ⟨(germIn _ hp).eq_of_nhds.trans (congrArg φ (e.right_inv hy)), ?_⟩
+    have hchain := ((hφ.differentiable (by norm_num) (e (e.symm y))).hasFDerivAt.hasMFDerivAt.comp
+      (e.symm y) ((chartSmooth _ hp).mdifferentiableAt one_ne_zero).hasMFDerivAt).mfderiv
+    rw [(germIn _ hp).mfderiv_eq (I := 𝓘(ℝ, Chart3)) (I' := 𝓘(ℝ)), hchain]
+    rw [e.right_inv hy]
+    rfl
+
+end Penrose.Sobolev
+
+open MeasureTheory Set
+
+namespace Penrose.Sobolev
+
+variable {M : Type} [TopologicalSpace M] [MeasurableSpace M] [BorelSpace M]
+
+/-- The chart inverse preserves null sets under pullback on its target. -/
+theorem chartTransport (μ : Measure M) (e : OpenPartialHomeomorph M Chart3)
+    (σ : Chart3 → ℝ)
+    (hvol : μ.restrict e.source = Measure.map e.symm
+      ((volume.restrict e.target).withDensity (fun y => ENNReal.ofReal (σ y))))
+    (hσ : Measurable σ) (hp : ∀ y ∈ e.target, 0 < σ y) :
+    AEMeasurable e.symm (volume.restrict e.target) ∧
+      Measure.map e.symm (volume.restrict e.target) ≪ μ := by
+  let ν : Measure Chart3 := volume.restrict e.target
+  let d := fun y => ENNReal.ofReal (σ y)
+  have he : AEMeasurable e.symm ν :=
+    e.continuousOn_symm.aemeasurable e.open_target.measurableSet
+  have hac : ν ≪ ν.withDensity d := by
+    apply withDensity_absolutelyContinuous' (hσ.ennreal_ofReal.aemeasurable)
+    filter_upwards [ae_restrict_mem e.open_target.measurableSet] with y hy
+    exact (ENNReal.ofReal_pos.mpr (hp y hy)).ne'
+  have heq := he.ae_eq_mk
+  have heq' := heq.filter_mono (withDensity_absolutelyContinuous ν d).ae_le
+  refine ⟨he, Measure.AbsolutelyContinuous.trans (μ₂ := μ.restrict e.source) ?_
+    (Measure.absolutelyContinuous_of_le Measure.restrict_le_self)⟩
+  calc
+    Measure.map e.symm ν = Measure.map (he.mk e.symm) ν := Measure.map_congr heq
+    _ ≪ Measure.map (he.mk e.symm) (ν.withDensity d) := hac.map he.measurable_mk
+    _ = Measure.map e.symm (ν.withDensity d) := (Measure.map_congr heq').symm
+    _ = μ.restrict e.source := hvol.symm
+
+theorem chartTransportAe (μ : Measure M) (e : OpenPartialHomeomorph M Chart3)
+    (σ : Chart3 → ℝ)
+    (hvol : μ.restrict e.source = Measure.map e.symm
+      ((volume.restrict e.target).withDensity (fun y => ENNReal.ofReal (σ y))))
+    (hσ : Measurable σ) (hp : ∀ y ∈ e.target, 0 < σ y)
+    {P : M → Prop} (hP : ∀ᵐ x ∂μ, P x) :
+    ∀ᵐ y ∂volume.restrict e.target, P (e.symm y) := by
+  obtain ⟨he, hac⟩ := chartTransport μ e σ hvol hσ hp
+  exact ae_of_ae_map he (hP.filter_mono hac.ae_le)
+
+/-- A positive continuous density on the chart target gives unweighted local
+`Lᵖ` control, for every exponent, by attaining its minimum on compact sets. -/
+theorem chartLocalLp (μ : Measure M) (e : OpenPartialHomeomorph M Chart3)
+    (σ : Chart3 → ℝ)
+    (hvol : μ.restrict e.source = Measure.map e.symm
+      ((volume.restrict e.target).withDensity (fun y => ENNReal.ofReal (σ y))))
+    (hp : ∀ y ∈ e.target, 0 < σ y) (hcont : ContinuousOn σ e.target)
+    {V : Type} [NormedAddCommGroup V] {p : ENNReal} (u : Lp V p μ)
+    (K : Set Chart3) (hK : IsCompact K) (hKt : K ⊆ e.target) :
+    MemLp (fun y => u (e.symm y)) p (volume.restrict K) := by
+  rcases K.eq_empty_or_nonempty with rfl | hne
+  · simp
+  let d := fun y => ENNReal.ofReal (σ y)
+  let ν : Measure Chart3 := volume.restrict e.target
+  have he : AEMeasurable e.symm ν :=
+    e.continuousOn_symm.aemeasurable e.open_target.measurableSet
+  have hu := (Lp.memLp u).restrict e.source
+  rw [hvol] at hu
+  have hw : MemLp (fun y => u (e.symm y)) p (ν.withDensity d) :=
+    hu.comp_of_map (he.mono_ac (withDensity_absolutelyContinuous ν d))
+  have hwK := hw.restrict K
+  rw [restrict_withDensity hK.measurableSet, Measure.restrict_restrict_of_subset hKt] at hwK
+  obtain ⟨x, hx, hmin⟩ := hK.exists_isMinOn hne (hcont.mono hKt)
+  have hpos : d x ≠ 0 := (ENNReal.ofReal_pos.mpr (hp x (hKt hx))).ne'
+  have hdom : d x • volume.restrict K ≤ (volume.restrict K).withDensity d := by
+    rw [← withDensity_const]
+    apply withDensity_mono
+    filter_upwards [ae_restrict_mem hK.measurableSet] with y hy
+    exact ENNReal.ofReal_le_ofReal ((isMinOn_iff.mp hmin) y hy)
+  have hscale := (hwK.mono_measure hdom).smul_measure (c := (d x)⁻¹) (by simpa using hpos)
+  rwa [smul_smul, ENNReal.inv_mul_cancel hpos ENNReal.ofReal_ne_top, one_smul] at hscale
+
+end Penrose.Sobolev
+
+open Set MeasureTheory
+
+namespace Penrose.Sobolev
+
+theorem chartDerivativeOffSupport (φ : Chart3 → ℝ) (y : Chart3) (hy : y ∉ tsupport φ) :
+    fderiv ℝ φ y = 0 :=
+  fderiv_of_notMem_tsupport ℝ hy
+
+/-- Directional integration by parts on an open chart against a compactly supported test. -/
+theorem localParts (U : Set Chart3) (hu : IsOpen U) (f φ : Chart3 → ℝ)
+    (hf : ContDiffOn ℝ 1 f U) (hφ : ContDiff ℝ 1 φ) (hc : HasCompactSupport φ)
+    (hs : tsupport φ ⊆ U) (v : Chart3) :
+    (∫ y in U, (fderiv ℝ f y v) * φ y + f y * (fderiv ℝ φ y v)) = 0 := by
+  let g := f * φ
+  have hsU : tsupport g ⊆ U := tsupport_mul_subset_right.trans hs
+  have hgc : HasCompactSupport g := hc.mul_left
+  have hg : ContDiff ℝ 1 g := by
+    apply contDiff_iff_contDiffAt.mpr
+    intro y
+    by_cases hy : y ∈ U
+    · exact (hf.contDiffAt (hu.mem_nhds hy)).mul hφ.contDiffAt
+    · exact contDiffAt_const.congr_of_eventuallyEq
+        (notMem_tsupport_iff_eventuallyEq.mp (fun h => hy (hsU h)))
+  have hi : Integrable g := hg.continuous.integrable_of_hasCompactSupport hgc
+  have hd : Integrable (fun y => fderiv ℝ g y v) :=
+    ((hg.continuous_fderiv one_ne_zero).clm_apply continuous_const).integrable_of_hasCompactSupport
+      (hgc.fderiv_apply ℝ v)
+  calc
+    _ = ∫ y in U, fderiv ℝ g y v := by
+      apply setIntegral_congr_fun hu.measurableSet
+      intro y hy
+      have hfy := (hf.contDiffAt (hu.mem_nhds hy)).differentiableAt one_ne_zero
+      simp [g, fderiv_mul hfy (hφ.differentiable one_ne_zero y), mul_comm, add_comm]
+    _ = ∫ y, fderiv ℝ g y v := by
+      apply setIntegral_eq_integral_of_forall_compl_eq_zero
+      intro y hy
+      simp [chartDerivativeOffSupport g y (fun h => hy (hsU h))]
+    _ = 0 := by
+      have hparts := integral_mul_fderiv_eq_neg_fderiv_mul_of_integrable
+        (μ := volume) (f := fun _ : Chart3 => (1 : ℝ)) (g := g) (v := v)
+        (by simp) (by simpa using hd) (by simpa using hi)
+        (fun _ _ => differentiableAt_const _) (fun y _ => hg.differentiable one_ne_zero y)
+      simpa using hparts
+
+end Penrose.Sobolev
+
+open MeasureTheory Set
+
+namespace Penrose.Sobolev
+
+variable {M V : Type} [TopologicalSpace M] [MeasurableSpace M] [BorelSpace M] [T2Space M]
+    [NormedAddCommGroup V]
+
+/-- A chart field that is bounded and supported on a compact subset of the
+chart target gives an Lp field after extending it by zero on the manifold. -/
+theorem testFieldLp (μ : Measure M) [IsFiniteMeasureOnCompacts μ]
+    (e : OpenPartialHomeomorph M Chart3) (B : Chart3 → V) (hB : StronglyMeasurable B)
+    (K : Set Chart3) (hK : IsCompact K) (hs : K ⊆ e.target)
+    (hn : ∃ C : ℝ, ∀ y ∈ K, ‖B y‖ ≤ C) (hoff : ∀ y ∉ K, B y = 0)
+    (Q : M → V) (h₀ : ∀ x ∉ e.source, Q x = 0)
+    (heq : ∀ y ∈ e.target, Q (e.symm y) = B y) (p : ENNReal) : MemLp Q p μ := by
+  classical
+  let S := e.symm '' K
+  have hS : IsCompact S := hK.image_of_continuousOn (e.symm.continuousOn.mono hs)
+  have hsource : S ⊆ e.source := by
+    rintro _ ⟨y, hy, rfl⟩
+    exact e.map_target (hs hy)
+  have chartEq (x : M) (hx : x ∈ e.source) : Q x = B (e x) := by
+    simpa only [e.left_inv hx] using heq (e x) (e.map_source hx)
+  have hzero (x : M) (hx : x ∉ S) : Q x = 0 := by
+    by_cases h : x ∈ e.source
+    · exact (chartEq x h).trans (hoff _ (fun hy => hx ⟨e x, hy, e.left_inv h⟩))
+    · exact h₀ x h
+  let c : M → Chart3 := S.piecewise e (fun _ => 0)
+  have hcm : Measurable c :=
+    (e.continuousOn.mono hsource).measurable_piecewise continuousOn_const hS.isClosed.measurableSet
+  have hQ : Q = S.indicator (B ∘ c) := by
+    funext x
+    by_cases hx : x ∈ S
+    · simpa [c, hx] using chartEq x (hsource hx)
+    · simp [hx, hzero x hx]
+  have hmeas : StronglyMeasurable Q := by
+    rw [hQ]
+    exact (hB.comp_measurable hcm).indicator hS.isClosed.measurableSet
+  obtain ⟨C, hC⟩ := hn
+  apply (HasCompactSupport.intro hS hzero).memLp_of_bound hmeas.aestronglyMeasurable |C|
+  apply Filter.Eventually.of_forall
+  intro x
+  by_cases hx : x ∈ S
+  · obtain ⟨y, hy, rfl⟩ := hx
+    rw [heq y (hs hy)]
+    exact (hC y hy).trans (le_abs_self _)
+  · simp [hzero x hx]
+
+/-- Divide a compactly supported chart test by its positive density and
+transport it to the manifold as an Lp test field. -/
+theorem dualTest (μ : Measure M) [IsFiniteMeasureOnCompacts μ]
+    (e : OpenPartialHomeomorph M Chart3) (σ : Chart3 → ℝ)
+    (hp : ∀ y ∈ e.target, 0 < σ y) (hc : ContinuousOn σ e.target)
+    [NormedSpace ℝ V] (B : Chart3 → V) (hB : StronglyMeasurable B)
+    (hb : ∀ K : Set Chart3, IsCompact K → K ⊆ e.target → ∃ C : ℝ, ∀ y ∈ K, ‖B y‖ ≤ C)
+    (φ : Chart3 → ℝ) (hφ : Continuous φ) (hs : HasCompactSupport φ)
+    (hf : tsupport φ ⊆ e.target) (p : ENNReal) :
+    ∃ Q : M → V, MemLp Q p μ ∧ (∀ x ∉ e.source, Q x = 0) ∧
+      ∀ y ∈ e.target, Q (e.symm y) = (φ y / σ y) • B y := by
+  classical
+  let g : Chart3 → ℝ := e.target.piecewise (φ / σ) (fun _ => 0)
+  have hratio : ContinuousOn (φ / σ) e.target :=
+    hφ.continuousOn.div hc fun y hy => (hp y hy).ne'
+  have hg : Measurable g :=
+    hratio.measurable_piecewise continuousOn_const e.open_target.measurableSet
+  let T := g • B
+  have hT : StronglyMeasurable T := hg.stronglyMeasurable.smul hB
+  let Q : M → V := e.source.piecewise (T ∘ e) (fun _ => 0)
+  have h₀ (x : M) (hx : x ∉ e.source) : Q x = 0 := by simp [Q, hx]
+  have heq (y : Chart3) (hy : y ∈ e.target) : Q (e.symm y) = T y := by
+    simp [Q, e.map_target hy, e.right_inv hy]
+  refine ⟨Q, ?_, h₀, fun y hy => ?_⟩
+  · apply testFieldLp μ e T hT (tsupport φ) hs hf _ _ Q h₀ heq p
+    · obtain ⟨c, hc'⟩ := hs.exists_bound_of_continuousOn (hratio.mono hf)
+      obtain ⟨d, hd⟩ := hb _ hs hf
+      refine ⟨|c| * |d|, fun y hy => ?_⟩
+      change ‖g y • B y‖ ≤ _
+      rw [norm_smul]
+      have hgy : g y = (φ / σ) y := by simp [g, hf hy]
+      rw [hgy]
+      exact mul_le_mul ((hc' y hy).trans (le_abs_self _)) ((hd y hy).trans (le_abs_self _))
+        (norm_nonneg _) (abs_nonneg _)
+    · intro y hy
+      by_cases ht : y ∈ e.target <;> simp [T, g, ht, image_eq_zero_of_notMem_tsupport hy]
+  · simp [heq y hy, T, g, hy]
+
+end Penrose.Sobolev
+
+open MeasureTheory Set
+open scoped Manifold
+
+namespace Penrose.Sobolev
+
+private instance dualGraphHolder : ENNReal.HolderConjugate 6 (6 / 5) := by
+  constructor
+  rw [inv_one]
+  have h₁ : (6 : ENNReal)⁻¹ ≠ ⊤ := ENNReal.inv_ne_top.mpr (by norm_num)
+  have h₂ : (6 / 5 : ENNReal)⁻¹ ≠ ⊤ :=
+    ENNReal.inv_ne_top.mpr (ENNReal.div_ne_zero.mpr ⟨by norm_num, by norm_num⟩)
+  apply (ENNReal.toReal_eq_toReal_iff' (ENNReal.add_ne_top.mpr ⟨h₁, h₂⟩) (by simp)).mp
+  norm_num [ENNReal.toReal_add h₁ h₂, ENNReal.toReal_inv, ENNReal.toReal_div]
+
+private instance dualGraphFact : Fact (1 ≤ (6 / 5 : ENNReal)) := by
+  constructor
+  apply (ENNReal.toReal_le_toReal (by norm_num)
+    (ENNReal.div_ne_top (by norm_num) (by norm_num))).mp
+  norm_num [ENNReal.toReal_div]
+
+variable {M V : Type} [TopologicalSpace M] [ChartedSpace Chart3 M] [MeasurableSpace M]
+  [NormedAddCommGroup V] [InnerProductSpace ℝ V] {μ : Measure M} {P : CovectorFrame M V}
+
+omit [TopologicalSpace M] [ChartedSpace Chart3 M] in
+private theorem integrable_dual_inner {u Q : M → V} (hu : MemLp u 2 μ) (hQ : MemLp Q 2 μ) :
+    Integrable (fun x => inner ℝ (u x) (Q x)) μ :=
+  memLp_one_iff_integrable.mp
+    ((innerSL ℝ : V →L[ℝ] V →L[ℝ] ℝ).memLp_of_bilin 1 hu hQ)
+
+theorem dualGraph_integrable (d : CoreBound μ P) (z : ↥(energySpace μ P))
+    (Q : M → V) (φ : M → ℝ) (hQ : MemLp Q 2 μ) (hφ : MemLp φ (6 / 5 : ENNReal) μ) :
+    Integrable (fun x => inner ℝ (z.val x) (Q x) + d.values z x * φ x) μ :=
+  (integrable_dual_inner (Lp.memLp z.val) hQ).add ((Lp.memLp (d.values z)).integrable_mul hφ)
+
+/-- A test identity extends to the closed Sobolev gradient graph by the two dual pairings. -/
+theorem dualGraph (d : CoreBound μ P) (z : ↥(energySpace μ P))
+    (Q : M → V) (φ : M → ℝ) (hQ : MemLp Q 2 μ) (hφ : MemLp φ (6 / 5 : ENNReal) μ)
+    (htest : ∀ f : M → ℝ, ContMDiff 𝓘(ℝ, Chart3) 𝓘(ℝ) 1 f → HasCompactSupport f →
+      MemLp (frameGrad P f) 2 μ → MemLp f 6 μ →
+      (∫ x, inner ℝ (frameGrad P f x) (Q x) + f x * φ x ∂μ) = 0) :
+    (∫ x, inner ℝ (z.val x) (Q x) + d.values z x * φ x ∂μ) = 0 := by
+  let _ := sixCoreFact
+  let I : V →L[ℝ] V →L[ℝ] ℝ := innerSL ℝ
+  let J : ℝ →L[ℝ] ℝ →L[ℝ] ℝ := ContinuousLinearMap.mul ℝ ℝ
+  let K := (I.lpPairing μ 2 2).flip (hQ.toLp Q)
+  let H := (J.lpPairing μ 6 (6 / 5)).flip (hφ.toLp φ)
+  have hrep (p : Lp V 2 μ × Lp ℝ 6 μ) :
+      K p.1 + H p.2 = ∫ x, inner ℝ (p.1 x) (Q x) + p.2 x * φ x ∂μ := by
+    change I.lpPairing μ 2 2 p.1 (hQ.toLp Q) + J.lpPairing μ 6 (6 / 5) p.2 (hφ.toLp φ) = _
+    have hmul : Integrable (fun x => p.2 x * φ x) μ := (Lp.memLp p.2).integrable_mul hφ
+    rw [ContinuousLinearMap.lpPairing_eq_integral, ContinuousLinearMap.lpPairing_eq_integral,
+      integral_add (integrable_dual_inner (Lp.memLp p.1) hQ) hmul]
+    congr 1
+    · apply integral_congr_ae
+      filter_upwards [hQ.coeFn_toLp] with x hx
+      rw [hx]; rfl
+    · apply integral_congr_ae
+      filter_upwards [hφ.coeFn_toLp] with x hx
+      rw [hx]; rfl
+  have hc : IsClosed {p : Lp V 2 μ × Lp ℝ 6 μ | K p.1 + H p.2 = 0} :=
+    isClosed_eq ((K.continuous.comp continuous_fst).add (H.continuous.comp continuous_snd))
+      continuous_const
+  have hcore : (gradientGraph μ P : Set (Lp V 2 μ × Lp ℝ 6 μ)) ⊆
+      {p | K p.1 + H p.2 = 0} := by
+    intro p hp
+    obtain ⟨f, hf, hcompact, hgrad, hvalue⟩ := hp
+    change K p.1 + H p.2 = 0
+    rw [hrep]
+    refine (integral_congr_ae ?_).trans (htest f hf hcompact
+      (MemLp.ae_eq hgrad (Lp.memLp p.1)) (MemLp.ae_eq hvalue (Lp.memLp p.2)))
+    filter_upwards [hgrad, hvalue] with x hx hy
+    rw [hx, hy]
+  rw [← hrep (z.val, d.values z)]
+  exact closure_minimal hcore hc (d.value_mem z)
+
+end Penrose.Sobolev
+namespace Penrose.Sobolev
+
+open MeasureTheory Filter Function Set Penrose.Rellich
+open scoped Topology ENNReal Manifold ContDiff
+noncomputable section
+local notation "I₃" => 𝓘(ℝ, Chart3)
+local instance localPdeSix : Fact (1 ≤ (6 : ENNReal)) := ⟨by norm_num⟩
+
+variable {M V : Type} [TopologicalSpace M] [ChartedSpace Chart3 M]
+  [MeasurableSpace M] [NormedAddCommGroup V] [InnerProductSpace ℝ V]
+  {μ : Measure M} {P : CovectorFrame M V}
+
+/-- Coordinate components of a measurable orthonormal frame.
+The forward map encodes a coordinate covector. Pairing the encoded
+gradient with the backward map recovers the coordinate derivative. -/
+structure ChartFrame (P : CovectorFrame M V) (x : M) where
+  enc : Chart3 → (Chart3 →L[ℝ] ℝ) →L[ℝ] V
+  read : Chart3 → Chart3 →L[ℝ] V
+  encMeas : StronglyMeasurable enc
+  readMeas : StronglyMeasurable read
+  encBound : ∀ K : Set Chart3, IsCompact K → K ⊆ (chartAt Chart3 x).target →
+    ∃ C : ℝ, ∀ y ∈ K, ‖enc y‖ ≤ C
+  readBound : ∀ K : Set Chart3, IsCompact K → K ⊆ (chartAt Chart3 x).target →
+    ∃ C : ℝ, ∀ y ∈ K, ‖read y‖ ≤ C
+  encode : ∀ y ∈ (chartAt Chart3 x).target, ∀ l : Chart3 →L[ℝ] ℝ,
+    P ((chartAt Chart3 x).symm y)
+      (l.comp (mfderiv I₃ I₃ (chartAt Chart3 x) ((chartAt Chart3 x).symm y))) = enc y l
+  recover : ∀ y ∈ (chartAt Chart3 x).target,
+    ∀ (l : TangentSpace I₃ ((chartAt Chart3 x).symm y) →L[ℝ] ℝ) (v : Chart3),
+      inner ℝ (P ((chartAt Chart3 x).symm y) l) (read y v) =
+        l (mfderiv I₃ I₃ (chartAt Chart3 x).symm y v)
+
+variable {x : M}
+
+namespace ChartFrame
+
+variable (p : ChartFrame P x)
+
+omit [MeasurableSpace M] in
+theorem readColumn (v : Chart3) :
+    StronglyMeasurable (fun y => p.read y v) ∧ ∀ K : Set Chart3,
+      IsCompact K → K ⊆ (chartAt Chart3 x).target → ∃ C, ∀ y ∈ K, ‖p.read y v‖ ≤ C := by
+  constructor
+  · have h : Continuous (fun A : Chart3 →L[ℝ] V => A v) :=
+      continuous_id.clm_apply continuous_const
+    exact h.comp_stronglyMeasurable p.readMeas
+  · intro K hK hs
+    obtain ⟨C,hC⟩ := p.readBound K hK hs
+    exact ⟨C*‖v‖, fun y hy => ((p.read y).le_opNorm _).trans
+      (mul_le_mul_of_nonneg_right (hC y hy) (norm_nonneg v))⟩
+
+omit [MeasurableSpace M] in
+set_option backward.isDefEq.respectTransparency false in
+theorem smoothRead [IsManifold I₃ 1 M] {f : M → ℝ} (hf : ContMDiff I₃ 𝓘(ℝ) 1 f)
+    (y : Chart3) (hy : y ∈ (chartAt Chart3 x).target) (v : Chart3) :
+    inner ℝ (frameGrad P f ((chartAt Chart3 x).symm y)) (p.read y v) =
+      fderiv ℝ (f ∘ (chartAt Chart3 x).symm) y v := by
+  let e := chartAt Chart3 x
+  have hp : ContMDiffAt I₃ I₃ 1 e.symm y := (contMDiffOn_chart_symm
+    (I := I₃) (x := x)).contMDiffAt (e.open_target.mem_nhds hy)
+  have hc := (((hf (e.symm y)).mdifferentiableAt (by simp)).hasMFDerivAt).comp y
+    (hp.mdifferentiableAt (by simp)).hasMFDerivAt
+  unfold frameGrad
+  rw [p.recover y hy, hc.hasFDerivAt.fderiv]
+  rfl
+
+end ChartFrame
+
+namespace VolumeAtlas
+
+variable [BorelSpace M] (g : VolumeAtlas μ P)
+
+/-- Exact transport including support, integrability and zero integral. -/
+theorem transportZero (x : M) {F : M → ℝ} (hi : Integrable F μ)
+    (hoff : ∀ p ∉ (chartAt Chart3 x).source, F p = 0) :
+    IntegrableOn (fun y => g.σ x y * F ((chartAt Chart3 x).symm y))
+      (chartAt Chart3 x).target MeasureTheory.volume ∧
+    (∫ y in (chartAt Chart3 x).target, g.σ x y * F ((chartAt Chart3 x).symm y)) =
+      ∫ p, F p ∂μ := by
+  let e := chartAt Chart3 x
+  obtain ⟨_, hint, heq⟩ := chartMass μ e (g.σ x) (g.volume x) (g.meas x)
+    (g.sign x) F hi e.target e.open_target.measurableSet (Subset.refl _)
+  have he : e.source ∩ e ⁻¹' e.target = e.source := inter_eq_self_of_subset_left e.mapsTo
+  rw [he, setIntegral_eq_integral_of_forall_compl_eq_zero hoff] at heq
+  exact ⟨hint,heq.symm⟩
+
+end VolumeAtlas
+
+variable (d : CoreBound μ P)
+
+theorem CoreBound.ofFunction (f : M → ℝ)
+    (hf : ContMDiff I₃ 𝓘(ℝ) 1 f) (hk : HasCompactSupport f)
+    (hg : MemLp (frameGrad P f) 2 μ) (hv : MemLp f 6 μ) :
+    ∃ y : ↥(energySpace μ P), (y.val : M → V) =ᵐ[μ] frameGrad P f ∧
+      (d.values y : M → ℝ) =ᵐ[μ] f := by
+  let u := hg.toLp _
+  let v := hv.toLp _
+  have h : (u,v) ∈ gradientGraph μ P := ⟨f,hf,hk,hg.coeFn_toLp,hv.coeFn_toLp⟩
+  have hm := (gradientGraph μ P).le_topologicalClosure h
+  let y : ↥(energySpace μ P) := ⟨u, memEnergyOfPair (a := u) (b := v) hm⟩
+  have he : d.values y = v := d.value_eq _ _ hm
+  exact ⟨y, hg.coeFn_toLp, by rw [he]; exact hv.coeFn_toLp⟩
+
+theorem CoreBound.heightTest (f : M → ℝ)
+    (hf : ContMDiff I₃ 𝓘(ℝ) 1 f) (hk : HasCompactSupport f)
+    (hg : MemLp (frameGrad P f) 2 μ) (hv : MemLp f 6 μ) (hl : MemLp f 2 μ) :
+    ∃ k : Heights d, ((heightScalar d.values k).val : M → V) =ᵐ[μ] frameGrad P f ∧
+      (heightObservation d.values k : M → ℝ) =ᵐ[μ] f := by
+  obtain ⟨z,hz,he⟩ := d.ofFunction f hf hk hg hv
+  let k : Heights d := ⟨WithLp.toLp 2 (z,hl.toLp f),hl.coeFn_toLp.trans he.symm⟩
+  exact ⟨k,hz,hl.coeFn_toLp⟩
+
+namespace ChartFrame
+
+variable (p : ChartFrame P x)
+
+omit [MeasurableSpace M] in
+theorem encTest (φ : Chart3 → ℝ) (hφ : ContDiff ℝ 1 φ) (hc : HasCompactSupport φ)
+    (hs : tsupport φ ⊆ (chartAt Chart3 x).target) :
+    StronglyMeasurable (fun y => p.enc y (fderiv ℝ φ y)) ∧
+    ∃ C : ℝ, ∀ y ∈ tsupport φ, ‖p.enc y (fderiv ℝ φ y)‖ ≤ C := by
+  have h := hφ.continuous_fderiv one_ne_zero
+  constructor
+  · have hm : Continuous (fun z : ((Chart3 →L[ℝ] ℝ) →L[ℝ] V) × (Chart3 →L[ℝ] ℝ) =>
+        z.1 z.2) := continuous_fst.clm_apply continuous_snd
+    exact hm.comp_stronglyMeasurable (p.encMeas.prodMk h.stronglyMeasurable)
+  · obtain ⟨L,hL⟩ := p.encBound _ hc hs
+    obtain ⟨D,hD⟩ := IsCompact.exists_bound_of_continuousOn hc h.continuousOn
+    exact ⟨L*D,fun y hy => ((p.enc y).le_opNorm _).trans
+      (mul_le_mul (hL y hy) (hD y hy) (norm_nonneg _) ((norm_nonneg (p.enc y)).trans (hL y hy)))⟩
+
+variable [BorelSpace M] [T2Space M] [IsManifold I₃ 1 M] [IsFiniteMeasureOnCompacts μ]
+
+set_option maxHeartbeats 600000 in
+theorem realize (φ : Chart3 → ℝ)
+    (hφ : ContDiff ℝ 1 φ) (hc : HasCompactSupport φ)
+    (hs : tsupport φ ⊆ (chartAt Chart3 x).target) :
+    ∃ (z : ↥(energySpace μ P)) (k : Heights d) (F : M → V) (w : M → ℝ),
+      (z.val : M → V) =ᵐ[μ] F ∧ (d.values z : M → ℝ) =ᵐ[μ] w ∧
+      ((heightScalar d.values k).val : M → V) =ᵐ[μ] F ∧
+      (heightObservation d.values k : M → ℝ) =ᵐ[μ] w ∧
+      (∀ y ∉ (chartAt Chart3 x).source, F y = 0 ∧ w y = 0) ∧
+      ∀ y ∈ (chartAt Chart3 x).target, F ((chartAt Chart3 x).symm y) = p.enc y (fderiv ℝ φ y) ∧
+        w ((chartAt Chart3 x).symm y) = φ y := by
+  obtain ⟨w,hw,hk,ho,he⟩ := chartTest x φ hφ hc hs
+  have h₀ (y) (hy : y ∉ (chartAt Chart3 x).source) : frameGrad P w y = 0 := by
+    rw [frameGrad,(ho _ hy).2]
+    exact (P y).map_zero
+  have h₁ (y) (hy : y ∈ (chartAt Chart3 x).target) :
+      frameGrad P w ((chartAt Chart3 x).symm y) = p.enc y (fderiv ℝ φ y) := by
+    rw [frameGrad,(he _ hy).2,p.encode y hy]
+  obtain ⟨hm,hb⟩ := p.encTest φ hφ hc hs
+  have hg := testFieldLp μ _ _ hm _ hc hs hb (fun y hy => by
+    rw [chartDerivativeOffSupport _ _ hy, map_zero]) _ h₀ h₁ 2
+  have hv : MemLp w 6 μ := hw.continuous.memLp_of_hasCompactSupport hk
+  have ht : MemLp w 2 μ := hw.continuous.memLp_of_hasCompactSupport hk
+  obtain ⟨z,hz,he'⟩ := d.ofFunction w hw hk hg hv
+  obtain ⟨k,hg',hv'⟩ := d.heightTest w hw hk hg hv ht
+  exact ⟨z,k,_,_,hz,he',hg',hv',fun y hy => ⟨h₀ y hy,(ho y hy).1⟩,
+    fun y hy => ⟨h₁ y hy,(he y hy).1⟩⟩
+
+end ChartFrame
+namespace ChartFrame
+variable [BorelSpace M] [T2Space M] [IsManifold I₃ 1 M] [IsFiniteMeasureOnCompacts μ]
+    (g : VolumeAtlas μ P) (p : ChartFrame P x)
+
+omit [IsManifold I₃ 1 M] in
+private theorem dualPair (φ : Chart3 → ℝ) (hφ : ContDiff ℝ 1 φ)
+    (hc : HasCompactSupport φ) (hs : tsupport φ ⊆ (chartAt Chart3 x).target)
+    (v : Chart3) :
+    ∃ (Q : M → V) (b : M → ℝ), MemLp Q 2 μ ∧ MemLp b (6/5 : ENNReal) μ ∧
+    (∀ t ∉ (chartAt Chart3 x).source, Q t = 0 ∧ b t = 0) ∧
+    ∀ y ∈ (chartAt Chart3 x).target, ∀ (w : V) (r : ℝ),
+      g.σ x y * (inner ℝ w (Q ((chartAt Chart3 x).symm y)) +
+        r * b ((chartAt Chart3 x).symm y)) =
+      inner ℝ w (p.read y v) * φ y + r * fderiv ℝ φ y v := by
+  let e := chartAt Chart3 x
+  obtain ⟨hu,hv⟩ := p.readColumn v
+  obtain ⟨Q,hQ,ho,hq⟩ := dualTest μ e _ (g.positiveDensity x)
+    (g.densityCont x) _ hu hv φ hφ.continuous hc hs 2
+  let ψ := fun y => fderiv ℝ φ y v
+  have hψ : Continuous ψ := (hφ.continuous_fderiv one_ne_zero).clm_apply continuous_const
+  have hsub : tsupport ψ ⊆ tsupport φ := by
+    apply closure_minimal _ (isClosed_tsupport _)
+    intro y hy
+    by_contra hn
+    exact hy (by simp [ψ,chartDerivativeOffSupport φ y hn])
+  obtain ⟨b,hb,h₀,he⟩ := dualTest μ e _ (g.positiveDensity x)
+    (g.densityCont x) (fun _ => (1:ℝ)) stronglyMeasurable_const
+    (fun _ _ _ => ⟨1,fun _ _ => by simp⟩) ψ hψ (hc.fderiv_apply ℝ v)
+    (hsub.trans hs) (6/5)
+  refine ⟨Q,b,hQ,hb,fun t ht => ⟨ho t ht,h₀ t ht⟩,?_⟩
+  intro y hy w r
+  have hd := g.positiveDensity x y hy
+  rw [hq y hy,he y hy,real_inner_smul_right,smul_eq_mul,mul_one]
+  unfold ψ
+  field_simp
+
+include g in
+set_option maxHeartbeats 1200000 in
+/-- The closed energy graph gives the actual distributional derivative
+against every chart test. The coordinate density cancels from both
+terms before integration by parts in Lebesgue measure. -/
+theorem weakDerivative (z : ↥(energySpace μ P)) (v : Chart3)
+    (φ : Chart3 → ℝ) (hφ : ContDiff ℝ 1 φ) (hc : HasCompactSupport φ)
+    (hs : tsupport φ ⊆ (chartAt Chart3 x).target) :
+    let e := chartAt Chart3 x
+    let F := fun y => inner ℝ (z.val (e.symm y)) (p.read y v) * φ y +
+      d.values z (e.symm y) * fderiv ℝ φ y v
+    IntegrableOn F e.target volume ∧ (∫ y in e.target, F y) = 0 := by
+  intro e F
+  obtain ⟨Q,b,hQ,hb,ho,hpair⟩ := p.dualPair g φ hφ hc hs v
+  have ha : (∫ t, inner ℝ (z.val t) (Q t) + d.values z t * b t ∂μ) = 0 := by
+    refine dualGraph d z Q b hQ hb ?_
+    intro f hf hfc hfg hfv
+    obtain ⟨y,hy,hval⟩ := d.ofFunction f hf hfc hfg hfv
+    have hi : Integrable (fun t => inner ℝ (frameGrad P f t) (Q t) + f t * b t) μ := by
+      refine (dualGraph_integrable d y Q b hQ hb).congr ?_
+      filter_upwards [hy,hval] with t ht hv
+      rw [ht,hv]
+    obtain ⟨_,he⟩ := g.transportZero x hi (fun t ht => by
+      simp only [(ho t ht).1,(ho t ht).2,inner_zero_right,mul_zero,add_zero])
+    have hloc : ContDiffOn ℝ 1 (f ∘ e.symm) e.target := by
+      intro y hyt
+      have hu : ContMDiffAt I₃ I₃ 1 e.symm y :=
+        (contMDiffOn_chart_symm (I := I₃) (x := x)).contMDiffAt (e.open_target.mem_nhds hyt)
+      exact (contMDiffAt_iff_contDiffAt.mp ((hf _).comp y hu)).contDiffWithinAt
+    refine he.symm.trans ((setIntegral_congr_fun e.open_target.measurableSet ?_).trans
+      (localParts e.target e.open_target _ _ hloc hφ hc hs v))
+    intro a hat
+    refine (hpair a hat (frameGrad P f (e.symm a)) (f (e.symm a))).trans ?_
+    exact congrArg (fun w => w * φ a + f (e.symm a) * fderiv ℝ φ a v) (p.smoothRead hf a hat v)
+  obtain ⟨hint,he⟩ := g.transportZero x (dualGraph_integrable d z Q b hQ hb) (fun t ht => by
+    simp only [(ho t ht).1,(ho t ht).2,inner_zero_right,mul_zero,add_zero])
+  have heq : (fun y => g.σ x y * (inner ℝ (z.val (e.symm y)) (Q (e.symm y)) +
+      d.values z (e.symm y) * b (e.symm y))) =ᵐ[volume.restrict e.target] F := by
+    filter_upwards [ae_restrict_mem e.open_target.measurableSet] with y hy
+    exact hpair y hy _ _
+  exact ⟨hint.congr_fun_ae heq, (integral_congr_ae heq.symm).trans (he.trans ha)⟩
+
+end ChartFrame
+/-- Local weak derivatives in the coordinate Lebesgue measure. -/
+structure InChart (U : Set Chart3) (w : Chart3 → ℝ)
+    (G : Chart3 → Chart3 → ℝ) : Prop where
+  localValue : ∀ K : Set Chart3, IsCompact K → K ⊆ U → MemLp w 2 (volume.restrict K)
+  localGrad : ∀ v (K : Set Chart3), IsCompact K → K ⊆ U →
+    MemLp (fun y => G y v) 2 (volume.restrict K)
+  weak : ∀ (v : Chart3) (φ : Chart3 → ℝ), ContDiff ℝ 1 φ → HasCompactSupport φ →
+    tsupport φ ⊆ U →
+      IntegrableOn (fun y => G y v * φ y + w y * fderiv ℝ φ y v) U volume ∧
+      (∫ y in U, G y v * φ y + w y * fderiv ℝ φ y v) = 0
+
+namespace ChartFrame
+variable (p : ChartFrame P x)
+
+def component (z : ↥(energySpace μ P)) (y v : Chart3) : ℝ :=
+  inner ℝ (z.val ((chartAt Chart3 x).symm y)) (p.read y v)
+
+variable [BorelSpace M] (g : VolumeAtlas μ P)
+
+include g in
+theorem componentLp (z : ↥(energySpace μ P)) (v : Chart3) (K : Set Chart3)
+    (hk : IsCompact K) (hs : K ⊆ (chartAt Chart3 x).target) :
+    MemLp (fun y => p.component z y v) 2 (volume.restrict K) := by
+  obtain ⟨hm,hb⟩ := p.readColumn v
+  obtain ⟨C,hC⟩ := hb K hk hs
+  have hv := chartLocalLp μ _ _ (g.volume x) (g.positiveDensity x) (g.densityCont x)
+    z.val K hk hs
+  refine hv.of_le_mul (c := C) (hv.aestronglyMeasurable.inner hm.aestronglyMeasurable) ?_
+  filter_upwards [ae_restrict_mem hk.measurableSet] with y hy
+  rw [component, Real.norm_eq_abs, mul_comm C]
+  exact (abs_real_inner_le_norm _ _).trans (mul_le_mul_of_nonneg_left
+    (hC y hy) (norm_nonneg _))
+
+variable [T2Space M] [IsManifold I₃ 1 M] [IsFiniteMeasureOnCompacts μ]
+
+include g in
+theorem inChart (z : ↥(energySpace μ P)) :
+    InChart (chartAt Chart3 x).target (fun y => d.values z ((chartAt Chart3 x).symm y))
+      (p.component z) where
+  localValue K hk hs := by
+    let _ : IsFiniteMeasure (volume.restrict K) :=
+      isFiniteMeasure_restrict.mpr hk.measure_lt_top.ne
+    exact (chartLocalLp μ _ _ (g.volume x) (g.positiveDensity x) (g.densityCont x)
+      (d.values z) K hk hs).mono_exponent (by norm_num)
+  localGrad := p.componentLp g z
+  weak := p.weakDerivative d g z
+
+end ChartFrame
+
+theorem InChart.addOne {U : Set Chart3} (hU : IsOpen U) {w : Chart3 → ℝ}
+    {G : Chart3 → Chart3 → ℝ} (h : InChart U w G) :
+    InChart U (fun y => 1 + w y) G := by
+  refine ⟨?_,h.localGrad,?_⟩
+  · intro K hk hs
+    let _ : IsFiniteMeasure (volume.restrict K) :=
+      isFiniteMeasure_restrict.mpr hk.measure_lt_top.ne
+    exact (memLp_const (1:ℝ)).add (h.localValue K hk hs)
+  · intro v φ hf hc hs
+    obtain ⟨hi,he⟩ := h.weak v φ hf hc hs
+    have hd : IntegrableOn (fun y => fderiv ℝ φ y v) U volume :=
+      (((hf.continuous_fderiv one_ne_zero).clm_apply continuous_const).integrable_of_hasCompactSupport
+        (hc.fderiv_apply ℝ v)).integrableOn
+    have hz : (∫ y in U, fderiv ℝ φ y v) = 0 := by
+      simpa using localParts U hU (fun _ => 1) φ contDiffOn_const hf hc hs v
+    have hfun : (fun y => G y v * φ y + (1 + w y) * fderiv ℝ φ y v) =
+        (fun y => G y v * φ y + w y * fderiv ℝ φ y v) + (fun y => fderiv ℝ φ y v) := by
+      funext y
+      simp only [Pi.add_apply]
+      ring
+    rw [hfun]
+    refine ⟨hi.add hd, ?_⟩
+    exact (integral_add hi hd).trans (by rw [he,hz,zero_add])
+
+theorem InChart.eqValue {U : Set Chart3} {w w' : Chart3 → ℝ}
+    {G : Chart3 → Chart3 → ℝ} (h : InChart U w G) (he : w =ᵐ[volume.restrict U] w') :
+    InChart U w' G := by
+  refine ⟨?_,h.localGrad,?_⟩
+  · intro K hk hs
+    exact (h.localValue K hk hs).ae_eq (he.filter_mono
+      (Measure.absolutelyContinuous_of_le (Measure.restrict_mono hs le_rfl)).ae_le)
+  · intro v φ hf hc hs
+    obtain ⟨hi,hv⟩ := h.weak v φ hf hc hs
+    have ht : (fun y => G y v * φ y + w y * fderiv ℝ φ y v) =ᵐ[volume.restrict U]
+        fun y => G y v * φ y + w' y * fderiv ℝ φ y v := by
+      filter_upwards [he] with y hy
+      rw [hy]
+    exact ⟨hi.congr_fun_ae ht,(integral_congr_ae ht.symm).trans hv⟩
+
+namespace ChartFrame
+
+variable (p : ChartFrame P x)
+
+/-- The coordinate differential, with a linear dependence on the
+direction, recovered from an arbitrary frame field. -/
+def decode (y : Chart3) (w : V) : Chart3 →L[ℝ] ℝ :=
+  (innerSL ℝ w).comp (p.read y)
+
+omit [MeasurableSpace M] in
+set_option backward.isDefEq.respectTransparency false in
+theorem roundTrip [IsManifold I₃ 1 M] (f : M → ℝ) (hf : ContMDiff I₃ 𝓘(ℝ) 1 f)
+    (y : Chart3) (hy : y ∈ (chartAt Chart3 x).target) :
+    p.enc y (p.decode y (frameGrad P f ((chartAt Chart3 x).symm y))) =
+      frameGrad P f ((chartAt Chart3 x).symm y) := by
+  let e := chartAt Chart3 x
+  have he : p.decode y (frameGrad P f (e.symm y)) = fderiv ℝ (f ∘ e.symm) y := by
+    ext v
+    exact p.smoothRead hf y hy v
+  have h₀ := e.map_target hy
+  have hh : f =ᶠ[𝓝 (e.symm y)] (f ∘ e.symm) ∘ e := by
+    filter_upwards [e.eventually_left_inverse h₀] with r hr
+    exact congrArg f hr.symm
+  have h₁ : ContMDiffAt I₃ I₃ 1 e.symm (e (e.symm y)) :=
+    contMDiffOn_chart_symm.contMDiffAt (e.open_target.mem_nhds (e.map_source h₀))
+  have h₂ : ContMDiffAt I₃ I₃ 1 e (e.symm y) :=
+    contMDiffOn_chart.contMDiffAt (e.open_source.mem_nhds h₀)
+  have h₃ := (contMDiffAt_iff_contDiffAt.mp ((hf _).comp _ h₁)).differentiableAt one_ne_zero
+  have hj := (h₃.hasFDerivAt.hasMFDerivAt.comp (e.symm y)
+    (h₂.mdifferentiableAt one_ne_zero).hasMFDerivAt).mfderiv
+  rw [he, ← p.encode y hy, frameGrad, hh.mfderiv_eq (I := I₃) (I' := 𝓘(ℝ)), hj]
+  rw [e.right_inv hy]
+  rfl
+
+def form (z : ↥(energySpace μ P)) (y : Chart3) : Chart3 →L[ℝ] ℝ :=
+  p.decode y (z.val ((chartAt Chart3 x).symm y))
+
+variable [BorelSpace M] [IsManifold I₃ 1 M] (g : VolumeAtlas μ P)
+
+include g d in
+/-- The actual limit of the gradients is recovered from its weak
+chart differential. Surjectivity onto an ambient frame space is
+unnecessary, because the image is closed under a.e. limits. -/
+theorem encode_form (z : ↥(energySpace μ P)) :
+    ∀ᵐ y ∂volume.restrict (chartAt Chart3 x).target,
+      p.enc y (p.form z y) = z.val ((chartAt Chart3 x).symm y) := by
+  obtain ⟨u,hu,ht⟩ := mem_closure_iff_seq_limit.mp
+    (show (z.val,d.values z) ∈ closure (gradientGraph μ P : Set (Lp V 2 μ × Lp ℝ 6 μ))
+      from d.value_mem z)
+  have hfst : Tendsto (fun n => (u n).1) atTop (𝓝 z.val) := (continuous_fst.tendsto _).comp ht
+  obtain ⟨φ,_,hφ⟩ := lpSubsequence (by norm_num) hfst
+  let e := chartAt Chart3 x
+  have hlim := chartTransportAe μ e _ (g.volume x) (g.meas x) (g.positiveDensity x) hφ
+  have hrt (n : ℕ) : ∀ᵐ y ∂volume.restrict e.target,
+      p.enc y (p.decode y ((u (φ n)).1 (e.symm y))) = (u (φ n)).1 (e.symm y) := by
+    obtain ⟨f,hf,_,hg,_⟩ := hu (φ n)
+    have ha := chartTransportAe μ e _ (g.volume x) (g.meas x) (g.positiveDensity x) hg
+    filter_upwards [ha, ae_restrict_mem e.open_target.measurableSet] with y hy he
+    change (u (φ n)).1 (e.symm y) = frameGrad P f (e.symm y) at hy
+    rw [hy]
+    exact p.roundTrip f hf y he
+  filter_upwards [hlim, ae_all_iff.mpr hrt] with y hy he
+  have hc : Continuous (fun w => p.enc y (p.decode y w)) :=
+    (p.enc y).continuous.comp ((innerSL ℝ).continuous.clm_comp continuous_const)
+  exact tendsto_nhds_unique_of_eventuallyEq ((hc.tendsto _).comp hy) hy
+    (Eventually.of_forall he)
+
+end ChartFrame
+/-- The weak equation on one coordinate domain, with Lebesgue
+measure and explicit volume density in the test integrand. -/
+def ChartEquation (U : Set Chart3) (σ : Chart3 → ℝ)
+    (F : Chart3 → ℝ → (Chart3 →L[ℝ] ℝ) → ℝ) : Prop :=
+  ∀ φ : Chart3 → ℝ, ContDiff ℝ 1 φ → HasCompactSupport φ → tsupport φ ⊆ U →
+    IntegrableOn (fun y => σ y * F y (φ y) (fderiv ℝ φ y)) U volume ∧
+    (∫ y in U, σ y * F y (φ y) (fderiv ℝ φ y)) = 0
+
+namespace ChartFrame
+variable [T2Space M] [BorelSpace M] [IsManifold I₃ 1 M] [IsFiniteMeasureOnCompacts μ]
+  (g : VolumeAtlas μ P) (p : ChartFrame P x)
+
+set_option maxHeartbeats 1200000 in
+theorem testEquation
+    (F : M → ℝ → V → ℝ) (h₀ : ∀ r, F r 0 0 = 0)
+    (H : Chart3 → ℝ → (Chart3 →L[ℝ] ℝ) → ℝ)
+    (hH : ∀ᵐ y ∂volume.restrict (chartAt Chart3 x).target, ∀ w l,
+      F ((chartAt Chart3 x).symm y) w (p.enc y l) = H y w l)
+    (h : ∀ (z : ↥(energySpace μ P)) (k : Heights d), ∃ R : M → ℝ,
+      Integrable R μ ∧ (∫ r, R r ∂μ) = 0 ∧
+      (∀ᵐ r ∂μ, d.values z r = heightObservation d.values k r →
+        z.val r = (heightScalar d.values k).val r → R r = F r (d.values z r) (z.val r))) :
+    ChartEquation (chartAt Chart3 x).target (g.σ x) H := by
+  intro φ hφ hc hs
+  let e := chartAt Chart3 x
+  obtain ⟨z,k,B,b,hz,hd,hk,ha,ho,hb⟩ := p.realize d φ hφ hc hs
+  obtain ⟨R,hi,he,hR⟩ := h z k
+  have hg : R =ᵐ[μ] fun r => F r (b r) (B r) := by
+    filter_upwards [hz,hd,hk,ha,hR] with r ht hw hh hl hq
+    exact (hq (hw.trans hl.symm) (ht.trans hh.symm)).trans (congrArg₂ (F r) hw ht)
+  have hsource (r : M) (hr : r ∉ e.source) : F r (b r) (B r) = 0 := by
+    rw [(ho r hr).1,(ho r hr).2,h₀]
+  obtain ⟨hu,hv⟩ := g.transportZero x (hi.congr hg) hsource
+  have ht : (fun y => g.σ x y * F (e.symm y) (b (e.symm y)) (B (e.symm y))) =ᵐ[volume.restrict e.target]
+      (fun y => g.σ x y * H y (φ y) (fderiv ℝ φ y)) := by
+    filter_upwards [ae_restrict_mem e.open_target.measurableSet,hH] with y hy heq
+    rw [(hb y hy).1,(hb y hy).2,heq]
+  exact ⟨hu.congr_fun_ae ht,(integral_congr_ae ht.symm).trans
+    (hv.trans ((integral_congr_ae hg.symm).trans he))⟩
+
+end ChartFrame
+
+namespace FilledFields
+
+variable {c : Compression} {u : EndCutoffs μ P} (b : FilledFields u) (f : SlopeCap c V)
+
+/-- Scalar equation at a point with unknowns Y, dY and dh in a frame. -/
+def scalarAt (r : M) (Y : ℝ) (dY dh : V) (w : ℝ) (l : V) : ℝ :=
+  inner ℝ (f.diffusion (Y,dh) dY + Y • b.drift f r (Y,dh)) l +
+    (b.reaction f r (Y,dh)*Y - b.load f r (Y,dh)) * w
+
+/-- Height flux and source written separately in frame coordinates. -/
+def heightAt (r : M) (Y h : ℝ) (dY dh : V) (w : ℝ) (l : V) : ℝ :=
+  inner ℝ (c.profile.flux Y dh) l + (h - b.trace f r (Y,dh) + f.row (Y,dh) dY) * w
+
+theorem scalarAt_eq (z y : ↥(energySpace μ P)) (h : Heights d) (r : M) :
+    b.firstEq f d z h y r = b.scalarAt f r (1 + d.values z r)
+      (z.val r) ((heightScalar d.values h).val r) (d.values y r) (y.val r) := rfl
+
+theorem heightAt_eq (z : ↥(energySpace μ P)) (h k : Heights d) (r : M) :
+    b.secondEq f d z h k r = b.heightAt f r (1 + d.values z r)
+      (heightObservation d.values h r) (z.val r) ((heightScalar d.values h).val r)
+      (heightObservation d.values k r) ((heightScalar d.values k).val r) := by
+  simp only [secondEq,heightAt,WithLp.prod_inner_apply,Real.inner_apply]
+  change heightObservation d.values h r * heightObservation d.values k r +
+      inner ℝ (c.profile.flux (1+d.values z r) ((heightScalar d.values h).val r))
+        ((heightScalar d.values k).val r) -
+        (b.trace f r (1+d.values z r,(heightScalar d.values h).val r) -
+          f.row (1+d.values z r,(heightScalar d.values h).val r) (z.val r)) *
+          heightObservation d.values k r = _
+  ring
+
+/-- Simultaneous variational PDEs expressed solely in a chart, with
+the two genuine scalar functions and their coordinate covectors.
+There is no choice of a measurable representative of a manifold test
+in these conclusions. -/
+structure ChartSystem (b : FilledFields u) (f : SlopeCap c V) (p : ChartFrame P x)
+    (σ : Chart3 → ℝ) (Y h : Chart3 → ℝ) (dY dh : Chart3 → Chart3 →L[ℝ] ℝ) : Prop where
+  scalarWeak : InChart (chartAt Chart3 x).target Y (fun y v => dY y v)
+  heightWeak : InChart (chartAt Chart3 x).target h (fun y v => dh y v)
+  scalar : ChartEquation (chartAt Chart3 x).target σ (fun y w l =>
+    b.scalarAt f ((chartAt Chart3 x).symm y) (Y y) (p.enc y (dY y))
+      (p.enc y (dh y)) w (p.enc y l))
+  height : ChartEquation (chartAt Chart3 x).target σ (fun y w l =>
+    b.heightAt f ((chartAt Chart3 x).symm y) (Y y) (h y) (p.enc y (dY y))
+      (p.enc y (dh y)) w (p.enc y l))
+
+variable [T2Space M] [BorelSpace M] [IsManifold I₃ 1 M]
+
+set_option maxHeartbeats 1600000 in
+theorem chartSystem [IsFiniteMeasureOnCompacts μ] (g : VolumeAtlas μ P) (p : ChartFrame P x)
+    (z : ↥(energySpace μ P)) (h : Heights d)
+    (hz : ∀ y, Integrable (b.firstEq f d z h y) μ ∧
+      (∫ t, b.firstEq f d z h y t ∂μ) = 0)
+    (hh : ∀ k, Integrable (b.secondEq f d z h k) μ ∧
+      (∫ t, b.secondEq f d z h k t ∂μ) = 0) :
+    b.ChartSystem f p (g.σ x)
+      (fun y => 1 + d.values z ((chartAt Chart3 x).symm y))
+      (fun y => heightObservation d.values h ((chartAt Chart3 x).symm y))
+      (p.form z) (p.form (heightScalar d.values h)) := by
+  let e := chartAt Chart3 x
+  let D := heightScalar d.values h
+  have he := chartTransportAe μ e _ (g.volume x) (g.meas x) (g.positiveDensity x)
+    (heightAgreement d.values h).symm
+  have hy := p.encode_form d g z
+  have hd := p.encode_form d g D
+  refine ⟨(p.inChart d g z).addOne e.open_target, (p.inChart d g D).eqValue he, ?_, ?_⟩
+  · apply p.testEquation d g (fun r => b.scalarAt f r (1+d.values z r) (z.val r) (D.val r))
+    · intro r
+      simp [scalarAt]
+    · filter_upwards [hy,hd] with y h₁ h₂
+      intro w l
+      rw [h₁,h₂]
+    · intro y k
+      exact ⟨_,(hz y).1,(hz y).2,Eventually.of_forall (fun _ _ _ => rfl)⟩
+  · apply p.testEquation d g (fun r => b.heightAt f r (1+d.values z r)
+        (heightObservation d.values h r) (z.val r) (D.val r))
+    · intro r
+      simp [heightAt]
+    · filter_upwards [hy,hd] with y h₁ h₂
+      intro w l
+      rw [h₁,h₂]
+    · intro y k
+      refine ⟨_, (hh k).1, (hh k).2, Eventually.of_forall ?_⟩
+      intro r ht hs
+      rw [ht,hs]
+      exact heightAt_eq d b f z h k r
+
+set_option maxHeartbeats 1500000 in
+/-- One global pair solves both equations on every coordinate chart.
+All coordinate identifications follow by testing the original energy
+completion and passing its derivatives to the limit. -/
+theorem boundedChartPair [CompleteSpace V] [PreconnectedSpace M]
+    (a : LocalGeometry μ P) (r : EuclideanEnd μ P) (p : ∀ x, ChartFrame P x)
+    (L : ℝ) (hL : 0 ≤ L) (hf : ∀ t, b.forcing t ∈ Icc 0 L) (hζ : ∀ t, 0 ≤ b.ζ t) :
+    let d := a.bound r
+    ∃ (z : ↥(energySpace μ P)) (h : Heights d),
+      (∀ᵐ t ∂μ, 1 + d.values z t ∈ Icc (0 : ℝ)
+        (supBound d.C ((d.C * ‖z‖)^6) (b.supConstant c L))) ∧
+      (∀ x : M, b.ChartSystem f (p x) (a.σ x)
+        (fun y => 1 + d.values z ((chartAt Chart3 x).symm y))
+        (fun y => heightObservation d.values h ((chartAt Chart3 x).symm y))
+        ((p x).form z) ((p x).form (heightScalar d.values h))) := by
+  intro d
+  let _ := a.finite
+  obtain ⟨z,h,hb,hz,hh⟩ := b.boundedCappedPair f a r L hL hf hζ
+  exact ⟨z,h,hb,fun x => chartSystem d b f (a.atlas r) (p x) z h hz hh⟩
+
+end FilledFields
+namespace ChartFrame
+variable [IsManifold I₃ 1 M] (g : VolumeAtlas μ P) (p : ChartFrame P x)
+
+omit [MeasurableSpace M] in
+set_option backward.isDefEq.respectTransparency false in
+theorem coordinateIdentity (x : M) (y : Chart3) (hy : y ∈ (chartAt Chart3 x).target)
+    (l : Chart3 →L[ℝ] ℝ) :
+    let e := chartAt Chart3 x
+    (l.comp (mfderiv I₃ I₃ e (e.symm y))).comp (mfderiv I₃ I₃ e.symm y) = l := by
+  intro e
+  have ha : ContMDiffAt I₃ I₃ 1 e.symm y :=
+    contMDiffOn_chart_symm.contMDiffAt (e.open_target.mem_nhds hy)
+  have hb : ContMDiffAt I₃ I₃ 1 e (e.symm y) :=
+    contMDiffOn_chart.contMDiffAt (e.open_source.mem_nhds (e.map_target hy))
+  have hc := ((hb.mdifferentiableAt one_ne_zero).hasMFDerivAt.comp y
+    (ha.mdifferentiableAt one_ne_zero).hasMFDerivAt).hasFDerivAt
+  have hd : id =ᶠ[𝓝 y] e ∘ e.symm := (e.eventually_right_inverse hy).mono fun _ h => h.symm
+  have he := (hc.congr_of_eventuallyEq hd).fderiv
+  rw [fderiv_id] at he
+  ext v
+  exact congrArg l (congrArg (fun h : Chart3 →L[ℝ] Chart3 => h v) he.symm)
+
+set_option backward.isDefEq.respectTransparency false in
+theorem energyComparison (K : Set Chart3) (hk : IsCompact K) (hs : K ⊆ (chartAt Chart3 x).target) :
+    ∃ C : ℝ, 0 < C ∧ ∀ y ∈ K, ∀ l : Chart3 →L[ℝ] ℝ,
+      ‖l‖^2 ≤ C * (g.σ x y * ‖p.enc y l‖^2) := by
+  obtain ⟨B,hB⟩ := hk.exists_bound_of_continuousOn ((g.factorCont x).mono hs)
+  refine ⟨max 1 B,zero_lt_one.trans_le (le_max_left _ _),?_⟩
+  intro y hy l
+  let e := chartAt Chart3 x
+  have h := g.metric x y (hs hy) (l.comp (mfderiv I₃ I₃ e (e.symm y)))
+  rw [coordinateIdentity x y (hs hy) l, p.encode y (hs hy)] at h
+  exact h.trans (mul_le_mul_of_nonneg_right
+    (((le_abs_self _).trans (hB y hy)).trans (le_max_right _ _))
+    (mul_nonneg (g.sign x y) (sq_nonneg _)))
+
+theorem coordinateCoercivity {c : Compression} (f : SlopeCap c V)
+    (K : Set Chart3) (hk : IsCompact K) (hs : K ⊆ (chartAt Chart3 x).target) :
+    ∃ m₁ m₂ : ℝ, 0 < m₁ ∧ 0 < m₂ ∧ ∀ y ∈ K, ∀ (Y : ℝ) (v : V) (l m : Chart3 →L[ℝ] ℝ),
+      m₁ * ‖l‖^2 ≤ g.σ x y * inner ℝ (f.diffusion (Y,v) (p.enc y l)) (p.enc y l) ∧
+      m₂ * ‖l-m‖^2 ≤ g.σ x y * inner ℝ
+        (c.profile.flux Y (p.enc y l) - c.profile.flux Y (p.enc y m)) (p.enc y (l-m)) := by
+  obtain ⟨C,hC,h⟩ := p.energyComparison g K hk hs
+  have h₁ := mul_pos (mul_pos (show 0 < (2:ℝ) by norm_num) c.hδ) c.gap_pos
+  have h₂ := c.profile.positive
+  refine ⟨_,_,div_pos h₁ hC,div_pos h₂ hC,?_⟩
+  intro y hy Y v l m
+  have aux (b : ℝ) (hb : 0 < b) (z : Chart3 →L[ℝ] ℝ) (I : ℝ)
+      (he : b*‖p.enc y z‖^2 ≤ I) :
+      (b/C)*‖z‖^2 ≤ g.σ x y * I := by
+    calc
+      _ ≤ (b/C) * (C*(g.σ x y * ‖p.enc y z‖^2)) :=
+        mul_le_mul_of_nonneg_left (h y hy z) (div_pos hb hC).le
+      _ = g.σ x y * (b*‖p.enc y z‖^2) := by rw [← mul_assoc, div_mul_cancel₀ _ hC.ne']; ring
+      _ ≤ _ := mul_le_mul_of_nonneg_left he (g.sign x y)
+  refine ⟨aux _ h₁ _ _ (f.ellipticity _ _), aux _ h₂ _ _ ?_⟩
+  rw [map_sub]
+  exact (c.profile.fluxBounds Y _ _).1
+
+end ChartFrame
+
+end
+end Penrose.Sobolev

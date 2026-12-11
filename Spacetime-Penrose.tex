@@ -69,7 +69,7 @@ A fixed-filling approach to the\\[2pt] spacetime Penrose inequality\par}
 \vspace{3mm}
 \noindent{\large\color{dim}Invariant mass, minimum enclosing area and original-data rigidity\par}
 \vspace{5mm}
-\noindent{\color{teal}Proof candidate\quad$\cdot$\quad Revision 10\quad$\cdot$\quad 12 December 2026}\\[5pt]
+\noindent{\color{teal}Proof candidate\quad$\cdot$\quad Revision 11\quad$\cdot$\quad 12 December 2026}\\[5pt]
 {\small\color{dim}\texttt{admin@cosmosgeek.org}\qquad\texttt{b321014@iiit-bh.ac.in}}
 \vspace{0mm}
 
@@ -504,14 +504,41 @@ bounded linear value map $v:\mathcal S\to L^6(M_f)$ such that
                    \overline{\mathcal R}
                 =\{(a,v(a)):a\in\mathcal S\}.
 \]
-On the manifold the gradient has its usual distributional meaning.
-Indeed, on any relatively compact chart, convergence of the covector
-components in moving orthonormal frames implies local $L^2$ convergence
-in coordinate components by bounded metric comparison. Integrating
-the ordinary coordinate derivatives against compact smooth tests
-and passing to the limit identifies them with the weak derivatives
-of $v(a)$. In particular a zero value has zero gradient. The formal
-construction below uses the first projection as its Hilbert variable.
+\begin{lemma}[Local identification of the differential]\label{lem:local-differential}
+Fix a chart $e:U\to D$ on $M_f$, and write $\sigma\,\mathrm dy$
+for the coordinate volume. If $(a,b)\in\overline{\mathcal R}$, then
+$b\circ e^{-1}$ belongs to $H^1_{\rm loc}(D)$. Its differential
+encoded in the chosen frame is $a\circ e^{-1}$ almost everywhere.
+\end{lemma}
+\begin{proof}
+Write $E_y$ for the linear map taking a coordinate covector to its
+frame components at $e^{-1}y$. For $v\in\R^3$ let $R_yv$ be the
+unique vector satisfying
+$\angles{E_y\ell,R_yv}=\ell(v)$ for every covector $\ell$.
+On each compact subset of $D$ the two maps are measurable and
+bounded, because the metric and its inverse are bounded there.
+The density is bounded above and away from zero there. In particular
+null sets transfer under the inverse chart on $D$, and both pulled
+back fields are locally square integrable.
+
+Fix $\varphi\in C_c^1(D)$ and $v\in\R^3$. Form a vector field $Q$
+and a function $q$ on $M_f$ by zero extension from $U$, using
+\[
+ Q(e^{-1}y)=\frac{\varphi(y)}{\sigma(y)}R_yv,\qquad
+ q(e^{-1}y)=\frac{\partial_v\varphi(y)}{\sigma(y)} .
+\]
+These belong to $L^2$ and $L^{6/5}$ respectively. The continuous
+linear functional
+\[
+ (a,b)\longmapsto\int_{M_f}(\angles{a,Q}+bq)\dd V_g
+\]
+vanishes on $\mathcal R$ by ordinary integration by parts in $D$.
+It vanishes on the closure as well. The density cancels in both
+terms, so the weak derivative of $b\circ e^{-1}$ in the direction
+$v$ is $\angles{a\circ e^{-1},R_yv}$. Taking a basis and applying
+$E_y$ recovers the original frame field. This proves in particular
+that a zero value has zero gradient.
+\end{proof}
 
 \begin{lemma}[Clipping on the completed graph]\label{lem:graphclip}
 For every $(a,b)\in\overline{\mathcal R}$ and every $\delta>0$,
@@ -1090,6 +1117,51 @@ the range within the same tolerance. Completeness gives compactness
 of the closure. Apply Schauder's theorem to this invariant compact
 convex set. Appendix~\ref{sec:finite} gives a finite proof. We obtain a simultaneous weak solution
 with no assumed $H^2$ bound on the trial heights.
+
+\subsection{The local equations}\label{sec:local-equations}
+Apply Lemma~\ref{lem:local-differential} to $Y-1$ and $h$. In a
+chart write $G=(g_{ij})$, $\sigma=\sqrt{\det G}$, and keep the
+notation $E_y$ for the encoding map. Fix $\varphi\in C_c^1(D)$.
+The zero extension of $\varphi\circ e$ is $C^1$ on $M_f$ because
+$e^{-1}(\supp\varphi)$ is compact in $U$. Its differential in the
+chosen frame is $E_y D\varphi$ in $D$ and is zero off $U$.
+It supplies an admissible test for both weak equations. Write
+$B,b_0,c_0,f_n,R_0$ for their frame coefficients at the fixed point.
+Using ordinary coordinate gradients and Lebesgue measure we obtain
+\begin{align}
+ 0&=\int_D \sigma\bigl[
+   \angles{B E_y DY+b_0Y,E_y D\varphi}+
+                 (c_0Y-f_n)\varphi\bigr]\dd y,
+     \label{eq:chart-scalar}\\
+ 0&=\int_D \bigl[\angles{\mathcal W(y,Y,Dh),D\varphi}
+                  +\sigma(h-R_0)\varphi\bigr]\dd y,
+     \label{eq:chart-graph}\\
+ \mathcal W(y,Y,\xi)&=\sigma E_y^{\mathrm t}W(Y,E_y\xi)
+ =\sigma a_Y\!\left(\sqrt{\xi^{\mathrm t}G^{-1}\xi}\right)G^{-1}\xi .
+     \label{eq:metric-flux}
+\end{align}
+Here the transpose uses the pairing with coordinate covectors,
+so $E_y^{\mathrm t}E_y=G^{-1}$. Both equations hold for the same
+functions in every chart.
+
+The last identity is essential when the orthonormal frames were
+chosen measurably. It eliminates the frame from the coordinate flux
+before differentiation. The scalar matrix is
+$\sigma E_y^{\mathrm t}B E_y$, so its ellipticity follows from
+$\sigma|E_y\xi|^2\ge c|\xi|^2$ on a compact chart ball. The same
+comparison transfers strong monotonicity to $\mathcal W$ with lower
+constant $c m_0$. The upper Lipschitz bound follows from the upper
+metric and density bounds. For the explicit coordinate derivative
+of \eqref{eq:metric-flux}, use
+$r\partial_r a_Y(r)=d_Y(r)-a_Y(r)$ and
+$|\partial_y\sqrt{\xi^{\mathrm t}G^{-1}\xi}|\le C|\xi|$ for
+$\xi\ne0$. Thus $|\partial_y\mathcal W|\le C|\xi|$, including at
+zero by smooth extension. In addition $|\partial_Y\mathcal W|\le C$
+by the scalar derivative estimate in Section~\ref{sec:solve}.
+Here and in the local estimates $C$ may depend on $n,K$.
+The smooth radial truncation, contractions of $k$, and scalar
+switch likewise have frame-independent expressions in $G,k$ and
+the coordinate derivatives.
 
 \subsection{Weak regularity and removal of the cap}\label{sec:uncap}
 On bounded-geometry coordinate balls, apply difference quotients to
