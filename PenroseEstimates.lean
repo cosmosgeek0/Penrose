@@ -9,6 +9,7 @@
 
 
 
+
 import Mathlib.MeasureTheory.Covering.DensityTheorem
 import Mathlib.MeasureTheory.Integral.Average
 import Mathlib.MeasureTheory.Measure.Lebesgue.EqHaar
@@ -344,6 +345,14 @@ original-data rigidity*.
   slope bound. Realizing the chart and strip geometry, constructing
   the smooth coefficient maps and bootstrapping the coupled
   solution still require separate arguments.
+
+* `Penrose.WeakFloor.reciprocalFloor` proves a lower bound on
+  the scalar and the time from the lower-region energy data and
+  reciprocal test identities. The proof includes the regularized
+  derivative, control of the drift and the two limits. No minimum
+  or positive lower bound is assumed. Identifying those tested
+  identities and the energy inputs for the actual chart solution
+  remains a separate geometric and weak-calculus step.
 
 Application to the prize requires the comparison exterior, the derivation
 of the stationary data at equality, the geometric realization of these
@@ -28118,3 +28127,538 @@ theorem uncappedPair {M : Type} [MetricSpace M] [ProperSpace M] [ChartedSpace Ch
 
 end
 end Penrose.EndLaw
+
+namespace Penrose.WeakFloor
+
+open Set Penrose.Plateau
+
+def driftSq (F : Form) (v : ℝ) := v*(F.xz^2 + F.yz^2 + (1-v)*F.zz^2)
+
+private theorem driftBounds (P : Form) (v : ℝ) (hv : v ∈ Icc (0:ℝ) 1) :
+    driftSq P v ≤ P.energy v ∧ P.energy v ≤ P.normSq := by
+  have hd := sub_nonneg.mpr hv.2
+  constructor
+  · apply (mul_le_of_le_one_left (by positivity) hv.2 :
+        driftSq P v ≤ P.xz^2+P.yz^2+(1-v)*P.zz^2).trans
+    unfold Form.energy
+    nlinarith only [sq_nonneg P.xx,sq_nonneg P.yy,sq_nonneg P.xy,
+      mul_nonneg hd (add_nonneg (sq_nonneg P.xz) (sq_nonneg P.yz))]
+  · unfold Form.energy Form.normSq Form.pairing
+    nlinarith only [mul_nonneg hv.1
+      (add_nonneg (add_nonneg (sq_nonneg P.xz) (sq_nonneg P.yz)) (sq_nonneg P.zz))]
+
+private theorem driftSum (P K : Form) (v : ℝ) (hv : v ∈ Icc (0:ℝ) 1) :
+    driftSq (P.csum K) v ≤ 2*(driftSq P v + driftSq K v) := by
+  have hd := sub_nonneg.mpr hv.2
+  unfold driftSq Form.csum
+  linarith only [mul_nonneg hv.1 (add_nonneg
+    (add_nonneg (sq_nonneg (P.xz-K.xz)) (sq_nonneg (P.yz-K.yz)))
+    (mul_nonneg hd (sq_nonneg (P.zz-K.zz))))]
+
+theorem driftControl (P K : Form) (v : ℝ) (hv : v ∈ Icc (0:ℝ) 1) :
+    driftSq (P.csum K) v / 4 - 2*K.normSq ≤ P.remainder K v := by
+  have hd := Form.remainder_lower P (K.csum K) v hv
+  have hnorm : (K.csum K).normSq = 4*K.normSq := by
+    unfold Form.csum Form.normSq Form.pairing
+    ring
+  have hrem : P.remainder (K.csum K) v = 2*P.remainder K v - P.energy v := by
+    unfold Form.remainder Form.pairing Form.csum
+    ring
+  rw [hnorm,hrem] at hd
+  linarith only [hd,driftSum P K v hv,(driftBounds P v hv).1,
+    (driftBounds K v hv).1.trans (driftBounds K v hv).2]
+
+theorem driftMajorant (P K : Form) (v : ℝ) (hv : v ∈ Icc (0:ℝ) 1) :
+    driftSq (P.csum K) v ≤ 2*(P.normSq+K.normSq) := by
+  have hp := driftBounds P v hv
+  have hk := driftBounds K v hv
+  linarith only [driftSum P K v hv,hp.1.trans hp.2,hk.1.trans hk.2]
+
+end Penrose.WeakFloor
+
+open Set
+
+namespace Penrose.WeakFloor
+
+noncomputable def weight (a δ t : ℝ) : ℝ := (max (a-t) 0)^2/(t+δ)
+
+private theorem numeratorDerivative (a t : ℝ) :
+    HasDerivAt (fun s => (max (a-s) 0)^2) (-2*max (a-t) 0) t := by
+  have leftEq (s : ℝ) (hs : s ∈ Iic a) : (max (a-s) 0)^2 = (a-s)^2 := by
+    rw [max_eq_left (sub_nonneg.mpr hs)]
+  have rightEq (s : ℝ) (hs : s ∈ Ici a) : (max (a-s) 0)^2 = 0 := by
+    simp [max_eq_right (sub_nonpos.mpr (mem_Ici.mp hs))]
+  have leftD (ht : t ≤ a) :
+      HasDerivWithinAt (fun s => (max (a-s) 0)^2) (-2*max (a-t) 0) (Iic a) t := by
+    rw [max_eq_left (sub_nonneg.mpr ht)]
+    have h : HasDerivAt (fun s => (a-s)^2) (-2*(a-t)) t := by
+      convert! ((hasDerivAt_const t a).sub (hasDerivAt_id t)).pow 2 using 1
+      simp only [Pi.sub_apply,id_eq]
+      ring
+    exact h.hasDerivWithinAt.congr leftEq (leftEq t ht)
+  have rightD (ht : a ≤ t) :
+      HasDerivWithinAt (fun s => (max (a-s) 0)^2) (-2*max (a-t) 0) (Ici a) t := by
+    rw [max_eq_right (sub_nonpos.mpr ht),mul_zero]
+    exact (hasDerivAt_const t (0 : ℝ)).hasDerivWithinAt.congr rightEq (rightEq t ht)
+  rcases lt_trichotomy t a with h | h | h
+  · exact (leftD h.le).hasDerivAt (Iic_mem_nhds h)
+  · simpa only [Iic_union_Ici,hasDerivWithinAt_univ] using (leftD h.le).union (rightD h.ge)
+  · exact (rightD h.le).hasDerivAt (Ici_mem_nhds h)
+
+theorem weightDerivative (a δ t : ℝ) (hd : 0 < δ) (ht : 0 ≤ t) :
+    HasDerivAt (weight a δ) (-(max (a-t) 0)^2/(t+δ)^2 - 2*max (a-t) 0/(t+δ)) t := by
+  have hqt := (add_pos_of_nonneg_of_pos ht hd).ne'
+  apply ((numeratorDerivative a t).div ((hasDerivAt_id t).add_const δ) hqt).congr_deriv
+  change (-2*max (a-t) 0*(t+δ) - (max (a-t) 0)^2*1)/(t+δ)^2 = _
+  field_simp
+  ring
+
+theorem weightSmooth (a δ : ℝ) (_hd : 0 < δ) : ContDiffOn ℝ 1 (weight a δ) (Ioi (-δ)) := by
+  have hn : ContDiff ℝ 1 (fun t => (max (a-t) 0)^2) := by
+    apply contDiff_one_iff_deriv.mpr
+    refine ⟨fun t => (numeratorDerivative a t).differentiableAt,?_⟩
+    rw [show deriv (fun t => (max (a-t) 0)^2) = _ from funext (fun t => (numeratorDerivative a t).deriv)]
+    fun_prop
+  exact hn.contDiffOn.div (contDiffOn_id.add contDiffOn_const) (fun t ht => by
+    change t + δ ≠ 0
+    have h := mem_Ioi.mp ht
+    linarith)
+
+end Penrose.WeakFloor
+
+namespace Penrose.WeakFloor
+open MeasureTheory Filter Topology
+
+noncomputable def leak (z δ : ℝ) := if 0 < z then δ/(z+δ) else 0
+
+private theorem leakBound (z δ : ℝ) (hd : 0 < δ) : ‖leak z δ‖ ≤ 1 := by
+  by_cases hz : 0 < z
+  · have hp := add_pos hz hd
+    simp only [leak,ite_eq_left hz,Real.norm_eq_abs,abs_of_pos (div_pos hd hp)]
+    exact (div_le_one hp).mpr (le_add_of_nonneg_left hz.le)
+  · simp [leak,hz]
+
+private theorem leakMeasurable {M : Type} [MeasurableSpace M] (z : M → ℝ)
+    (hz : Measurable z) (δ : ℝ) : Measurable (fun x => leak (z x) δ) := by
+  apply Measurable.ite (measurableSet_lt measurable_const hz) _ measurable_const
+  exact measurable_const.div (hz.add_const δ)
+
+theorem leakIntegrable {M : Type} [MeasurableSpace M] (μ : Measure M) (z D : M → ℝ)
+    (hz : Measurable z) (hi : Integrable D μ) (δ : ℝ) (hd : 0 < δ) :
+    Integrable (fun x => leak (z x) δ * D x) μ :=
+  hi.bdd_mul (c := 1) (leakMeasurable z hz δ).aestronglyMeasurable
+    (ae_of_all _ (fun x => leakBound (z x) δ hd))
+
+theorem vanish {M : Type} [MeasurableSpace M] (μ : Measure M) (z D : M → ℝ)
+    (hz : Measurable z) (hi : Integrable D μ) :
+    Tendsto (fun δ => ∫ x, leak (z x) δ * D x ∂μ) (𝓝[>] (0:ℝ)) (𝓝 0) := by
+  have hd : ∀ᶠ δ in 𝓝[>] (0:ℝ), 0 < δ := self_mem_nhdsWithin
+  have h := tendsto_integral_filter_of_dominated_convergence (μ := μ)
+    (F := fun δ x => leak (z x) δ * D x) (f := fun _ => (0:ℝ)) (fun x => ‖D x‖)
+    (hd.mono fun δ hδ => (leakIntegrable μ z D hz hi δ hδ).aestronglyMeasurable)
+    (hd.mono fun δ hδ => ae_of_all _ (fun x => by
+      rw [norm_mul]
+      exact mul_le_of_le_one_left (norm_nonneg _) (leakBound _ _ hδ)))
+    hi.norm (ae_of_all _ (fun x => by
+      by_cases hx : 0 < z x
+      · have hcont : ContinuousAt (fun δ : ℝ => δ/(z x+δ) * D x) 0 :=
+          (continuousAt_id.div (continuousAt_const.add continuousAt_id) (by simpa using hx.ne')).mul_const _
+        simpa [leak,hx] using (hcont.continuousWithinAt (s := Set.Ioi 0)).tendsto
+      · simp [leak,hx]))
+  simpa only [integral_zero] using h
+
+end Penrose.WeakFloor
+
+namespace Penrose.WeakFloor
+
+open MeasureTheory Set
+
+theorem finiteLow {M : Type} [MeasurableSpace M] (μ : Measure M) (Y r : M → ℝ)
+    (ε a : ℝ) (he : 0 < ε) (ha : a ∈ Ioo (0:ℝ) 1)
+    (hy : Integrable (fun x => (Y x-1)^6) μ) (hr : Integrable (fun x => (r x)^2) μ) :
+    μ {x | Y x / Real.sqrt (Real.sqrt (1+(r x/ε)^2)) < a} < ⊤ := by
+  let b := (1-a)/2
+  let c := (1+a)/(2*a)
+  have hb : 0 < b := half_pos (sub_pos.mpr ha.2)
+  have hden : 0 < 2*a := mul_pos zero_lt_two ha.1
+  have hc : 1 < c := (lt_div_iff₀ hden).mpr (by linarith [ha.2])
+  have hcpos := zero_lt_one.trans hc
+  have hthreshold : 0 < c^4 - 1 := sub_pos.mpr (one_lt_pow₀ hc (by decide))
+  let A := {x : M | b^6 ≤ (Y x-1)^6}
+  let B := {x : M | ε^2*(c^4-1) ≤ (r x)^2}
+  have hA : μ A < ⊤ := hy.measure_ge_lt_top (pow_pos hb _)
+  have hB : μ B < ⊤ := hr.measure_ge_lt_top (mul_pos (sq_pos_of_pos he) hthreshold)
+  refine (measure_mono (t := A ∪ B) ?_).trans_lt
+    ((measure_union_le A B).trans_lt (ENNReal.add_lt_top.mpr ⟨hA,hB⟩))
+  intro x hx
+  by_contra hout
+  have hsmall : |Y x-1| < b := by
+    by_contra! h
+    have hp := pow_le_pow_left₀ hb.le h 6
+    rw [(show Even 6 by decide).pow_abs] at hp
+    exact hout (Or.inl hp)
+  have hrsmall : (r x)^2 < ε^2*(c^4-1) :=
+    lt_of_not_ge (fun h => hout (Or.inr h))
+  have hratio : (r x/ε)^2 < c^4-1 := by
+    rw [div_pow]
+    exact (div_lt_iff₀ (sq_pos_of_pos he)).mpr (by simpa only [mul_comm (ε^2)] using hrsmall)
+  have hroot : Real.sqrt (Real.sqrt (1+(r x/ε)^2)) < c := by
+    apply (Real.sqrt_lt' hcpos).mpr
+    apply (Real.sqrt_lt' (sq_pos_of_pos hcpos)).mpr
+    nlinarith only [hratio]
+  have hbad := (div_lt_iff₀ (show 0 < Real.sqrt (Real.sqrt (1+(r x/ε)^2)) by positivity)).mp hx
+  have hupper := hbad.trans (mul_lt_mul_of_pos_left hroot ha.1)
+  have hcval : a*c = (1+a)/2 := by
+    dsimp [c]
+    field_simp [ha.1.ne']
+  have hlow := (abs_lt.mp hsmall).1
+  rw [hcval] at hupper
+  dsimp [b] at hlow
+  linarith
+
+end Penrose.WeakFloor
+
+namespace Penrose.WeakFloor
+
+open Penrose.Plateau Set
+
+theorem sourceMargin (P K : Form) (a ε S ρ J Ric z s κ : ℝ) (ha : a ∈ Icc (0:ℝ) 1)
+    (he : ε ∈ Ioc (0:ℝ) 1) (hS : 0 < S) (hsq : S^2=ε^2+(S*a)^2) (hρ : 0 ≤ ρ)
+    (hz : z ∈ Icc (0:ℝ) 1) (hκ : (ρ+2*K.normSq) + ((ρ+2*K.normSq)+|J|+|Ric|)^2/2 + s ≤ κ*s) :
+    s+z*S*driftSq (P.csum K) (a^2)/4 ≤ κ*s+z*S*(S*a^2+Ric*a^2+J*a+P.remainder K (a^2)-ρ) := by
+  let E := ρ + 2*K.normSq
+  let B := E + |J| + |Ric|
+  have he0 := he.1.le
+  have ha0 := ha.1
+  have ha2 : a^2 ≤ a := by nlinarith [mul_nonneg ha.1 (sub_nonneg.mpr ha.2)]
+  have hd := driftControl P K (a^2) ⟨sq_nonneg _,ha2.trans ha.2⟩
+  have hE : 0 ≤ E := add_nonneg hρ (mul_nonneg (by norm_num) K.normSq_nonneg)
+  have hw : S ≤ ε + S*a := by
+    apply (sq_le_sq₀ hS.le (by positivity)).mp
+    nlinarith only [hsq,mul_nonneg he0 (mul_nonneg hS.le ha0)]
+  have hpoint : driftSq (P.csum K) (a^2)/4 - (S*a^2+Ric*a^2+J*a+P.remainder K (a^2)-ρ)
+      ≤ E + a*(|J|+|Ric|) - S*a^2 := by
+    dsimp only [E]
+    linarith only [hd,mul_le_mul_of_nonneg_right (neg_abs_le J) ha0,
+      mul_le_mul_of_nonneg_right (neg_abs_le Ric) (sq_nonneg a),
+      mul_le_mul_of_nonneg_right ha2 (abs_nonneg Ric)]
+  have hloss : S*(driftSq (P.csum K) (a^2)/4 -
+      (S*a^2+Ric*a^2+J*a+P.remainder K (a^2)-ρ)) ≤ E + B^2/2 := by
+    have hy := sq_nonneg (S*a-B)
+    dsimp only [B] at hy ⊢
+    linarith only [mul_le_mul_of_nonneg_left hpoint hS.le,
+      mul_le_mul_of_nonneg_right hw hE, mul_le_mul_of_nonneg_right he.2 hE,hy,sq_nonneg (S*a)]
+  have hzloss := (mul_le_mul_of_nonneg_left hloss hz.1).trans
+    (mul_le_of_le_one_left (by positivity : 0 ≤ E+B^2/2) hz.2)
+  change E + B^2/2 + s ≤ κ*s at hκ
+  linarith only [hzloss,hκ]
+
+end Penrose.WeakFloor
+
+namespace Penrose.WeakFloor
+
+open Penrose.Sobolev
+
+noncomputable def lowerZ (ε Y r : ℝ) := Y / Real.sqrt (Real.sqrt (1+(r/ε)^2))
+
+theorem timeFloor (c : Compression) (hl : c.l (Real.log c.y₀) = c.δ) (Y r : ℝ) :
+    let z := lowerZ (c.η/c.δ) Y r
+    (z < c.y₀ → c.time Y r ≤ Real.log c.y₀ ∧ c.l (c.time Y r) = c.δ) ∧
+    (c.y₀ ≤ z → c.y₀ ≤ Y ∧ Real.log c.y₀ ≤ c.time Y r) := by
+  let d := Real.sqrt (Real.sqrt (1+(r/(c.η/c.δ))^2))
+  have hd : 1 ≤ d := by
+    dsimp [d]
+    rw [Real.one_le_sqrt, Real.one_le_sqrt]
+    exact le_add_of_nonneg_right (sq_nonneg _)
+  have hdpos := zero_lt_one.trans_le hd
+  have hbase := le_mul_of_one_le_right c.hy.le hd
+  have hfour : d^4 = 1 + (r/(c.η/c.δ))^2 := by
+    dsimp [d]
+    rw [show (4:ℕ) = 2*2 by decide, pow_mul, Real.sq_sqrt (Real.sqrt_nonneg _),
+      Real.sq_sqrt (by positivity)]
+  have hexp : Real.exp (4*Real.log c.y₀) = c.y₀^4 := by
+    simpa only [Nat.cast_ofNat, Real.exp_log c.hy] using Real.exp_nat_mul (Real.log c.y₀) 4
+  have hfloor : c.lhs r (Real.log c.y₀) = (c.y₀*d)^4 := by
+    simp only [Compression.lhs, hl, hexp, mul_pow, hfour, div_div_eq_mul_div, div_pow, mul_pow, sq_abs]
+  change (Y/d < c.y₀ → _) ∧ (c.y₀ ≤ Y/d → _)
+  constructor
+  · intro h
+    have ht : c.time Y r ≤ Real.log c.y₀ := by
+      apply (c.strict_lhs r).le_iff_le.mp
+      rw [c.time_eq, hfloor]
+      exact pow_le_pow_left₀ (c.hy.le.trans (le_max_right _ _))
+        (max_le ((div_lt_iff₀ hdpos).mp h).le hbase) _
+    exact ⟨ht, le_antisymm ((c.mono ht).trans_eq hl) (c.hl _).1⟩
+  · intro h
+    have h' := (le_div_iff₀ hdpos).mp h
+    refine ⟨hbase.trans h', (c.strict_lhs r).le_iff_le.mp ?_⟩
+    rw [c.time_eq, hfloor]
+    exact pow_le_pow_left₀ (c.hy.le.trans hbase) (h'.trans (le_max_left _ _)) _
+
+end Penrose.WeakFloor
+open MeasureTheory Set Filter Topology
+open scoped ENNReal ContDiff
+namespace Penrose.WeakFloor
+open Penrose.Sobolev Penrose.Plateau
+noncomputable section
+set_option maxHeartbeats 1000000
+
+/-- The raw test integrand for the equation with drift. Here g is
+the norm of dz, B the norm of the drift covector, d its pairing with
+dz, and p the pairing of dz with the derivative of the cutoff. -/
+def tested (a δ z η g p d F : ℝ) :=
+  2*η^2*deriv (weight a δ) z*g^2 + weight a δ z*(4*η*p-η^2*d-η^2*F)
+
+theorem weightBounds {a δ z : ℝ} (ha : a ∈ Ioo (0:ℝ) 1)
+    (hd : δ ∈ Ioc (0:ℝ) 1) (hz : 0 ≤ z) :
+    0 ≤ weight a 1 z ∧ weight a 1 z ≤ weight a δ z ∧
+    weight a δ z ≤ 1/(z+δ) ∧ deriv (weight a δ) z ≤ -(weight a δ z)/(z+δ) := by
+  have h₀ := hd.1
+  have hp : 0 < z+δ := by positivity
+  have hm : 0 ≤ max (a-z) 0 := le_max_right _ _
+  have hm' : max (a-z) 0 ≤ 1 := max_le (by linarith [ha.2]) zero_le_one
+  rw [(weightDerivative a δ z hd.1 hz).deriv]
+  unfold weight
+  refine ⟨by positivity, div_le_div_of_nonneg_left (sq_nonneg _) hp
+    (add_le_add le_rfl hd.2),div_le_div_of_nonneg_right (pow_le_one₀ hm hm') hp.le,?_⟩
+  rw [neg_div,neg_div,show ∀ a b : ℝ, a / b / b = a / b^2 from by intros; ring]
+  have hh : 0 ≤ 2*max (a-z) 0/(z+δ) := by positivity
+  linarith
+
+theorem crossEstimate (q η g e B p d : ℝ)
+    (hq : 0 < q) (hη : 0 ≤ η) (hp : p ≤ g*e) (hd : -g*B ≤ d) :
+    4*η*p-η^2*d ≤ 2*η^2*g^2/q + 4*q*e^2 + η^2*q*B^2/4 := by
+  apply le_of_mul_le_mul_left _ hq
+  have h₁ := mul_le_mul_of_nonneg_left hp (by positivity : 0 ≤ 4*q*η)
+  have h₂ := mul_le_mul_of_nonneg_left hd (by positivity : 0 ≤ q*η^2)
+  rw [mul_add q, mul_add q, mul_div_cancel₀ _ hq.ne']
+  linarith only [h₁,h₂,sq_nonneg (η*g-2*q*e),sq_nonneg (η*g-η*q*B/2)]
+
+theorem testEstimate {a δ z η g e B p d F s : ℝ}
+    (ha : a ∈ Ioo (0:ℝ) 1) (hd : δ ∈ Ioc (0:ℝ) 1) (hz : 0 ≤ z)
+    (hη : η ∈ Icc (0:ℝ) 1) (hs : 0 ≤ s) (hf : s+z*B^2/4 ≤ F)
+    (hcut : p ≤ g*e) (hpair : -g*B ≤ d) (hzero : z = 0 → g = 0) :
+    tested a δ z η g p d F + η^2 * weight a 1 z * s ≤
+      4*e^2 + leak z δ * (B^2/4) := by
+  obtain ⟨hw,h₁,h₂,h₃⟩ := weightBounds ha hd hz
+  have hδ := hd.1
+  have hq : 0 < z+δ := by positivity
+  have hw' := hw.trans h₁
+  have hsrc := mul_le_mul_of_nonneg_left hf (mul_nonneg (sq_nonneg η) hw')
+  have hrep := mul_le_mul_of_nonneg_left h₁ (by positivity : 0 ≤ η^2*s)
+  have hneg := mul_le_mul_of_nonneg_left h₃ (by positivity : 0 ≤ 2*η^2*g^2)
+  unfold tested
+  rcases hz.eq_or_lt with he|he
+  · subst z
+    have hg := hzero rfl
+    subst g
+    have hp := mul_le_mul_of_nonneg_left hcut (mul_nonneg hη.1 hw')
+    have hb := mul_le_mul_of_nonneg_left hpair (mul_nonneg (sq_nonneg η) hw')
+    rw [leak,ite_eq_right (lt_irrefl _)]
+    linarith only [hp,hb,hsrc,hrep,sq_nonneg e]
+  · rw [leak,ite_eq_left he]
+    have hcross := mul_le_mul_of_nonneg_left (crossEstimate (z+δ) η g e B p d hq hη.1
+      hcut hpair) hw'
+    have h₄ := (le_div_iff₀ hq).mp h₂
+    have h₅ := mul_le_mul_of_nonneg_right h₄ (sq_nonneg e)
+    have h₆ := mul_le_mul_of_nonneg_right
+      (mul_le_mul (pow_le_one₀ hη.1 hη.2 (n := 2)) h₂ hw' zero_le_one)
+      (by positivity : 0 ≤ δ*B^2)
+    simp only [div_eq_mul_inv,neg_mul,mul_neg] at hcross hneg h₆ ⊢
+    linarith only [hsrc,hrep,hneg,hcross,h₅,h₆]
+
+
+variable {M : Type} [MeasurableSpace M]
+
+/-- Weak information needed on a finite-volume sublevel. The test is
+η² times the weight. The hypotheses are the integrated equation and
+Cauchy bounds for the two mixed terms, before any absorption. -/
+structure Tests (μ : Measure M) (a : ℝ) (z B F : M → ℝ) where
+  η : ℕ → M → ℝ
+  p : ℕ → M → ℝ
+  g : M → ℝ
+  d : M → ℝ
+  e : ℕ → ℝ
+  meas : ∀ n, Measurable (η n)
+  range : ∀ n x, η n x ∈ Icc (0:ℝ) 1
+  exhaustion : ∀ x, Tendsto (fun n => η n x) atTop (𝓝 1)
+  small : Tendsto e atTop (𝓝 0)
+  cutoff : ∀ n, ∀ᵐ x ∂μ, p n x ≤ g x*e n
+  drift : ∀ᵐ x ∂μ, -g x*B x ≤ d x
+  zero : ∀ᵐ x ∂μ, z x = 0 → g x = 0
+  weak : ∀ n, ∀ δ ∈ Ioc (0:ℝ) 1,
+    let t := fun x => tested a δ (z x) (η n x) (g x) (p n x) (d x) (F x)
+    Integrable t μ ∧ (∫ x, t x ∂μ) = 0
+
+theorem excludeLow (μ : Measure M) [IsFiniteMeasure μ] (a : ℝ) (ha : a ∈ Ioo (0:ℝ) 1)
+    (z B F s : M → ℝ) (hz : Measurable z) (hz₀ : ∀ x, 0 ≤ z x)
+    (hlow : ∀ᵐ x ∂μ, z x < a) (hs : ∀ x, 0 < s x) (hi : Integrable s μ)
+    (hB : Integrable (fun x => (B x)^2) μ)
+    (hm : ∀ᵐ x ∂μ, s x+z x*(B x)^2/4 ≤ F x)
+    (t : Tests μ a z B F) : μ univ = 0 := by
+  let u := fun x => weight a 1 (z x) * s x
+  let v := fun (n : ℕ) (x : M) => (t.η n x)^2 * weight a 1 (z x) * s x
+  have hw (x) : weight a 1 (z x) ∈ Icc (0:ℝ) 1 := by
+    have h := weightBounds ha (show (1:ℝ) ∈ Ioc 0 1 from ⟨one_pos,le_rfl⟩) (hz₀ x)
+    exact ⟨h.1,h.2.2.1.trans (one_div_le_one_div_of_le zero_lt_one
+      (le_add_of_nonneg_left (hz₀ x)) |>.trans (by norm_num))⟩
+  have hw' : Measurable (fun x => weight a 1 (z x)) :=
+    (((measurable_const.sub hz).max measurable_const).pow_const 2).div (hz.add_const 1)
+  have hI : Integrable u μ :=
+    hi.bdd_mul (c := 1) hw'.aestronglyMeasurable (ae_of_all _ fun x => by
+      rw [Real.norm_of_nonneg (hw x).1]; exact (hw x).2)
+  have h₁ (n : ℕ) : AEStronglyMeasurable (v n) μ :=
+    (((t.meas n).pow_const 2).mul hw').aestronglyMeasurable.mul hi.aestronglyMeasurable
+  have h₂ (n : ℕ) : ∀ᵐ x ∂μ, ‖v n x‖ ≤ u x := by
+    apply ae_of_all
+    intro x
+    have hv := pow_le_one₀ (t.range n x).1 (t.range n x).2 (n := 2)
+    have hh := (hw x).1
+    have hp := hs x
+    unfold v u
+    rw [Real.norm_of_nonneg (by positivity)]
+    exact mul_le_mul_of_nonneg_right (mul_le_of_le_one_left hh hv) hp.le
+  have h₃ : ∀ᵐ x ∂μ, Tendsto (fun n => v n x) atTop (𝓝 (u x)) := by
+    apply ae_of_all
+    intro x
+    simpa only [u,v,one_pow,one_mul] using (((t.exhaustion x).pow 2).mul_const
+      (weight a 1 (z x))).mul_const (s x)
+  have hconv := tendsto_integral_of_dominated_convergence u h₁ hI h₂ h₃
+  have h₄ (δ : ℝ) (hd : δ ∈ Ioc (0:ℝ) 1) :
+      (∫ x, u x ∂μ) ≤ ∫ x, leak (z x) δ * ((B x)^2/4) ∂μ := by
+    let w := fun x => leak (z x) δ * ((B x)^2/4)
+    have hI' : Integrable w μ := leakIntegrable μ z _ hz (hB.div_const 4) δ hd.1
+    have hlim : Tendsto (fun n => μ.real univ * (4*(t.e n)^2) + ∫ x, w x ∂μ)
+        atTop (𝓝 (∫ x, w x ∂μ)) := by
+      simpa only [zero_pow (by decide : 2 ≠ 0),mul_zero,zero_add] using
+        ((((t.small.pow 2).const_mul 4).const_mul (μ.real univ)).add_const (∫ x, w x ∂μ))
+    refine le_of_tendsto_of_tendsto hconv hlim (Eventually.of_forall ?_)
+    intro n
+    let E := fun x => tested a δ (z x) (t.η n x) (t.g x) (t.p n x) (t.d x) (F x)
+    have hh : Integrable (v n) μ := hI.mono' (h₁ n) (h₂ n)
+    obtain ⟨hE,hzero⟩ := t.weak n δ hd
+    have hconst : Integrable (fun _ : M => 4*(t.e n)^2) μ := integrable_const _
+    have hle : (fun x => E x + v n x) ≤ᵐ[μ] (fun x => 4*(t.e n)^2 + w x) := by
+      filter_upwards [t.cutoff n,t.drift,t.zero,hm] with x hx hb hz' hm'
+      exact testEstimate ha hd (hz₀ x) (t.range n x) (hs x).le hm' hx hb hz'
+    have hcmp := integral_mono_ae (hE.add hh) (hconst.add hI') hle
+    simp only [Pi.add_apply] at hcmp
+    rw [integral_add hE hh,integral_add hconst hI',hzero,zero_add,integral_const,smul_eq_mul] at hcmp
+    exact hcmp
+  have hu : (∫ x, u x ∂μ) ≤ 0 := by
+    apply ge_of_tendsto (vanish μ z _ hz (hB.div_const 4))
+    exact Eventually.mono (Ioc_mem_nhdsGT zero_lt_one) h₄
+  have hn : 0 ≤ u := fun x => mul_nonneg (hw x).1 (hs x).le
+  have he := (integral_eq_zero_iff_of_nonneg hn hI).mp (le_antisymm hu (integral_nonneg hn))
+  have hbad : ∀ᵐ x ∂μ, False := by
+    filter_upwards [he,hlow] with x hx hl
+    have hp : 0 < u x := by
+      have hw₀ : 0 < max (a-z x) 0 := lt_max_of_lt_left (sub_pos.mpr hl)
+      have h₀ := hz₀ x
+      have hₛ := hs x
+      unfold u weight
+      positivity
+    exact hp.ne' hx
+  simpa only [ae_iff,not_false_eq_true,Set.ofPred_true] using hbad
+
+
+/-- Geometric data for the scalar equation rewritten on the lower
+plateau. The tensor entries are measured in slope-aligned frames.
+The drift norm is a scalar, so its definition is independent of the
+choice of transverse axes. -/
+structure LowerFields (μ : Measure M) (ε : ℝ) where
+  P : M → Form
+  K : M → Form
+  a : M → ℝ
+  S : M → ℝ
+  ρ : M → ℝ
+  J : M → ℝ
+  Ric : M → ℝ
+  s : M → ℝ
+  κ : ℝ
+  upper : ℝ
+  small : ε ∈ Ioc (0:ℝ) 1
+  tilt : ∀ x, a x ∈ Icc (0:ℝ) 1
+  width : ∀ x, S x ∈ Ioc (0:ℝ) upper
+  identity : ∀ x, S x ^ 2 = ε^2+(S x*a x)^2
+  reaction : ∀ x, 0 ≤ ρ x
+  pos : ∀ x, 0 < s x
+  source : Integrable s μ
+  energy : Integrable (fun x => (P x).normSq + (K x).normSq) μ
+  margin : ∀ x, (ρ x+2*(K x).normSq) +
+    ((ρ x+2*(K x).normSq)+|J x|+|Ric x|)^2/2 + s x ≤ κ*s x
+
+namespace LowerFields
+variable {μ : Measure M} {ε : ℝ} (a : LowerFields μ ε)
+
+def slope (x : M) := a.S x * a.a x
+
+def drift (x : M) := a.S x * driftSq ((a.P x).csum (a.K x)) ((a.a x)^2)
+
+def rhs (z : M → ℝ) (x : M) :=
+  a.κ*a.s x+z x*a.S x*(a.S x*(a.a x)^2+a.Ric x*(a.a x)^2+
+    a.J x*a.a x+(a.P x).remainder (a.K x) ((a.a x)^2)-a.ρ x)
+
+theorem integrableDrift (B : M → ℝ) (hb : Measurable B) (he : ∀ x, B x ^ 2 = a.drift x) :
+    Integrable (fun x => (B x)^2) μ := by
+  refine (a.energy.const_mul (2*a.upper)).mono' ((hb.pow_const 2).aestronglyMeasurable) ?_
+  apply ae_of_all
+  intro x
+  have ht := a.tilt x
+  have hs := a.width x
+  have hv : (a.a x)^2 ∈ Icc (0:ℝ) 1 := ⟨sq_nonneg _,pow_le_one₀ ht.1 ht.2⟩
+  rw [Real.norm_of_nonneg (sq_nonneg _),he,drift]
+  refine (mul_le_mul_of_nonneg_left (driftMajorant _ _ _ hv) hs.1.le).trans ?_
+  have h₀ := add_nonneg (a.P x).normSq_nonneg (a.K x).normSq_nonneg
+  exact (mul_le_mul_of_nonneg_right hs.2 (mul_nonneg (by norm_num) h₀)).trans_eq (by ring)
+
+theorem forcing (B z : M → ℝ) (he : ∀ x, B x ^ 2 = a.drift x)
+    (x : M) (hz : z x ∈ Icc (0:ℝ) 1) :
+    a.s x + z x*(B x)^2/4 ≤ a.rhs z x := by
+  rw [he,drift,← mul_assoc]
+  exact sourceMargin _ _ _ _ _ _ _ _ _ _ _ (a.tilt x) a.small (a.width x).1
+    (a.identity x) (a.reaction x) hz (a.margin x)
+end LowerFields
+
+/-- No compactness or attainment of the minimum is assumed.
+The weak identities are required only on strict sublevels. -/
+theorem reciprocalFloor [TopologicalSpace M] [BorelSpace M]
+    (μ : Measure M) [μ.IsOpenPosMeasure] (c : Compression)
+    (hf : c.l (Real.log c.y₀) = c.δ) (hc : c.y₀ < 1)
+    (a : LowerFields μ (c.η/c.δ)) (Y B : M → ℝ)
+    (hY : Continuous Y) (h₀ : ∀ x, 0 ≤ Y x) (hr : Continuous a.slope)
+    (hy : Integrable (fun x => (Y x-1)^6) μ)
+    (hs : Integrable (fun x => (a.slope x)^2) μ)
+    (hb : Measurable B) (he : ∀ x, (B x)^2 = a.drift x)
+    (ht : let z := fun x => lowerZ (c.η/c.δ) (Y x) (a.slope x)
+          ∀ b ∈ Ioo (0:ℝ) c.y₀, Nonempty (Tests (μ.restrict {x | z x < b}) b z B (a.rhs z))) :
+    ∀ x, c.y₀ ≤ lowerZ (c.η/c.δ) (Y x) (a.slope x) ∧
+      c.y₀ ≤ Y x ∧ Real.log c.y₀ ≤ c.time (Y x) (a.slope x) := by
+  let z := fun x => lowerZ (c.η/c.δ) (Y x) (a.slope x)
+  have hε := a.small.1
+  have hz : Continuous z := by
+    have h : Continuous (fun x => Real.sqrt (Real.sqrt (1 + (a.slope x/(c.η/c.δ))^2))) :=
+      (continuous_const.add ((hr.div_const _).pow 2)).sqrt.sqrt
+    exact hY.div h (fun x => by positivity)
+  have hz₀ (x : M) : 0 ≤ z x := div_nonneg (h₀ x) (Real.sqrt_nonneg _)
+  have hi := a.integrableDrift B hb he
+  intro x
+  suffices h : c.y₀ ≤ z x from ⟨h,(timeFloor c hf (Y x) (a.slope x)).2 h⟩
+  by_contra! h
+  obtain ⟨b,hb₁,hb₂⟩ := exists_between h
+  have hp := (hz₀ x).trans_lt hb₁
+  have hu := hb₂.trans hc
+  let U := {y | z y < b}
+  have hop : IsOpen U := isOpen_lt hz continuous_const
+  have hv : μ U < ⊤ := finiteLow μ Y a.slope _ _ hε ⟨hp,hu⟩ hy hs
+  have : IsFiniteMeasure (μ.restrict U) := isFiniteMeasure_restrict.mpr hv.ne
+  obtain ⟨t⟩ := ht b ⟨hp,hb₂⟩
+  have hlow : ∀ᵐ y ∂μ.restrict U, z y < b := ae_restrict_mem hop.measurableSet
+  have hh := excludeLow (μ.restrict U) b ⟨hp,hu⟩ z B (a.rhs z) a.s hz.measurable hz₀ hlow
+    a.pos a.source.integrableOn hi.integrableOn
+    (hlow.mono fun y hy' => a.forcing B z he y ⟨hz₀ y,(hy'.trans hu).le⟩) t
+  rw [Measure.restrict_apply_univ] at hh
+  exact (hop.measure_pos μ ⟨x,hb₁⟩).ne' hh
+
+end
+end Penrose.WeakFloor

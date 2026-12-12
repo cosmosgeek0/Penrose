@@ -69,7 +69,7 @@ A fixed-filling approach to the\\[2pt] spacetime Penrose inequality\par}
 \vspace{3mm}
 \noindent{\large\color{dim}Invariant mass, minimum enclosing area and original-data rigidity\par}
 \vspace{5mm}
-\noindent{\color{teal}Proof candidate\quad$\cdot$\quad Revision 22\quad$\cdot$\quad 12 December 2026}\\[5pt]
+\noindent{\color{teal}Proof candidate\quad$\cdot$\quad Revision 23\quad$\cdot$\quad 12 December 2026}\\[5pt]
 {\small\color{dim}\texttt{admin@cosmosgeek.org}\qquad\texttt{b321014@iiit-bh.ac.in}}
 \vspace{0mm}
 
@@ -1488,7 +1488,7 @@ exponent to the smallest of the three if needed. This proves the
 $C^{1,\alpha_1}$ assertion. Overlapping representatives agree by
 continuity and almost everywhere agreement.
 
-\paragraph{From the coupled weak solution to a smooth pair.}
+\paragraph{Regularity of the coupled weak solution.}
 We apply Proposition~\ref{prop:sch} below twice, in a prescribed order.
 First use $u=Y$ in \eqref{eq:chart-scalar}. The matrix, additional
 flux and scalar source in the notation of \eqref{eq:sch-pde} are
@@ -1552,33 +1552,10 @@ Here $\mathcal W_{y_j}$ holds $Y,Dh$ fixed. The sign of the last
 vector follows from moving $\partial_j[\sigma(h-R_0)]$ to the
 right. Its H\"older bound uses the first derivative of $Y$.
 
-For the iteration, a solution of \eqref{eq:sch-pde} with locally
-Lipschitz $T,P$ and bounded $b$ has local $H^2$ regularity. Indeed,
-translating the equation and testing with $\chi^2\delta_s u$ gives
-\[
- m\norm{\chi D\delta_s u}_2^2
- \le C |s|\norm{\chi D\delta_s u}_2+C|s|^2 .
-\]
-Here $\delta_s$ is the unscaled difference. The term from $b$ is
-bounded by $\norm b_2 |s|\norm{D(\chi^2\delta_s u)}_2$ by translating
-the test back. The coefficient errors are bounded by
-$C|s|(1+\norm{Du}_2)$ in $L^2$ and the differentiated cutoff costs
-$\norm{\delta_s u}_2\le |s|\norm{Du}_2$ on nested cubes.
-Thus we can differentiate once more. The new flux for $\partial_j u$
-is $(\partial_j T)Du+\partial_jP-e_j b$. Apply this argument first
-to $Y$, then to each $h_j$ in \eqref{eq:deriv-height}. If $Y,h$ have
-respectively $k$ and $k+1$ H\"older derivatives, $k\ge1$, the scalar
-coefficients have $k$ such derivatives. After gaining the next scalar
-derivative, the coefficients and fluxes for the $h_j$ also have $k$.
-The product rule and induction give smoothness, shrinking cubes at
-each finite order. Compare \cite[Chapter 8]{gt}.
-
-At a zero of the nonnegative scalar the left side of
-\eqref{eq:linear} would be nonpositive, since $Y=0$, $dY=0$ and the
-Hessian is nonnegative. The switch equals one there and the forcing
-is strictly positive. Hence $Y>0$. All local constants here may
-depend on $n,K$ until the two-point estimate.
-
+At this stage $Y\ge0$ by continuity and Lemma~\ref{lem:weak-sign}.
+We retain the scalar extension $\widehat Y$ in all coefficients until
+Proposition~\ref{prop:reciprocal}. The next argument only uses $C^1$
+regularity for the scalar and $C^2$ regularity for the height.
 
 \subsection{The pointwise height equation and the slope bound}\label{sec:point}
 
@@ -1779,8 +1756,227 @@ the strip for all sufficiently large $n$. At a point with $dh\ne0$ take the geod
 initial velocity is $(dh)^\sharp/|dh|$. The right derivative of
 the barrier at zero is $M_0$, so $|dh|\le M_0<K$. At a zero of
 the differential the bound is automatic. Thus the same solution
-satisfies both original equations everywhere. In particular the
+satisfies both equations with the true slope everywhere. In particular the
 slope cap was fixed before $n$ was sent to infinity.
+
+\section{Conformal floor and boundary separation}\label{sec:floor}
+
+\subsection{A lower bound by reciprocal tests}\label{sec:recip}
+
+We now use the slope bound. From this point $P_K(dh)=dh$ on the
+whole filling. This is essential, since before removal of the cap
+a large slope and its radial truncation can select different parts
+of the compression profile.
+
+\begin{proposition}\label{prop:reciprocal}
+There is a choice of $\kappa_0$ depending only on the fixed data
+such that the uncapped pair satisfies $Y\ge e^{-1/n}$ and
+$t\ge-1/n$. The proof needs $h\in C^2$, $Y\in C^1$, the weak
+scalar equation and the energy estimates. It does not require
+attainment of a minimum, end limits for $Y,dh$, or advance knowledge
+that $Y$ is positive.
+\end{proposition}
+
+\begin{proof}
+In this subsection use the \emph{constant} lower-plateau scale
+$\epsilon=n^{-4}$ everywhere, even outside the region where the
+coefficients have frozen. Put
+\[
+ S=(\epsilon^2+|dh|^2)^{1/2},\qquad
+ z=Y\sqrt{\epsilon/S},\qquad z_0=e^{-1/n}.
+\]
+By Lemma~\ref{lem:weak-sign} and continuity, $z\ge0$.
+At the time $-1/n$ the right side of \eqref{eq:time} equals
+$z_0\sqrt{S/\epsilon}$. Thus on $\Omega=\{z<z_0\}$ even
+$\widehat Y=\max(Y,z_0)$ selects a time at most $-1/n$. In
+particular $p=0$, $l=n^{-8}$ and the switch equals one.
+
+On $\Omega$ write $w=\D h/S$, $v=|w|^2$, $d=1-v$, $A=I-w\otimes w$,
+$P=\Hess h/S$, $C_0=P+k$, $b=C_0(w,\cdot)$ and $Q=SA$.
+Use $|u|_Q^2=Q(u,u)$ on covectors. Direct multiplication gives
+\begin{equation}\label{eq:plateau-flux}
+        HY=\epsilon S z,\qquad V=\epsilon Q(2\,dz+zb).
+\end{equation}
+We identify the resulting flux with a vector. The identities follow
+from $d\log S=P(w,\cdot)$ and $Y=z\sqrt{S/\epsilon}$, so both
+remain valid at a zero of $Y$.
+
+\paragraph{A divergence identity at low regularity.}
+We claim, in distributions on $\Omega$, that
+\begin{align}
+ \Div(Qb)&=S\,\mathcal R,\notag\\
+ \mathcal R&=\frac{|dh|^2}{S}+\Ric_g(w,w)+J(w)
+      +\tr(AP^2)+\angles{k,P}-k(w,w)\tr P .
+ \label{eq:flooridentity}
+\end{align}
+For smooth $h$ keep the residual $e=\tr_A C_0-h$ in the calculation.
+We have $\D_iw^j=P_{ib}A^{bj}$ and
+$S^{-1}\Div(SA)=-(\tr_A P)w$. Hence
+\[
+ \frac{\Div(Qb)}{S}
+ =-(\tr_A P)C_0(w,w)+\tr(A P A C_0)
+          +A^{ij}w^b\D_i(C_0)_{jb}.
+\]
+Because $w^iw^jw^b$ is symmetric, the rank-one correction in $A$
+drops out of the commutator in $i,b$. The $k$ contribution is $J(w)$.
+For $P$, commuting the Hessian of $h$ before dividing by $S$
+gives $\Ric_g(w,w)$. The derivative of the denominator contributes
+$P(w,w)\tr P-|Pw|^2$, since $d\log S=P(w,\cdot)$. Hence
+\begin{align*}
+ A^{ij}w^b\D_i(C_0)_{jb}
+  ={}& A^{ij}\D_w(C_0)_{ij}+\Ric_g(w,w)+J(w)\\
+     &+P(w,w)\tr P-|Pw|^2 .
+\end{align*}
+Differentiating $\tr_A C_0=h+e$ along $w$ identifies the first
+term on the right as $|dh|^2/S+w(e)+2\angles{A P w,C_0w}$.
+The remaining cancellation is
+\[
+ \tr(A P A C_0)+2\angles{A P w,C_0w}
+      =\angles{P,C_0}-P(w,w)C_0(w,w).
+\]
+Inserting $\tr_A P=\tr P-P(w,w)$ gives
+$\Div(Qb)=S\mathcal R+\angles{dh,de}$, with no division by $|w|$.
+
+For the actual solution take smooth approximations $h_j\to h$
+in $C^2$ on a neighborhood of each compact test support.
+By Lemma~\ref{lem:point}, $e_j\to0$ uniformly there. For a test $\varphi$,
+\[
+ \int\varphi\angles{dh_j,de_j}\dd V_g
+ =-\int e_j\big[\angles{d\varphi,dh_j}
+                 +\varphi\Delta_g h_j\big]\dd V_g\longrightarrow0.
+\]
+All terms involving at most two derivatives converge uniformly
+on the support. This proves \eqref{eq:flooridentity} for $C^2$ heights.
+
+\paragraph{Keeping enough of the square to control the drift.}
+Put $B_P=P-(\tr P)w\otimes w$, and let $L_wx=w\times x$ in a local
+orthonormal frame. The following square completion is independent of
+the local orientation.
+\begin{align}
+ 3\left(\tr(AP^2)+\angles{k,B_P}+\tfrac34|k|^2\right)
+ ={}&|B_P+\tfrac32 k|^2+2d|P|^2\notag\\
+ &+\tfrac12|L_wP-PL_w|^2+dv(\tr P)^2 .
+ \label{eq:floorsq}
+\end{align}
+For example, in a frame with $w=\sqrt v\,e_3$ the squared commutator
+is $2v[(P_{11}-P_{22})^2+4P_{12}^2+P_{13}^2+P_{23}^2]$.
+Expansion proves \eqref{eq:floorsq}, including $v=0$.
+
+Apply the same identity with $2k$ and average the resulting lower
+bound with $\tr(AP^2)$. Since $|C_0w|_A^2\le
+2\tr(AP^2)+2|k|^2$, this yields
+\[
+ \tr(AP^2)+\angles{k,B_P}
+ \ge\tfrac12\tr(AP^2)-\tfrac32|k|^2
+ \ge\tfrac14|b|_A^2-2|k|^2 .
+\]
+Let $E_0=\rho+2|k|^2$, $B_0=E_0+|J|+|\Ric_g|$.
+Fix $\kappa_0$ before solving either equation so that
+\[
+                 E_0+\tfrac12 B_0^2+s\le\kappa_0s.
+\]
+This is possible because $k,\rho$ have compact support,
+$\Ric_g=O(r^{-3})$ and $s=r^{-3-\beta}$ on the prepared end.
+The choice is independent of $n,K$.
+By \eqref{eq:plateau-flux}, \eqref{eq:flooridentity} and the
+product rule in distributions with the $C^1$ factor $z$,
+\begin{equation}\label{eq:weakdrift}
+ -2\Div(Q\,dz)-Q(b,dz)
+   =\kappa_0s+zS(\mathcal R-\rho)
+   \ge s+\tfrac14 z|b|_Q^2 .
+\end{equation}
+Indeed $S\le\epsilon+|dh|$, $S|w|^2\le|dh|$ and
+$|dh|^2-B_0|dh|\ge |dh|^2/2-B_0^2/2$. Use $0\le z<1$ and
+$\epsilon\le1$. The inequality includes the zero set of $z$.
+
+\paragraph{The test and the two limits.}
+Fix $0<a<z_0$. The set $U_a=\{z<a\}$ has finite volume.
+Indeed there either $|Y-1|\ge(1-a)/2$ or
+$|dh|\ge\epsilon\sqrt{((1+a)/(2a))^4-1}$. Use $Y-1\in L^6$
+and $dh\in L^2$. Moreover $\Hess h\in L^2(M_f)$. To see this,
+sum the squares of \eqref{eq:hessian} over a bounded-overlap
+cover by nested cubes on the end and a finite cover of the core.
+The right side is controlled by $h\in H^1$, $dY\in L^2$ and
+$R_0\in L^2$. The bounded connection coefficients on the end
+allow conversion to covariant derivatives. In particular
+$|b|_Q^2$ is integrable on $U_a$, since $S$ is bounded at fixed
+$n$, $S\ge\epsilon>0$, and $k$ is compactly supported.
+
+For $0<\delta\le1$ put $q=z+\delta$, $k_a=(a-z)_+^2$ and
+$\psi_\delta(z)=k_a/q$. This is $C^1$ for $z>-\delta$, and
+\[
+ -\psi_\delta'(z)=k_a/q^2+2(a-z)_+/q\ge\psi_\delta(z)/q .
+\]
+Choose compact smooth cutoffs $0\le\chi_j\le1$ tending to one
+and with $\sup|d\chi_j|_Q\to0$ on $U_a$. Scaled radial cutoffs
+on the end suffice. Write $\chi=\chi_j$ and test
+\eqref{eq:weakdrift} with $\chi^2\psi_\delta(z)$.
+Its support is compact inside $\Omega$ since $a<z_0$.
+The distributional identity extends to this test by local $C^1$
+approximation. The integrated left side is
+\[
+ \int_{U_a}\!\big[2\chi^2\psi_\delta'|dz|_Q^2+
+ 4\chi\psi_\delta Q(dz,d\chi)-\chi^2\psi_\delta Q(b,dz)\big]\dd V_g .
+\]
+With $g_0=|dz|_Q$ and $D_0=|b|_Q$, use
+\begin{align*}
+ 4\chi\psi_\delta g_0|d\chi|_Q
+    &\le\chi^2(\psi_\delta/q)g_0^2+4k_a|d\chi|_Q^2,\\
+ \chi^2\psi_\delta g_0D_0
+    &\le\chi^2(\psi_\delta/q)g_0^2+\tfrac14\chi^2 k_a D_0^2 .
+\end{align*}
+The two gradient costs are absorbed by the derivative of the test.
+Subtracting the drift square on the right of \eqref{eq:weakdrift}
+leaves $k_a-z\psi_\delta=\delta k_a/q$. At $z=0$ the derivative
+$dz$ is zero by nonnegativity, so there the original mixed term
+vanishes and no drift cost is needed. Since $k_a\le1$,
+\begin{equation}\label{eq:weakleak}
+ \int_{U_a}\chi^2\psi_1(z)s\dd V_g
+ \le 4\int_{U_a}|d\chi|_Q^2\dd V_g+
+       \frac14\int_{\{0<z<a\}}\frac{\delta}{z+\delta}D_0^2\dd V_g .
+\end{equation}
+Here $\psi_1\le\psi_\delta$. First let $j\to\infty$. The first cost
+vanishes by finite volume. Next let $\delta\downarrow0$. The last
+integral tends to zero by dominated convergence, precisely because
+it excludes $\{z=0\}$. The left side has limit $\int_{U_a}\psi_1(z)s$,
+forcing $U_a$ to be empty by continuity and strict positivity of $s$.
+Let $a\uparrow z_0$. Thus $z\ge z_0$ everywhere. It follows that
+$Y\ge z_0$, the frozen extension is inactive, and the increasing
+map in \eqref{eq:time} gives $t\ge-1/n$.
+\end{proof}
+
+\paragraph{Higher derivatives.}
+For the iteration, a solution of \eqref{eq:sch-pde} with locally
+Lipschitz $T,P$ and bounded $b$ has local $H^2$ regularity. Indeed,
+translating the equation and testing with $\chi^2\delta_s u$ gives
+\[
+ m\norm{\chi D\delta_s u}_2^2
+ \le C |s|\norm{\chi D\delta_s u}_2+C|s|^2 .
+\]
+Here $\delta_s$ is the unscaled difference. The term from $b$ is
+bounded by $\norm b_2 |s|\norm{D(\chi^2\delta_s u)}_2$ by translating
+the test back. The coefficient errors are bounded by
+$C|s|(1+\norm{Du}_2)$ in $L^2$ and the differentiated cutoff costs
+$\norm{\delta_s u}_2\le |s|\norm{Du}_2$ on nested cubes.
+Thus we can differentiate once more. The new flux for $\partial_j u$
+is $(\partial_j T)Du+\partial_jP-e_j b$. Apply this argument first
+to $Y$, then to each $h_j$ in \eqref{eq:deriv-height}. If $Y,h$ have
+respectively $k$ and $k+1$ H\"older derivatives, $k\ge1$, the scalar
+coefficients have $k$ such derivatives. After gaining the next scalar
+derivative, the coefficients and fluxes for the $h_j$ also have $k$.
+The product rule and induction give smoothness, shrinking cubes at
+each finite order. Compare \cite[Chapter 8]{gt}.
+
+\paragraph{Strict separation.}
+For the smooth solution, equality $t=-1/n$ would give $z=z_0$
+at a minimum. At this point all coefficient derivatives in the
+scalar equation agree with the lower-plateau calculation by flatness.
+The differentiated trace equation agrees there as well.
+The left side of \eqref{eq:weakdrift} is then
+$-2\tr_Q\Hess z\le0$, while the right side is positive. Thus
+\begin{equation}\label{eq:floor}
+                          t>-1/n.
+\end{equation}
 
 \paragraph{The other end limits.}
 At fixed $n,K$ the bounded-geometry cubes far out have uniform
@@ -1795,75 +1991,6 @@ supremum and the fixed cutoffs. If $Y-1$ or $dh$ failed to tend
 to zero, disjoint balls of fixed positive radius would contradict
 the integrability of $|Y-1|^6$ or $|dh|^2$. In \eqref{eq:time} this
 gives $D\to1$ and $t\to0$.
-
-\section{Conformal floor and boundary separation}\label{sec:floor}
-
-\subsection{The lower plateau}
-Set $P=\Hess h/S_h$, $A_d=I-w\otimes w$ and $u_0=HY$.
-At a hypothetical minimum $t\le-1/n$, $p=0$, $A=A_d$,
-$u_0=n^{-4}e^t S_h$ and $dt=0$. Here the coefficients have the jets
-of the constant lower plateau. Direct differentiation of the flux gives
-\begin{align}
- u_0^{-1}\Div V={}&2\tr_A\Hess t+|dh|^2/S_h+\Ric_g(w,w)+J(w)\notag\\
-                  &+\tr(AP^2)+\angles{k,P}-k(w,w)\tr P .
- \label{eq:flooridentity}
-\end{align}
-Here is a direct derivation at the minimum. Put $C_0=P+k$.
-On this plateau $2d\log Y=2dt+P(w,\cdot)$ and
-$\D_iw^j=P_{ib}A^{bj}$. The product rule gives
-$u_0^{-1}\Div(u_0 A)=-(\tr_A P)w$ at the critical point.
-Thus differentiating $V=u_0A(2\D t+C_0w)$ gives
-\[
- \frac{\Div V}{u_0}
- =2\tr_A\Hess t-(\tr_A P)C_0(w,w)
-  +\tr(A P A C_0)+A^{ij}w^b\D_i(C_0)_{jb}.
-\]
-Because $w^iw^jw^b$ is symmetric, the rank-one correction in $A$
-drops out of the commutator in $i,b$. The $k$ contribution is $J(w)$.
-For $P$, commuting the Hessian of $h$ before dividing by $S_h$
-gives $\Ric_g(w,w)$. The derivative of the denominator contributes
-$P(w,w)\tr P-|Pw|^2$, since $d\log S_h=P(w,\cdot)$. Hence
-\begin{align*}
- A^{ij}w^b\D_i(C_0)_{jb}
-  ={}& A^{ij}\D_w(C_0)_{ij}+\Ric_g(w,w)+J(w)\\
-     &+P(w,w)\tr P-|Pw|^2 .
-\end{align*}
-Differentiating $\tr_A C_0=h$ along $w$ identifies the first term
-as $|dh|^2/S_h+2\angles{A P w,C_0w}$. The remaining cancellation is
-\[
- \tr(A P A C_0)+2\angles{A P w,C_0w}
-      =\angles{P,C_0}-P(w,w)C_0(w,w).
-\]
-Inserting $\tr_A P=\tr P-P(w,w)$ now gives
-\eqref{eq:flooridentity}. No division by $|w|$ occurs, so the
-calculation includes a critical point of $h$.
-
-Put $B_P=P-(\tr P)w\otimes w$, and let $L_wx=w\times x$ in a local
-orthonormal frame. The following square completion is independent of
-the local orientation.
-\begin{align}
- 3\left(\tr(AP^2)+\angles{k,B_P}+\tfrac34|k|^2\right)
- ={}&|B_P+\tfrac32 k|^2+2d|P|^2\notag\\
- &+\tfrac12|L_wP-PL_w|^2+dv(\tr P)^2 .
- \label{eq:floorsq}
-\end{align}
-For example, in a frame with $w=\sqrt v\,e_3$ the squared commutator
-is $2v[(P_{11}-P_{22})^2+4P_{12}^2+P_{13}^2+P_{23}^2]$.
-Expansion proves \eqref{eq:floorsq}, including $v=0$.
-
-Write $E_0=\rho+3|k|^2/4$ and $B_0=E_0+|J|+|\Ric_g|$.
-Use \eqref{eq:scalar} in \eqref{eq:flooridentity}, multiply by $S_h$
-and use $S_h\le n^{-4}+|dh|$ and $S_h|w|^2\le |dh|$. We obtain
-\[
- \kappa_0 e^{-t}s+\tfrac12|dh|^2\le n^{-4} E_0+\tfrac12 B_0^2.
-\]
-Since $k,\rho$ have compact support and $\Ric_g=O(r^{-3})$ on the
-prepared end, $(E_0+B_0^2/2)/s$ is bounded. Fix $\kappa_0$ larger
-than its supremum. The minimum is impossible, and $t\to0$ ensures
-that any violation would have such a minimum. Thus
-\begin{equation}\label{eq:floor}
-                          t>-1/n.
-\end{equation}
 
 \subsection{A neck of fixed length}\label{sec:neck}
 For a barrier with slope $a\ge0$, the axial multiplier of $a'$ is
