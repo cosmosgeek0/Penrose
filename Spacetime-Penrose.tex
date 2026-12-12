@@ -69,7 +69,7 @@ A fixed-filling approach to the\\[2pt] spacetime Penrose inequality\par}
 \vspace{3mm}
 \noindent{\large\color{dim}Invariant mass, minimum enclosing area and original-data rigidity\par}
 \vspace{5mm}
-\noindent{\color{teal}Proof candidate\quad$\cdot$\quad Revision 11\quad$\cdot$\quad 12 December 2026}\\[5pt]
+\noindent{\color{teal}Proof candidate\quad$\cdot$\quad Revision 12\quad$\cdot$\quad 12 December 2026}\\[5pt]
 {\small\color{dim}\texttt{admin@cosmosgeek.org}\qquad\texttt{b321014@iiit-bh.ac.in}}
 \vspace{0mm}
 
@@ -364,8 +364,8 @@ extend smoothly through the threshold by flatness of the plateau.
 
 Let $K>1$ and choose a smooth radial truncation $P_K$ equal to the
 identity up to $K$ with norm bounded by $2K$. Let $\theta$ be a smooth
-function of radius, equal to one up to $K$, zero from $2K$ on, and
-between zero and one. With constant $\lambda_0>0$, define
+nonincreasing function of radius, equal to one up to $K$, zero from
+$2K$ on, and between zero and one. With constant $\lambda_0>0$, define
 \begin{align*}
  \omega(Y,r_0)
  &=\int_0^{r_0}\left[\theta(a)\partial_a
@@ -1164,19 +1164,114 @@ switch likewise have frame-independent expressions in $G,k$ and
 the coordinate derivatives.
 
 \subsection{Weak regularity and removal of the cap}\label{sec:uncap}
-On bounded-geometry coordinate balls, apply difference quotients to
-\eqref{eq:capped} with test $-\Delta_{-j}(\zeta^2\Delta_j h)$,
-where $\Delta_j$ denotes a normalized coordinate difference.
-Strong monotonicity absorbs the squared derivative of $\Delta_j h$.
-The explicit metric derivative of the flux is $O(|dh|)$, while its
-scalar derivative is bounded. The result is
-\[
+\begin{lemma}[Local second derivatives of the height]\label{lem:hessian}
+At fixed $n,K$, the height of the weak pair has all mixed weak second
+derivatives in $L^2_{\rm loc}$. On nested bounded-geometry coordinate
+balls the estimate takes the form
+\begin{equation}\label{eq:hessian}
  \norm{D^2h}_{L^2(B_1)}
- \le C_{n,K}\left(\norm{dh}_{L^2(B_2)}+\norm{dY}_{L^2(B_2)}
-                  +\norm{h-R_0}_{L^2(B_2)}\right)
+ \le C_{n,K}\left(\norm{h}_{H^1(B_2)}+\norm{DY}_{L^2(B_2)}
+                      +\norm{h-R_0}_{L^2(B_2)}\right).
+\end{equation}
+The radii may be adjusted by a common fixed factor.
+\end{lemma}
+\begin{proof}
+Let $\chi$ be a smooth cutoff equal to one on $B_1$, supported in
+$B_{3/2}$ and valued in $[0,1]$. Use a second cutoff supported in
+$B_2$ which is identically one on a neighborhood of $\supp\chi$.
+With this second cutoff extend $h$ and $Y-c$ by zero to all of
+$\R^3$, writing $v$ and $z$ for the extensions. Here $c$ is the
+average of $Y$ on $B_2$. By Poincar\'e's inequality
+$\norm{Dz}_2\le C\norm{DY}_{L^2(B_2)}$. The choice $c=1$ suffices
+for local membership alone.
+
+Write $u=\chi v$, $G=Du=\chi Dv+vD\chi$ and define
+\[
+ \mathcal F(y,t,\xi)=\chi(y)\mathcal W(y,t,\xi),\qquad
+ A(y)=\mathcal F(y,c+z(y),Dv(y)).
 \]
-with fixed radii adjusted to the charts. A bounded-overlap covering
-gives a global $H^2$ bound.
+Set $\mathcal F$ equal to zero off the chart. Testing
+\eqref{eq:chart-graph} by $\chi\varphi$ on the chart gives
+\begin{equation}\label{eq:flat-graph}
+ \int_{\R^3}\!\big[A(D\varphi)+b\varphi\big]\dd y=0,\qquad
+ b=\mathcal W(y,Y,Dh)(D\chi)+\chi\sigma(h-R_0)
+\end{equation}
+where $b$ is extended by zero. We view the coordinate flux as a
+linear functional on covectors. Both $A$ and $b$ lie in $L^2$,
+with $\norm b_2\le C(\norm{Dh}_{L^2(B_2)}+\norm{h-R_0}_{L^2(B_2)})$.
+The pairs $(u,G)$, $(v,Dv)$ and $(z,Dz)$ belong to the closure in
+$L^2\times L^2$ of the compact $C^1$ value and differential pairs.
+Indeed, first restrict the approximations defining $\mathcal S$ to
+the larger chart ball. There $L^6$ convergence implies $L^2$
+convergence, and the coordinate differential converges in $L^2$
+by the frame bounds. Multiplication by the cutoffs and the product
+rule preserve convergence in both entries. Constants multiplied by
+the cutoff are smooth compact tests themselves.
+
+We need the following variation bound at a fixed covector.
+\begin{equation}\label{eq:flat-change}
+ \norm{\mathcal F(y,t,\xi)-\mathcal F(x,s,\xi)}
+     \le L\bigl(|t-s|+|y-x||\xi|\bigr).
+\end{equation}
+To see the parameter dependence directly, let $f$ be the difference
+of the two original radial speeds at scalar values $t$ and $s$.
+The formula for $B_Y$ gives $|f|\le P_*|t-s|/Y_0$.
+In the capped difference the constant extension cancels, leaving
+$\int_0^r\theta f'$. By integration by parts, its absolute value is
+at most $\bigl(\theta(r)+\int_0^r|\theta'|\bigr)\sup|f|=\sup|f|$.
+Here $f(0)=0$ and $\theta$ is nonincreasing. For spatial variation
+replace the measurable frame in \eqref{eq:metric-flux} by a smooth
+local one with the same Gram form. Its entries can be multiplied by
+the larger cutoff and extended by zero. The entries and $\chi\sigma$
+are now bounded and Lipschitz. The slope Lipschitz bound for $W$
+and $W(t,0)=0$ give \eqref{eq:flat-change} on the entire space.
+
+Use the unnormalized difference $\delta_s f(x)=f(x+s)-f(x)$.
+Put $y=x+s$ and split
+\begin{align*}
+ P&=\chi(y)(Dv(y)-Dv(x)),\qquad Q=\delta_s G-P,\\
+ A_1&=\mathcal F(y,c+z(y),Dv(y))-\mathcal F(y,c+z(y),Dv(x)),\\
+ A_2&=\delta_s A-A_1 .
+\end{align*}
+At fixed $y$ the two factors of $\chi(y)$ in $A_1(P)$ give
+$A_1(P)\ge m|P|^2$ and $|A_1|\le L|P|$ with $m>0$.
+The product rule and \eqref{eq:flat-change} give
+\[
+ |Q|+|A_2|\le C\left(|\delta_s v|+|\delta_s z|
+             +|s|(|Dv(x)|+|v(x)|)\right).
+\]
+For instance $Q=(\delta_s\chi)Dv(x)+(\delta_s v)D\chi(y)
++v(x)\delta_sD\chi$. Young's inequality on the three mixed
+pairings gives
+\[
+ \frac m4|\delta_s G|^2\le (\delta_s A)(\delta_s G)
+       +C(|Q|^2+|A_2|^2).
+\]
+The translation estimate $\norm{\delta_s v}_2\le |s|\norm{Dv}_2$
+holds first by integration along segments on the compact smooth
+core and then by closure. The same estimate for $z$ shows that
+the integrated error is at most $C|s|^2(\norm v_{H^1}^2+\norm{Dz}_2^2)$.
+
+Translation takes the closed graph into itself, so the test
+$\delta_{-s}\delta_s u$ is admissible in \eqref{eq:flat-graph}.
+Moving one translation across the integral and applying the
+translation estimate to $\delta_s u$ gives
+\[
+ \int(\delta_s A)(\delta_s G)\dd y
+      =-\int b\,\delta_{-s}\delta_s u\dd y
+      \le \norm b_2|s|\norm{\delta_s G}_2.
+\]
+No derivative of $b$ has been taken. Absorbing half the left
+side of the preceding energy bound proves
+$\norm{\delta_s G}_2\le C|s|(\norm b_2+\norm v_{H^1}+\norm{Dz}_2)$.
+For any two unit directions $i,j$ this bounds the functional
+$\varphi\mapsto-\int G_j\partial_i\varphi$ in the $L^2$ norm,
+by moving the difference back to the smooth test and taking the
+limit. The Riesz representative is the weak derivative
+$\partial_i G_j$. On $B_1$ it is the desired Hessian entry.
+This proves \eqref{eq:hessian}. A bounded-overlap cover gives the
+global $H^2$ bound.
+\end{proof}
 
 At a fixed point of the preceding map the scalar equation has uniformly
 elliptic measurable coefficients at fixed $n,K$. Its lower-order flux
