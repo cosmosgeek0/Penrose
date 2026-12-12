@@ -69,7 +69,7 @@ A fixed-filling approach to the\\[2pt] spacetime Penrose inequality\par}
 \vspace{3mm}
 \noindent{\large\color{dim}Invariant mass, minimum enclosing area and original-data rigidity\par}
 \vspace{5mm}
-\noindent{\color{teal}Proof candidate\quad$\cdot$\quad Revision 15\quad$\cdot$\quad 12 December 2026}\\[5pt]
+\noindent{\color{teal}Proof candidate\quad$\cdot$\quad Revision 18\quad$\cdot$\quad 12 December 2026}\\[5pt]
 {\small\color{dim}\texttt{admin@cosmosgeek.org}\qquad\texttt{b321014@iiit-bh.ac.in}}
 \vspace{0mm}
 
@@ -221,8 +221,11 @@ timelike ADM vector in every case.
 Choose $p_0>3$ and $1/2<q'<\min(q,1)$. Apply
 \cite[Corollary 1.5]{llu} to obtain data with an exact Kerr end,
 arbitrarily close in $W^{2,p_0}_{-q'}\times W^{1,p_0}_{-1-q'}$ and in
-ADM energy and momentum. The Sobolev embedding on the core preserves
-the strict trapping signs. Global uniform metric comparison changes all
+ADM energy and momentum. Only uniform metric comparison and closeness of the boundary first jets
+of $g$ and values of $k$ are used here. They follow from weighted
+Sobolev embedding. In particular, strict trapping persists for every
+selected sign, even on a component where the expansion held fixed
+by the gluing theorem is the other one. Global uniform metric comparison changes all
 two-dimensional areas by a factor tending to one. Thus the gap persists.
 
 In stationary Kerr coordinates the reference end is an affine
@@ -1453,32 +1456,124 @@ Lemma~\ref{lem:decay} gives a H\"older representative. Applying
 this to the three coordinate vectors proves the assertion.
 \end{proof}
 
-\paragraph{From first derivatives to smoothness.}
-The continuous weak derivatives identify a $C^{1,\alpha_1}$ height
-locally, by mollification and fixing the additive constant by the mean.
-Divergence-form Schauder estimates applied to \eqref{eq:chart-scalar}
-give $Y\in C^{1,\delta}_{\rm loc}$. Write $h_j=\partial_j h$.
-Lemma~\ref{lem:hessian} permits distributional differentiation of
-\eqref{eq:chart-graph}, which gives
+\paragraph{Recovering the classical height.}
+On a smaller open cube $U$, let $g_1$ denote the continuous covector
+obtained from the three coordinate representatives. A common set of
+full measure suffices for these three identities, so $g_1=G$ almost
+everywhere on $U$. Let $u_r(x)$ be the mean of the localized height
+$u$ over $Q_r(x)$. For $v=y-x$, translating the integration domain
+and using strong convergence of difference quotients gives
 \[
+ \frac{d}{da}u_r(x+av)=
+ \frac{1}{|Q_r|}\int_{Q_r(x+av)} G(z)v\dd z .
+\]
+Indeed the mean on a fixed cube is a continuous linear functional
+on $L^2$. Use the directions $v$ and $-v$ for the two one-sided
+limits. If $Q_R(x)\subset U$ and $|x-y|+r\le R$, the mean value
+theorem, after subtracting $a g_1(x)v$, gives
+\begin{equation}\label{eq:mean-affine}
+ |u_r(y)-u_r(x)-g_1(x)v|
+ \le |v|\sup_{Q_R(x)}|g_1-g_1(x)|.
+\end{equation}
+Here cubes and distances use the maximum norm, with its dual on
+covectors. For $r=2^{-j}$ these means converge at every $x\in U$.
+Indeed, on a fixed small cube about $x$ the estimate gives a common
+Lipschitz bound from $x$ to any nearby Lebesgue point $y$ for all
+large $j$. Comparing the means at two indices via $y$, then taking
+$y$ arbitrarily close to $x$, proves the Cauchy criterion. Their
+limit agrees with $u$ almost everywhere. In \eqref{eq:mean-affine}
+first let $r$ decrease to zero, then take $R=2|v|$ for $v\ne0$.
+The error is $O(|v|^{1+\alpha_1})$ on inner cubes, reducing the
+exponent to the smallest of the three if needed. This proves the
+$C^{1,\alpha_1}$ assertion. Overlapping representatives agree by
+continuity and almost everywhere agreement.
+
+\paragraph{From the coupled weak solution to a smooth pair.}
+We apply Proposition~\ref{prop:sch} below twice, in a prescribed order.
+First use $u=Y$ in \eqref{eq:chart-scalar}. The matrix, additional
+flux and scalar source in the notation of \eqref{eq:sch-pde} are
+\[
+ T=\sigma E_y^{\mathrm t} B E_y,\qquad
+ P=\sigma E_y^{\mathrm t} b_0Y,\qquad b=\sigma(c_0Y-f_n).
+\]
+To separate the regularity of the data from that of the solution,
+replace $Y,Dh$ in these three expressions by arbitrary $(s,\xi)$.
+The resulting joint map of $(y,s,\xi)$ is $C^1$ on the chart times
+$\R\times(\R^3)^*$. Indeed the coordinate expressions use $G^{-1}$
+and the smooth tensor $k$ in place of the measurable frames. The
+radial cap is the identity near zero, and the scalar profiles extend
+smoothly across the frozen threshold. On a compact inner cube the
+range of $(y,Y,Dh)$ is compact, so the derivative bounds on a
+slightly larger product give a Lipschitz constant there. Composition
+gives a common H\"older exponent for the three entries, using the
+minimum of the scalar and covector exponents. Symmetry follows
+from the axial formula, and the uniform lower bound follows from
+the encoding estimate in Section~\ref{sec:local-equations}.
+
+Use the weak equation with tests supported on a closed subcube.
+Outside the subcube the integrand vanishes, including the derivative
+of the test. On the subcube the new representatives agree almost
+everywhere with the old ones. The principal term is integrable by
+the gradient bound in $L^2$, the other two by continuity. Thus
+\eqref{eq:sch-pde} holds there for the localized representative
+of $Y-1$, whose gradient is $DY$. Adding one back gives
+$Y\in C^{1,\delta}_{\rm loc}$ for some $\delta>0$ on each inner cube.
+
+Next put $h_j=\partial_j h$. Lemma~\ref{lem:hessian} gives
+$h_j\in H^1_{\rm loc}$. Distributional differentiation of
+\eqref{eq:chart-graph} yields
+\begin{equation}\label{eq:deriv-height}
  -\Div(\mathcal W_\xi Dh_j)
  =\Div\bigl(\mathcal W_{y_j}+\mathcal W_Y\partial_jY+
                          e_j\,\sigma(R_0-h)\bigr).
+\end{equation}
+Here $\mathcal W_{y_j}$ holds $Y,Dh$ fixed. For the chain rule one
+can first cut the symbol off outside a neighborhood of the bounded
+local range of $(Y,Dh)$, then approximate that pair in $H^1$ by
+mollification. The sign of the final vector follows from moving
+$\partial_j[\sigma(h-R_0)]$ to the right. The derivative
+$\mathcal W_\xi$ is symmetric by the potential formula and has the
+same lower bound as the finite monotonicity inequality. This time
+$P$ is the entire vector on the right and $b=0$. In particular the
+term involving $dY$ in $R_0$ is now H\"older. The proposition gives
+$h\in C^{2,\delta}_{\rm loc}$ after decreasing $\delta$ if necessary.
+
+For the iteration, a solution of \eqref{eq:sch-pde} with locally
+Lipschitz $T,P$ and bounded $b$ has local $H^2$ regularity. Indeed,
+translating the equation and testing with $\chi^2\delta_s u$ gives
+\[
+ m\norm{\chi D\delta_s u}_2^2
+ \le C |s|\norm{\chi D\delta_s u}_2+C|s|^2 .
 \]
-The explicit derivative $\mathcal W_{y_j}$ holds $Y,Dh$ fixed.
-The chain rule follows by local smooth approximation of $(Y,Dh)$
-in $H^1$. Both the coefficient and the vector inside the divergence
-are now H\"older continuous. Applying the same Schauder estimate
-gives $h\in C^{2,\delta}_{\rm loc}$ after decreasing $\delta>0$
-if necessary. Repeating in the same order gives smoothness \cite{gt}.
+Here $\delta_s$ is the unscaled difference. The term from $b$ is
+bounded by $\norm b_2 |s|\norm{D(\chi^2\delta_s u)}_2$ by translating
+the test back. The coefficient errors are bounded by
+$C|s|(1+\norm{Du}_2)$ in $L^2$ and the differentiated cutoff costs
+$\norm{\delta_s u}_2\le |s|\norm{Du}_2$ on nested cubes.
+Thus we can differentiate once more. The new flux for $\partial_j u$
+is $(\partial_j T)Du+\partial_jP-e_j b$. Apply this argument first
+to $Y$, then to each $h_j$ in \eqref{eq:deriv-height}. If $Y,h$ have
+respectively $k$ and $k+1$ H\"older derivatives, $k\ge1$, the scalar
+coefficients have $k$ such derivatives. After gaining the next scalar
+derivative, the coefficients and fluxes for the $h_j$ also have $k$.
+The product rule and induction give smoothness, shrinking cubes at
+each finite order. Compare \cite[Chapter 8]{gt}.
+
 At a zero of the nonnegative scalar the left side of
 \eqref{eq:linear} would be nonpositive, since $Y=0$, $dY=0$ and the
 Hessian is nonnegative. The switch equals one there and the forcing
 is strictly positive. Hence $Y>0$. All local constants here may
 depend on $n,K$ until the two-point estimate.
 
-Uniform local estimates on the end and the global integrability bounds
-give $Y\to1$ and $h,dh\to0$. At a point with $|dh|<K$, expansion of
+At fixed $n,K$, use translates of nested cubes of fixed size far out
+in the rest end. Here $G$ and $\sigma$ and their derivatives have
+uniform bounds and $k=\rho=0$. The $H^1$ norms of $h,Y$ on these
+cubes are uniformly bounded by the global norms of $h,dY,Y-1$
+in $H^1,L^2,L^6$, respectively. The local estimates above therefore
+give common moduli of continuity for $Y,h,dh$. A violation of
+$Y\to1$ or $h,dh\to0$ would yield infinitely many disjoint balls of
+fixed positive radius with a fixed positive contribution to one of
+the finite integrals of $|Y-1|^6$, $h^2$ or $|dh|^2$. At a point with $|dh|<K$, expansion of
 the divergence in \eqref{eq:capped} cancels $W_Y(Y,dh)\cdot dY$
 against the forcing correction, since $P_K(dh)=dh$ and
 $B_Y(Y,dh)=W_Y(Y,dh)$ there. Formula \eqref{eq:convex} then gives
@@ -1666,9 +1761,17 @@ $a_0$ small enough that the height gain so far is below $d_0'/8$.
 Raise the barrier above $\norm{\tr k}_\infty$ in the remaining
 strict collar, always keeping slope at least $a_0$ there. Its
 second derivative can be fixed independently of $n$.
-On the part with slope at least $a_0$, the comparison trace is
-$\sigma_i\tr_{\rm tan} k+H_{s_0}+O(n^{-8})$ by \eqref{eq:coeff}.
-On the product the negative tensor dominates the axial contribution.
+At contact, evaluate the coefficients at the actual scalar and
+the common gradient. In outward distance $s_0$ the barrier trace is
+\[
+ \sigma_i\tr_{\rm tan}k+\sigma_i\lambda k_{s_0s_0}
+       +(a/S)H_{s_0}+\lambda a'/S .
+\]
+For $a\ge a_0$, both $\lambda$ and $1-a/S$ are at most
+$n^{-8}/a_0^2$, and $\lambda/S\le n^{-8}/a_0^3$. Hence the trace
+differs from the selected expansion by $O(n^{-8})$.
+On the product it is $-(2+\lambda)L_0+\lambda a'/S$, strictly
+below $-1$ by the choice of $L_0$.
 At a positive maximum of the difference the ordered Hessians would
 give $\sigma_i h$ strictly smaller than the barrier. This proves a
 uniform gap $|h|\ge b_2>0$ on all fillings and a fixed neighborhood
@@ -1788,13 +1891,25 @@ gradient estimate implies that the $2s_0$-neighborhood of $O_n$ lies
 in the plateau $\psi=L\log n$. The signed height gap includes all
 artificial geometry and a collar of $S$ inside $H_n$.
 
-Minimize $G_n$-perimeter over bounded filled sets containing $O_n$.
-Outside a sufficiently large radius at fixed $n$, outward mean-convex
-spheres allow clipping, as in Section~\ref{sec:rest}.
-The end estimates justifying this are proved in the next subsection.
-Compactness in bounded variation and lower semicontinuity \cite{afp} give a
-minimizer $B_n$. By \eqref{eq:area} a fixed sphere outside the wall
-has area at most $Cn^{2B_*}$.
+Minimize $G_n$-perimeter over all bounded sets $B$ of finite
+perimeter containing $O_n$ up to null sets. Impose no connectivity
+condition. At fixed $n$ take $R_c$ large enough that the outward unit
+radial field $Z$ has positive $G_n$-divergence beyond $R_c$, using the
+end estimates of the next subsection. Enlarge $R_c$ to contain the
+wall and the $2s_0$-neighborhood of $O_n$. Write $D_R$ for the full
+truncation at $R>R_c$. By the divergence theorem on $B\cup D_R$ and
+perimeter submodularity, with all quantities taken in $G_n$,
+\[
+ P(B\cap D_R)\le P(B)-\int_{B\setminus D_R}\Div Z\dd V .
+\]
+Here $Z$ can be cut off in the interior with norm at most one.
+Thus we may restrict competitors to $D_{R_c+1}$. Both inclusions
+$O_n\subset B\subset D_{R_c+1}$ are closed under $L^1$ convergence.
+Compactness and lower semicontinuity \cite{afp} give a minimizer $B_n$,
+and clipping again gives $B_n\subset D_{R_c}$ up to null sets.
+A fixed sphere outside every wall exists by the uniform tail estimate
+in Section~\ref{sec:neck}. By \eqref{eq:area} its area is at most
+$Cn^{2B_*}$.
 
 Assume that $x$ is a point of contact of the perimeter support with
 $O_n$. It lies on $\partial O_n$. A shortest background segment to
@@ -1817,9 +1932,11 @@ Relative isoperimetry and restoration of the area multiplier now give
 This contradicts the sphere bound for $L>3B_*$. The argument adapts the
 contact estimate in \cite{oainum} to a fixed thickness and polynomial
 distortion. The free boundary is smooth and minimal by dimension-three
-perimeter regularity \cite{hi}. Fill bounded complementary pockets.
-The remaining full frontier $\Gamma_n$ is outer minimizing, by the
-original minimizing property, and its exterior is connected.
+perimeter regularity \cite{hi}. Pass to the regular representative.
+Any bounded complementary component could now be filled, removing
+a nonempty smooth portion of the frontier and strictly decreasing
+perimeter. Thus the exterior is connected. Its full frontier
+$\Gamma_n$ is outer minimizing by the original minimizing property.
 Indeed every larger cut bounds a competitor containing $B_n$.
 The frontier is nonempty because $B_n$ is bounded and $O_n$ has
 interior. The closed exterior is intrinsically complete, since smooth
@@ -1918,14 +2035,19 @@ integration on $D\cup D_R$ and perimeter submodularity give
 The last integrand is strictly positive on the tail, also for all
 sufficiently small variations below. The indicators of minimizers are compact in
 $L^1$, and convergence within this family is strict in perimeter.
-Smooth approximation and a collar displacement give equality with the
-full-cut infimum. A zero perimeter minimum would give an almost everywhere
+Here as before the minimization includes all bounded sets of finite
+perimeter containing the auxiliary region almost everywhere. A zero perimeter minimum would give an almost everywhere
 constant indicator on a connected manifold, impossible since the
 obstacle contains an open set and the filled region is bounded. Thus
 $A>0$ and $E>|P|$ at equality.
 
 Obstacle regularity gives compact embedded $C^{1,1}$ frontiers,
 smooth and minimal off the obstacle \cite[Theorem 1.3]{hi}.
+A bounded complementary component would contradict minimality by
+filling it. A smooth collar flow pushes the frontier strictly into the
+physical interior with arbitrarily small change of area. Approximation
+of this displaced $C^{1,1}$ frontier in $C^1$ by smooth embedded
+frontiers now gives equality with the full-cut infimum.
 For a smooth metric variation $a=\dot g$, denote the area derivative
 of a fixed frontier $T$ by
 \[
@@ -1959,6 +2081,9 @@ with fixed interior cutoffs vanishing near the obstacle. Their Euclidean
 linearized scalar and momentum constraints vanish on the tail. Direct
 flux integration gives respectively $E'=1/2$ and $P'=a/2$.
 The fifth direction is $(4\Phi g,2\Phi k)$ from \eqref{eq:strict}.
+Use the direct sum of the compact variation space and $\R^4\oplus\R$
+as parameter space. In particular the coefficient $\lambda$ of the
+last direction is a linear coordinate even if the active set is compact.
 
 Identify the unit balls of the metrics by the positive square root.
 For a ray $v$ in the original unit ball, the variation of its transported
@@ -1987,11 +2112,22 @@ If active rays are compact, include a separate point recording eight
 times the conformal coefficient. The image misses the strictly positive
 cone. Otherwise the conformal coefficient is positive and the perturbed
 data are feasible for small positive time. On compact sets this follows
-by strict positivity on the active set and continuity. In the tail,
-retain the nonnegative original constraint with its positive conformal
-factor. The positive first-order term of size $t f_0$ absorbs
-$O(tr^{-3-q}+t^2r^{-4}+t^2f_0)$, first choosing the radius large and
-then the time small. The numerical inequality for these variations,
+by strict positivity on the active set and continuity. More precisely,
+write $(a_0,b_0)$ for the other four variations and the compact part
+together. Use $U=1+t\lambda\Phi$ and the path
+$(U^4 g+t a_0,U^2 k+t b_0)$. Before the addition of $(t a_0,t b_0)$
+the transported constraint on any ray is exactly
+\[
+  2U^{-4}(\mu+J(v))
+  +8t\lambda U^{-5}\bigl[-\Delta\Phi+k(\D\Phi,v)\bigr].
+\]
+The first term is nonnegative and the second is bounded below by
+a fixed positive multiple of $t f_0$. The flat linearizations of
+the four prototypes vanish on the tail. Each remaining linear term
+there contains a background error, and the quadratic terms have
+two decaying factors. Their total cost is
+$O(tr^{-3-\min(q,1)}+t^2r^{-4})$, absorbed by first taking a
+large radius and then small positive time. The numerical inequality for these variations,
 together with \eqref{eq:envelope}, contradicts the last component.
 Indeed $16\pi\,d\sqrt{A/(16\pi)}/dA=c$ at equality.
 
@@ -2083,8 +2219,12 @@ almost everywhere on their coincidence set. This follows by applying
 the zero-set derivative property first to their difference, then to
 its gradient. The ordered contact graph therefore satisfies
 $H+\sigma_i\tr_T k=0$ almost everywhere, since on its free part both
-terms vanish. The graph is $C^{1,1}$. Elliptic regularity and the
-strong comparison principle give local coincidence. A touched
+terms vanish. The $C^{1,1}$ equation is uniformly elliptic in a small chart.
+Interior regularity first makes the graph smooth. Subtracting the
+two graph equations by integrating their linearization along the
+segment of graphs gives a linear uniformly elliptic equation for
+the nonnegative difference, with bounded lower-order coefficients.
+Interior Harnack at a zero gives local coincidence. A touched
 original component is retained in its entirety.
 
 The nonnegative functional
@@ -2452,7 +2592,9 @@ In Kruskal coordinates the slice has the form
  Q(W)&=\exp\!\bigl(1/[2(1-W)]\bigr)/\sqrt{1-W}.
 \end{align*}
 Both powers are nonnegative integers. At a bifurcation component
-$N$ and $B_0$ are smooth in the original coordinates. Replace both
+$N$ is smooth in the original coordinates. By \eqref{eq:bif},
+$dB_0=-Y_0^\flat/(a^2-s_0^2|Y_0|^2)$ is smooth there too, and
+normal integration extends $B_0$ as above. Replace both
 powers by $N$ and $B$ by $B_0$, transporting the angles by the
 normalized gradient of $N$. The extension is injective on the boundary
 and throughout the exterior. The induced positive definite metric
@@ -2688,6 +2830,182 @@ $Q_{tR}$ and $Q_{2tR}$. This gives
 \]
 The range $1/4\le t<1$ follows by inclusion. This proves
 \eqref{eq:hom-decay}.\hfill$\square$
+
+\clearpage
+\section{A local divergence estimate}\label{sec:sch}
+
+We give the regularity argument used after Lemma~\ref{lem:gradient-holder}.
+Freezing the matrix introduces an error involving the full gradient
+energy on the larger cube. We estimate that energy together with
+the oscillation, without assuming a bounded gradient.
+
+\begin{proposition}\label{prop:sch}
+Let $T_y$ be symmetric and elliptic with the bounds of
+Appendix~\ref{sec:cube-proof}. In an open set in $\R^3$ suppose
+$T$ and a vector field $P$ are locally $C^{0,\alpha}$,
+$0<\alpha\le1$, and $b$ is locally bounded. If $u\in H^1_{\rm loc}$
+satisfies
+\begin{equation}\label{eq:sch-pde}
+ \int \big[T_y(Du,D\varphi)+P(D\varphi)+b\varphi\big]\dd y=0
+\end{equation}
+for every compactly supported $C^1$ test, then $u$ has a
+$C^{1,\delta/2}$ representative on each inner cube for some
+$\delta>0$. The exponent and bounds can be chosen uniformly given
+the ellipticity bounds, the indicated norms of the coefficients and
+source, an upper bound for the local $H^1$ norm and a positive
+distance to the edge of the larger cube.
+\end{proposition}
+
+\begin{proof}
+Take closed cubes of radius $r\le1$ centered at $x$ in a fixed
+interior region, with a uniform margin to the edge of the domain.
+For a covector field $G$ write $G_i=G(e_i)$, with $e_i$ the coordinate
+vectors, and define
+\[
+ V_G(r)=\sum_{i=1}^3\int_{Q_r}|G_i-(G_i)_{Q_r}|^2\dd y,\qquad
+ M_G(r)=r^3+\int_{Q_r}|G|^2\dd y.
+\]
+All cubes in a comparison are concentric. The component mean
+minimizes the integral over constants. Hence both quantities are
+nondecreasing. The dual norm satisfies
+$|G_i|\le |G|$ and $|G|^2\le3\sum_i|G_i|^2$.
+
+\paragraph{The constant matrix.}
+Let $w$ solve the homogeneous equation for $T_x$ on $Q_r$.
+For $|s|<r/2$ the quotient
+$w_s(y)=(w(y+se_i)-w(y))/s$ is homogeneous on $Q_{r/2}$.
+This follows by translating the test, since the matrix is constant.
+Use a cutoff supported there, one on $Q_{r/4}$ with derivative
+bounded by $C/r$. The test $\chi^2(w_s-c)$ gives
+\[
+ \int_{Q_{r/4}} |Dw_s|^2\dd y
+ \le C r^{-2}\int_{Q_r}|w_s-c|^2\dd y .
+\]
+Use \eqref{eq:hom-decay} with ratio $4t$, $0<t<1/4$, and then
+\eqref{eq:cube-poincare} on $Q_{tr}$. This gives
+\[
+ \int_{Q_{tr}}|w_s-(w_s)_{Q_{tr}}|^2\dd y
+ \le C t^{3+2\gamma}\int_{Q_r}|w_s-c|^2\dd y .
+\]
+For the integral on the right use any $H^1$ extension across the
+cube. In the application below, $w$ is the original function minus
+a zero-trace correction, so such an extension is already available.
+The quotients converge in $L^2(Q_r)$ to $\partial_i w$. Taking
+$c=(\partial_i w)_{Q_r}$ and summing gives
+\begin{equation}\label{eq:frozen-osc}
+          V_{Dw}(tr)\le C t^{3+2\gamma} V_{Dw}(r).
+\end{equation}
+In particular no second derivative of the replacement was assumed.
+
+\paragraph{The residual and the two quantities.}
+Put $G=Du$. For a test supported on $Q_r$, the constant vector
+$P(x)$ pairs to zero with $D\varphi$. Subtracting it and using
+$\norm{\varphi}_2\le3r\norm{D\varphi}_2$ yields
+\[
+ \left|\int_{Q_r}T_x(G,D\varphi)\dd y\right|
+ \le C r^\alpha\left[\norm G_{L^2(Q_r)}+4(2r)^{3/2}\right]
+                 \norm{D\varphi}_2 .
+\]
+Indeed the source contributes at most $3Cr(2r)^{3/2}\norm{D\varphi}_2$.
+Minimize the frozen quadratic energy with trace $u$ on $Q_r$.
+The resulting $w$ is homogeneous, and testing by $u-w$, using
+density, gives
+\[
+ E=\int_{Q_r}|G-Dw|^2\dd y\le C r^{2\alpha} M_G(r).
+\]
+On any smaller concentric cube the squared oscillation of one field
+is at most twice that of the other plus $6E$, by testing with the
+other component means. Thus \eqref{eq:frozen-osc} gives constants
+$A,B>0$ such that
+\begin{align}
+ V_G(tr)&\le A t^{3+2\gamma}V_G(r)+B r^{2\alpha} M_G(r),
+ \label{eq:osc-step}\\
+ M_G(tr)&\le18\big[V_G(r)+t^3M_G(r)\big].
+ \label{eq:mass-step}
+\end{align}
+For the second inequality, subtract the large-cube mean from each
+component on $Q_{tr}$. Its constant part contributes at most
+$t^3\int_{Q_r}|G_i|^2$ before the squared triangle inequality.
+This accounts for the volume fraction and the norm comparison.
+
+\paragraph{A single iteration.}
+Define $J(r)=V_G(r)+r^\alpha M_G(r)$. Choose
+$0<\delta<\min(\alpha,2\gamma)$. First fix $0<t<1/4$ so that
+$A t^{2\gamma-\delta}\le1/2$ and
+$18t^{\alpha-\delta}\le1/2$. Then choose $R>0$ so small that
+for $r\le R$,
+\[
+ 18(tr)^\alpha\le\tfrac12 t^{3+\delta},\qquad
+ Br^\alpha\le\tfrac12 t^{3+\delta}.
+\]
+Adding \eqref{eq:osc-step} to $(tr)^\alpha$ times \eqref{eq:mass-step}
+now gives $J(tr)\le t^{3+\delta}J(r)$. Iteration and monotonicity
+give $V_G(r)\le C r^{3+\delta}$ uniformly over all the centers.
+Cauchy--Schwarz bounds the mean absolute oscillation of every $G_i$
+by $C r^{\delta/2}$. The dyadic means from Lemma~\ref{lem:decay}
+give a H\"older representative of $G$. Equation~\eqref{eq:mean-affine}
+recovers the asserted representative of $u$. A mean on a fixed
+inner cube controls its additive constant.
+\end{proof}
+
+\clearpage
+\subsection*{Finite differences for the second height derivative}
+There is also a direct way to apply the proposition to the graph equation.
+It gives the derivative in \eqref{eq:deriv-height} before differentiating
+the nonlinear flux in the weak equation. Write
+$Z(y)=(y,Y(y),Dh(y))$, $b=\sigma(h-R_0)$, $e=e_j$, and
+$q_s f(y)=(f(y+se)-f(y))/s$. For $0<s$ small put
+\[
+ Z_\theta(y)=(1-\theta)Z(y)+\theta Z(y+se),\qquad
+ [A]_s(y)=\int_0^1 A(Z_\theta(y))\dd\theta .
+\]
+On a fixed inner cube, $u_s=q_s h$ satisfies \eqref{eq:sch-pde} with
+zero scalar source and coefficients
+\begin{align*}
+ T_s&=[\mathcal W_\xi]_s,\\
+ P_s&=[\mathcal W_{y_j}]_s+[\mathcal W_Y]_s\,q_sY
+                 -e\int_0^1 b(y+\theta se)\dd\theta .
+\end{align*}
+In fact the fundamental theorem of calculus in the three arguments
+gives $q_s\mathcal W=T_s Du_s+[\mathcal W_{y_j}]_s+
+[\mathcal W_Y]_s q_sY$. Translating the scalar term against a
+compact test gives
+\[
+ \int(q_s b)\varphi\dd y=
+ -\int\!\left(\int_0^1 b(y+\theta se)\dd\theta\right)
+             D\varphi(y)e\dd y .
+\]
+This identity uses only continuity of $b$. One may multiply by a
+cutoff equal to one on all translated test supports before applying
+Fubini.
+
+The averaged matrix has the same symmetry and lower bound as the
+slope derivative on the larger cube. The states $Z_\theta$ have a
+common H\"older bound and range in a fixed compact subset of the
+symbol domain. Moreover $q_sY$ is a segment average of $\partial_jY$.
+Thus $T_s,P_s$ have common H\"older bounds independent of $s$.
+The translation estimate in Lemma~\ref{lem:hessian} bounds the
+$H^1$ norms of $u_s$ uniformly. Proposition~\ref{prop:sch} gives a
+common modulus $C r^\beta$ for $Du_s$ on smaller cubes.
+
+To pass to the limit choose $s_n\downarrow0$. The continuous
+representatives agree with the classical quotients, which converge
+pointwise to $h_j$. For a coordinate vector $v$, the estimate
+\[
+ \left|Du_{s_n}(x)v-
+ \frac{u_{s_n}(x+av)-u_{s_n}(x)}a\right|\le C|a|^\beta
+\]
+holds whenever the short segment stays in the smaller cube.
+First choose $a$ small, then compare two indices at that fixed
+$a$. This gives convergence of every coordinate of $Du_{s_n}(x)$.
+Call the limit $L(x)$. The common modulus passes to $L$, and the
+segment remainder bound passes to
+\[
+ |h_j(y)-h_j(x)-L(x)(y-x)|\le C|y-x|^{1+\beta}.
+\]
+Consequently $Dh_j=L$. Passing to the weak equation on compact
+subcubes also gives \eqref{eq:deriv-height}. This derivation does
+not require a derivative of $R_0$.
 
 \clearpage
 \begin{thebibliography}{99}
