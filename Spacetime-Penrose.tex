@@ -69,7 +69,7 @@ A fixed-filling approach to the\\[2pt] spacetime Penrose inequality\par}
 \vspace{3mm}
 \noindent{\large\color{dim}Invariant mass, minimum enclosing area and original-data rigidity\par}
 \vspace{5mm}
-\noindent{\color{teal}Proof candidate\quad$\cdot$\quad Revision 13\quad$\cdot$\quad 12 December 2026}\\[5pt]
+\noindent{\color{teal}Proof candidate\quad$\cdot$\quad Revision 14\quad$\cdot$\quad 12 December 2026}\\[5pt]
 {\small\color{dim}\texttt{admin@cosmosgeek.org}\qquad\texttt{b321014@iiit-bh.ac.in}}
 \vspace{0mm}
 
@@ -1307,21 +1307,12 @@ $\norm{Dw}_2\le(D/m)r^{1/2+\beta}$. Then $v=u-w$ is a homogeneous
 solution in $Q_r$. Only replacements differing from $u$ by a
 zero-boundary test arise here.
 
-Apply the interior De Giorgi estimate \cite[Theorem 3.7]{grig} to
-$v$ minus its mean on $Q_r$. Rescaling the estimate gives
-\[
- [v]_{C^\gamma(Q_{r/2})}
- \le C r^{-3/2-\gamma}\norm{v-(v)_{Q_r}}_{L^2(Q_r)}
- \le C r^{-1/2-\gamma}\norm{Dv}_{L^2(Q_r)} .
-\]
-For $0<\theta\le1/4$, the Caccioppoli inequality on $Q_{2\theta r}$
-with the constant $v(x)$ subtracted consequently yields
+Proposition~\ref{prop:hom-decay} in Appendix~\ref{sec:cube-proof}
+gives
 \[
  \norm{Dv}_{L^2(Q_{\theta r})}
- \le C(\theta r)^{1/2}\osc_{Q_{2\theta r}}v
- \le C\theta^{1/2+\gamma}\norm{Dv}_{L^2(Q_r)} .
-\]
-Enlarge $C$ for $1/4<\theta<1$ by inclusion. The triangle inequality
+ \le C\theta^{1/2+\gamma}\norm{Dv}_{L^2(Q_r)},\qquad 0<\theta<1 .
+\] The triangle inequality
 on the two cubes now gives
 \begin{equation}\label{eq:scale-transfer}
  E_x(\theta r)\le C\theta^{1/2+\gamma}E_x(r)
@@ -2441,6 +2432,163 @@ $(d-\dist(x_i,f(x)))_+$. At a simplex fixed point the resulting
 convex combination belongs to the open ball of radius $d$ about its
 image, a contradiction. The proof requires no completeness assumption
 on the ambient real normed space.
+
+\clearpage
+\section{Interior energy decay on a cube}\label{sec:cube-proof}
+
+We give the homogeneous estimate used in Lemma~\ref{lem:decay}.
+It follows from the classical interior estimate of De Giorgi
+\cite[Theorem 3.7]{grig}. The proof below works directly with
+gradients and the closure of the smooth test pairs. Its two
+logarithmic tests compare the averages at opposite ends of the
+range. This avoids choosing either endpoint in advance.
+
+Let $Q_r$ be a cube of radius $r$ in the maximum norm on $\R^3$.
+We use the dual norm on covectors. The coefficient is a measurable
+symmetric bilinear form $T_y$ satisfying
+\[
+ m|p|^2\le T_y(p,p),\qquad |T_y(p,q)|\le B|p||q|,\qquad m>0 .
+\]
+All constants in this appendix depend only on $m,B$ and dimension.
+
+\begin{proposition}\label{prop:hom-decay}
+Suppose $u\in H^1(Q_R)$ satisfies
+$\int_{Q_R}T_y(Du,D\varphi)\dd y=0$ for every compactly supported
+$C^1$ test in the open cube. Then some $C,\gamma>0$ satisfy
+\begin{equation}\label{eq:hom-decay}
+ \int_{Q_{tR}}|Du|^2\dd y\le
+       C^2 t^{1+2\gamma}\int_{Q_R}|Du|^2\dd y,\qquad 0<t<1.
+\end{equation}
+\end{proposition}
+
+It suffices to prove the estimates on closed cubes compactly
+contained in the domain of the solution and then take increasing
+radii. There $u$ can be localized by a smooth cutoff equal to one
+on a neighborhood of the cube. Thus all its chart values and
+differentials can be represented by a pair in the closed graph
+used in Lemma~\ref{lem:hessian}.
+
+\paragraph{Two elementary cube estimates.}
+Let $Q=Q_r$ and $u_Q$ be its average. For a displacement $z$, put
+$Q-z=\{y:y+z\in Q\}$. Integration along line segments gives
+\[
+ \int_{Q\cap(Q-z)}|u(y+z)-u(y)|^2\dd y
+ \le |z|^2\int_Q |Du|^2\dd y.
+\]
+Indeed the translated integration domain at every intermediate
+time lies in $Q$ by convexity. Integrate in $z$ over the cube of
+radius $2r$ centered at zero and use Jensen's inequality. Its volume
+is $8|Q|$, and $|z|^2\le4r^2$, so
+\begin{equation}\label{eq:cube-poincare}
+ \int_Q|u-u_Q|^2\dd y\le32r^2\int_Q|Du|^2\dd y .
+\end{equation}
+For a function supported in $Q$, a translation by $3r$ in one
+coordinate gives $\int|u|^2\le9r^2\int|Du|^2$ by the full-space
+translation estimate. Both arguments pass to the closure by strong
+$L^2$ convergence.
+
+\paragraph{A common energy test.}
+Take $0<r<R$ and a $C^1$ cutoff $\eta$ equal to one on $Q_r$,
+supported in $Q_R$ and satisfying $0\le\eta\le1$ and
+$|D\eta|\le L/(R-r)$. One can multiply six fixed smooth
+one-dimensional cutoff profiles, rescaled along the cube faces.
+For a $C^1$ function $F$ of bounded derivative, test with
+$\eta^2 F(u)$. To justify this test approximate $u$ in the closed
+graph, pass to an almost everywhere convergent subsequence, and
+apply bounded convergence to the derivative multiplier acting on
+the fixed gradient. The term from $F(0)$ is a compactly supported
+multiple of the cutoff. If $F'\ge0$ and $F(u)^2\le F'(u)J^2$
+on the essential range, then
+\begin{equation}\label{eq:cube-test}
+ \int_{Q_R}\eta^2F'(u)|Du|^2\dd y
+ \le \frac{4B^2}{m^2}\int_{Q_R}J^2|D\eta|^2\dd y .
+\end{equation}
+This follows by absorbing the mixed term
+$2\eta F(u)T_y(Du,D\eta)$ by Young's inequality. At a zero of
+$F'$ the mixed term vanishes.
+
+\paragraph{From excess to a pointwise bound.}
+Put $X(r,k)=\int_{Q_r}(u-k)_+^2$. Given $s>0$, let $q=(u-k)_+$
+and choose $F(u)=q^2/(s+q)$. This is $C^1$ even at the level $k$,
+and
+\[
+ 0\le F'(u)=\frac{q(2s+q)}{(s+q)^2}\le1,\qquad
+ F(u)^2\le F'(u)q^2,\qquad F(u)\ge(u-k-s)_+ .
+\]
+Apply \eqref{eq:cube-test} with $J=q$. The product rule and
+$(F')^2\le F'$ give
+$\int |D(\eta F(u))|^2\le C(R-r)^{-2}X(R,k)$.
+The flat Sobolev inequality bounds its sixth moment by the cube
+of this quantity times a fixed constant. On $Q_r$ the set where
+$u>k+s$ has volume at most $X(R,k)/s^2$. H\"older on that set gives
+\begin{equation}\label{eq:excess-recursion}
+ (R-r)^6s^4 X(r,k+s)^3\le C_0 X(R,k)^5 .
+\end{equation}
+Use radii $r_j=R(1+2^{-j})/2$ and levels
+$k_j=k+D(1-2^{-j})$. If
+$2^{31}C_0 X(R,k)^2\le R^6D^4$, then
+$X(r_j,k_j)\le2^{-5j}X(R,k)$ by induction. In fact the reciprocal
+sixth power of the radius gap and fourth power of the level gap
+supply $2^{10j+16}/(R^6D^4)$. Passing to the inner cube gives
+\begin{equation}\label{eq:excess-limit}
+              u\le k+D \quad\text{almost everywhere on }Q_{R/2}.
+\end{equation}
+Apply this to $u$ and $-u$ with the corresponding means as levels.
+By \eqref{eq:cube-poincare}, $u$ lies almost everywhere in an interval
+$[a,b]$ on $Q_{R/2}$ with
+\begin{equation}\label{eq:initial-oscillation}
+                  R(b-a)^2\le C_1\int_{Q_R}|Du|^2\dd y.
+\end{equation}
+At zero energy the interval reduces to the mean.
+
+\paragraph{Two logarithmic means.}
+Suppose $a\le u\le b$ on $Q_r$ almost everywhere, and $H=b-a>0$.
+Take $\delta=\epsilon H$ for $0<\epsilon<1$. For either
+$(v,M)=(u,b)$ or $(-u,-a)$ set
+\[
+ F(v)=\frac{1}{M-v+\delta},\qquad W(v)=-\log(M-v+\delta).
+\]
+Continue both affinely with their endpoint derivatives for $v>M$.
+On $v\le M$, $F'=F^2=(W')^2$. Equation \eqref{eq:cube-test} with
+$J=1$ yields $\int_{Q_{r/2}}|DW|^2\le C r$. By
+\eqref{eq:cube-poincare} the mean squared deviation of each $W$
+on that cube is at most $D_0^2$, independently of $\epsilon$.
+At every point where the interval bound holds, at least one of the
+two logarithms is at most $-\log(H/2)$. The smaller of their two
+means is therefore at most $-\log(H/2)+2D_0$, by adding the two
+absolute deviations and averaging.
+
+Fix $L_0>0$ sufficiently large and take $\epsilon=\exp(-2D_0-L_0)/4$.
+Choose the sign giving the smaller mean at this value of $\epsilon$,
+and write $X_v$ for the excess computed with this sign. At points where
+$v>M-\delta$ the chosen logarithm exceeds its mean by at least $L_0$.
+Since the excess there is at most $\delta$,
+\[
+ L_0^2 X_v(r/2,M-\delta)
+       \le \delta^2 |Q_{r/2}|D_0^2 .
+\]
+The hypothesis of \eqref{eq:excess-limit} holds with outer radius
+$r/2$ and increment $\delta/2$ as soon as
+$L_0^4\ge1024\cdot2^{31}C_0D_0^4$. This yields an interval of
+width at most $qH$ on $Q_{r/4}$, where $q=1-\epsilon/2<1$.
+The constant interval case requires no change of endpoints.
+
+\paragraph{Proof of Proposition~\ref{prop:hom-decay}.}
+Iterating gives width at most $q^j(b-a)$ on
+$Q_{R4^{-j}/2}$ from the initial interval
+\eqref{eq:initial-oscillation}. For $0<t<1/4$ choose $j$ with
+$4^{-j-1}<4t\le4^{-j}$. Then $Q_{2tR}$ lies in that cube and
+$q^j\le(16t)^\gamma$ for $\gamma=\log q/\log(1/4)>0$.
+In \eqref{eq:cube-test} take the linear profile subtracting the
+lower endpoint of the current interval, and use a cutoff between
+$Q_{tR}$ and $Q_{2tR}$. This gives
+\[
+  \int_{Q_{tR}}|Du|^2\dd y
+  \le C\,tR\,q^{2j}(b-a)^2
+  \le C' t^{1+2\gamma}\int_{Q_R}|Du|^2\dd y .
+\]
+The range $1/4\le t<1$ follows by inclusion. This proves
+\eqref{eq:hom-decay}.\hfill$\square$
 
 \clearpage
 \begin{thebibliography}{99}

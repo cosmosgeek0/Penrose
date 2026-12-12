@@ -1,3 +1,5 @@
+
+
 import Mathlib.MeasureTheory.Covering.DensityTheorem
 import Mathlib.MeasureTheory.Integral.Average
 import Mathlib.MeasureTheory.Measure.Lebesgue.EqHaar
@@ -238,8 +240,22 @@ original-data rigidity*.
   local forcing to the inhomogeneous equation. The proof constructs
   replacements in the closed test space and builds the representative
   from actual ball means and Lebesgue differentiation. The homogeneous
-  estimate and the local Poincaré bound are assumptions, and this
-  criterion has not yet been instantiated on the chart equations.
+  estimate and the local Poincaré bound in this criterion are
+  supplied below for the scalar chart equation.
+
+* `Penrose.Decay.pairWithScalarDecay` applies cube Poincaré,
+  compact tests, chart ellipticity and the actual scalar load to the
+  weak pair. Its last conclusion takes the homogeneous Euclidean
+  interior estimate `HomogeneousInput` explicitly. The cube radius
+  can be chosen inside an arbitrary chart. Higher regularity for the
+  differentiated height equation still has to be established.
+
+* `Penrose.Osc.regularWeakPair` discharges the homogeneous
+  interior estimate by a smooth level iteration and a comparison
+  of two logarithmic means. It produces a local Hölder scalar
+  representative and local scalar gradient decay for the solution
+  on every chart, along with the weak height Hessian. This does not
+  yet prove Hölder regularity of the height gradient.
 
 Application to the prize requires the comparison exterior, the derivation
 of the stationary data at equality, the geometric realization of these
@@ -18014,3 +18030,2936 @@ theorem holderFromHomogeneous (f : Chart3 → ℝ) (hf : LocallyIntegrable f vol
 
 end
 end Penrose.Decay
+
+open MeasureTheory Set Metric
+
+namespace Penrose.Decay
+
+private theorem shiftedSquare {Q : Set Chart3} [IsFiniteMeasure (volume.restrict Q)]
+    {f : Chart3 → ℝ} (h₁ : IntegrableOn f Q) (h₂ : IntegrableOn (fun t => f t ^ 2) Q)
+    (c : ℝ) :
+    (∫ t in Q, (f t - c) ^ 2) =
+      (∫ t in Q, f t ^ 2) - 2 * c * (∫ t in Q, f t) + volume.real Q * c ^ 2 := by
+  have he (t : Chart3) : (f t - c) ^ 2 = f t ^ 2 - 2 * c * f t + c ^ 2 := by ring
+  simp_rw [he]
+  have hd : IntegrableOn (fun t => f t ^ 2 - 2 * c * f t) Q := h₂.sub (h₁.const_mul _)
+  rw [integral_add hd (integrable_const (c ^ 2)),
+    integral_sub h₂ (h₁.const_mul (2 * c)), integral_const_mul, setIntegral_const, smul_eq_mul]
+
+theorem cubeVariance (f : Chart3 → ℝ) (hf : Continuous f) (x : Chart3) (r : ℝ) (hr : 0 < r) :
+    let Q := closedBall x r
+    volume.real Q * (∫ y in Q, (f y - ballMean f x r) ^ 2) ≤
+      (∫ y in Q, ∫ u in Q, (f u - f y) ^ 2) := by
+  let Q := closedBall x r
+  let V := volume.real Q
+  let m := ballMean f x r
+  have hQ : IsCompact Q := isCompact_closedBall x r
+  let : IsFiniteMeasure (volume.restrict Q) := isFiniteMeasure_restrict.mpr hQ.measure_lt_top.ne
+  have hV : 0 < V := by
+    change 0 < volume.real (closedBall x r)
+    rw [ballVol x hr]
+    positivity
+  have hm : V * m = ∫ t in Q, f t := by
+    dsimp only [m, ballMean]
+    rw [setAverage_eq, smul_eq_mul]
+    change V * (V⁻¹ * _) = _
+    field_simp
+    rfl
+  have h₁ := ContinuousOn.integrableOn_compact (μ := volume) hQ hf.continuousOn
+  have h₂ := ContinuousOn.integrableOn_compact (μ := volume) hQ (hf.pow 2).continuousOn
+  have hshift (c : ℝ) := shiftedSquare h₁ h₂ c
+  let S := ∫ u in Q, (f u - m) ^ 2
+  have hS : 0 ≤ S := integral_nonneg fun t => sq_nonneg _
+  have hexpand (y : Chart3) :
+      (∫ u in Q, (f u - f y) ^ 2) = S + V * (f y - m) ^ 2 := by
+    dsimp only [S]
+    rw [hshift, hshift, ← hm]
+    change _ - _ + V * _ = _ - _ + V * _ + _
+    ring
+  change V * (∫ y in Q, (f y - m) ^ 2) ≤ ∫ y in Q, ∫ u in Q, (f u - f y) ^ 2
+  simp_rw [hexpand]
+  have hint : IntegrableOn (fun y => (f y - m) ^ 2) Q :=
+    ContinuousOn.integrableOn_compact hQ ((hf.sub continuous_const).pow 2).continuousOn
+  rw [integral_add (integrable_const S) (hint.const_mul V), integral_const_mul, setIntegral_const,
+    smul_eq_mul]
+  exact le_add_of_nonneg_left (mul_nonneg hV.le hS)
+
+theorem meanL1 (f : Lp ℝ 2 (volume : Measure Chart3)) (x : Chart3) (r : ℝ) (hr : 0 < r) :
+    let Q := closedBall x r
+    (∫ t in Q, |f t - ballMean f x r|) ^ 2 ≤
+      volume.real Q * (∫ t in Q, (f t - ballMean f x r) ^ 2) := by
+  let Q := closedBall x r
+  let V := volume.real Q
+  let g := fun t => |f t - ballMean f x r|
+  let I := ∫ t in Q, g t
+  let m := I / V
+  have hQ : IsCompact Q := isCompact_closedBall x r
+  let : IsFiniteMeasure (volume.restrict Q) := isFiniteMeasure_restrict.mpr hQ.measure_lt_top.ne
+  have hV : 0 < V := by
+    change 0 < volume.real (closedBall x r)
+    rw [ballVol x hr]
+    positivity
+  have hgm : MemLp g 2 (volume.restrict Q) :=
+    (((Lp.memLp f).restrict Q).sub (memLp_const (ballMean f x r))).abs
+  have hpos : 0 ≤ ∫ t in Q, (g t - m) ^ 2 := integral_nonneg fun t => sq_nonneg _
+  rw [shiftedSquare (hgm.integrable (by norm_num)) hgm.integrable_sq m] at hpos
+  have hm : V * m = I := by dsimp only [m]; field_simp
+  change 0 ≤ (∫ t in Q, g t ^ 2) - 2 * m * I + V * m ^ 2 at hpos
+  have hbound : I ^ 2 ≤ V * (∫ t in Q, g t ^ 2) := by
+    rw [← hm] at hpos ⊢
+    nlinarith only [mul_nonneg hV.le hpos]
+  simpa only [I, g, V, Q, sq_abs] using hbound
+
+end Penrose.Decay
+
+open Metric MeasureTheory
+
+namespace Penrose.Decay
+
+/-- Local squared energy is continuous for the global L² norm. -/
+theorem cubeNormContinuous (V : Type) [NormedAddCommGroup V] [NormedSpace ℝ V]
+    (x : Chart3) (r : ℝ) : Continuous (fun f : Lp V 2 (volume : Measure Chart3) =>
+      ∫ y in closedBall x r, ‖f y‖ ^ 2) := by
+  let S := closedBall x r
+  have hS : MeasurableSet S := measurableSet_closedBall
+  let P := Sobolev.coreProjection volume S hS
+  let n : Lp V 2 (volume : Measure Chart3) → Lp ℝ 2 volume :=
+    lipschitzWith_one_norm.compLp (norm_zero : ‖(0 : V)‖ = 0)
+  have hn : Continuous n := lipschitzWith_one_norm.continuous_compLp _
+  apply ((P.continuous.comp hn).norm.pow 2).congr
+  intro f
+  change ‖P (n f)‖ ^ 2 = _
+  rw [Sobolev.coreProjection_norm_sq]
+  apply integral_congr_ae
+  have hrep : ⇑(n f) =ᵐ[volume] (fun y => ‖f y‖) :=
+    lipschitzWith_one_norm.coeFn_compLp _ f
+  filter_upwards [hrep.restrict (s := S)] with y hy
+  rw [hy]
+
+/-- Local squared deviation from the local mean is continuous in L². -/
+theorem cubeVarianceContinuous (x : Chart3) (r : ℝ) (hr : 0 < r) :
+    Continuous (fun f : Lp ℝ 2 (volume : Measure Chart3) =>
+      ∫ y in closedBall x r, (f y - ballMean f x r) ^ 2) := by
+  let S := closedBall x r
+  have hS : MeasurableSet S := measurableSet_closedBall
+  have hfin : volume S ≠ ⊤ :=
+    (lt_of_le_of_lt (measure_mono (closedBall_subset_ball (lt_add_of_pos_right r hr)))
+      measure_ball_lt_top).ne
+  let e : Lp ℝ 2 (volume : Measure Chart3) := indicatorConstLp 2 hS hfin (1 : ℝ)
+  let m (f : Lp ℝ 2 (volume : Measure Chart3)) := ballMean f x r
+  have hm : Continuous m := by
+    have hin : Continuous (fun f : Lp ℝ 2 (volume : Measure Chart3) => inner ℝ e f) :=
+      continuous_const.inner continuous_id
+    apply (continuous_const.mul hin : Continuous (fun f => (volume.real S)⁻¹ * inner ℝ e f)).congr
+    intro f
+    change (volume.real S)⁻¹ * inner ℝ (indicatorConstLp 2 hS hfin 1) f = m f
+    rw [L2.inner_indicatorConstLp_one]
+    exact (setAverage_eq volume f S).symm
+  let P := Sobolev.coreProjection volume S hS
+  have hd : Continuous (fun f : Lp ℝ 2 (volume : Measure Chart3) => f - m f • e) :=
+    continuous_id.sub (hm.smul continuous_const)
+  apply ((P.continuous.comp hd).norm.pow 2).congr
+  intro f
+  change ‖P (f - m f • e)‖ ^ 2 = _
+  rw [Sobolev.coreProjection_norm_sq]
+  apply integral_congr_ae
+  apply (ae_restrict_iff' hS).mpr
+  have he : ⇑e =ᵐ[volume] S.indicator (fun _ => (1 : ℝ)) := indicatorConstLp_coeFn
+  filter_upwards [Lp.coeFn_sub f (m f • e), Lp.coeFn_smul (m f) e, he] with y hsub hsm hye
+  intro hy
+  change (⇑(f - m f • e) y) ^ 2 = (f y - m f) ^ 2
+  rw [hsub, Pi.sub_apply, hsm, Pi.smul_apply, hye, Set.indicator_of_mem hy, smul_eq_mul, mul_one]
+
+end Penrose.Decay
+
+namespace Penrose.Decay
+
+open MeasureTheory Set Filter
+
+private theorem segmentEnergy (f : Chart3 → ℝ) (hf : ContDiff ℝ 1 f) (x z : Chart3) :
+    (f (x + z) - f x) ^ 2 ≤
+      ‖z‖ ^ 2 * ∫ t in Ioc (0 : ℝ) 1, ‖fderiv ℝ f (x + t • z)‖ ^ 2 := by
+  let a := f (x + z) - f x
+  let u (t : ℝ) := x + t • z
+  let J (t : ℝ) := fderiv ℝ f (u t) z
+  let E (t : ℝ) := ‖fderiv ℝ f (u t)‖ ^ 2
+  have hu (t : ℝ) : HasDerivAt u z t := by
+    simpa only [u, one_smul] using ((hasDerivAt_id' t).smul_const z).const_add x
+  have huc : Continuous u := continuous_iff_continuousAt.mpr fun t => (hu t).continuousAt
+  have hF := (contDiff_one_iff_fderiv.mp hf).2.comp huc
+  have hJ : Continuous J := hF.clm_apply continuous_const
+  have hE : Continuous E := hF.norm.pow 2
+  have hd (t : ℝ) : HasDerivAt (f ∘ u) (J t) t :=
+    ((contDiff_one_iff_fderiv.mp hf).1 (u t)).hasFDerivAt.comp_hasDerivAt t (hu t)
+  have hi : (∫ t in (0 : ℝ)..1, J t) = a := by
+    rw [intervalIntegral.integral_eq_sub_of_hasDerivAt (f := f ∘ u)
+      (fun t _ => hd t) (hJ.intervalIntegrable _ _)]
+    simp [u, a]
+  have hleft : Continuous (fun t => 2 * a * J t) := continuous_const.mul hJ
+  have hright : Continuous (fun t => a ^ 2 + ‖z‖ ^ 2 * E t) :=
+    continuous_const.add (continuous_const.mul hE)
+  have hpoint (t : ℝ) : 2 * a * J t ≤ a ^ 2 + ‖z‖ ^ 2 * E t := by
+    have h := pow_le_pow_left₀ (norm_nonneg _) ((fderiv ℝ f (u t)).le_opNorm z) 2
+    rw [Real.norm_eq_abs, sq_abs, mul_pow, mul_comm] at h
+    change J t ^ 2 ≤ ‖z‖ ^ 2 * E t at h
+    nlinarith only [h, sq_nonneg (a - J t)]
+  have h := intervalIntegral.integral_mono (μ := volume) zero_le_one
+    (hleft.intervalIntegrable _ _) (hright.intervalIntegrable _ _) hpoint
+  rw [intervalIntegral.integral_const_mul, hi,
+    intervalIntegral.integral_add (f := fun _ => a ^ 2) (g := fun t => ‖z‖ ^ 2 * E t)
+      intervalIntegrable_const
+      ((continuous_const.mul hE).intervalIntegrable _ _),
+    intervalIntegral.integral_const, sub_zero, one_smul,
+    intervalIntegral.integral_const_mul, intervalIntegral.integral_of_le zero_le_one] at h
+  change a ^ 2 ≤ ‖z‖ ^ 2 * ∫ t in Ioc (0 : ℝ) 1, E t
+  linarith only [h]
+
+theorem cubeSegment (f : Chart3 → ℝ) (hf : ContDiff ℝ 1 f) (x : Chart3) (r : ℝ)
+    (hr : 0 < r) (z : Chart3) : let Q := Metric.closedBall x r
+    (∫ y in Q, Q.indicator (fun u => (f u - f y)^2) (y+z)) ≤
+      ‖z‖^2 * ∫ y in Q, ‖fderiv ℝ f y‖^2 := by
+  classical
+  let Q := Metric.closedBall x r
+  let E (y : Chart3) := ‖fderiv ℝ f y‖^2
+  let cut := Q.indicator E
+  let s := Ioc (0 : ℝ) 1
+  let B (y : Chart3) (t : ℝ) := cut (y + t • z)
+  have hQ : MeasurableSet Q := Metric.isClosed_closedBall.measurableSet
+  have hE : Continuous E := (hf.continuous_fderiv one_ne_zero).norm.pow 2
+  have hcompact : IsCompact Q := by
+    simpa only [abs_of_pos hr] using isCompact_closedBall x |r|
+  have hcut : Integrable cut volume := (integrable_indicator_iff hQ).mpr
+    (hE.continuousOn.integrableOn_compact hcompact)
+  have hcut0 (y : Chart3) : 0 ≤ cut y := by
+    by_cases hy : y ∈ Q <;> simp [cut, hy, E]
+  have hB : Measurable (Function.uncurry B) :=
+    (hE.measurable.indicator hQ).comp (continuous_fst.add (continuous_snd.smul continuous_const)).measurable
+  have hprod : Integrable (Function.uncurry B) (volume.prod (volume.restrict s)) := by
+    apply (integrable_prod_iff' hB.aestronglyMeasurable).mpr
+    constructor
+    · exact Eventually.of_forall fun t =>
+        (measurePreserving_add_right volume (t • z)).integrable_comp_of_integrable hcut
+    · have he (t : ℝ) : (∫ y, ‖B y t‖) = ∫ y, ‖cut y‖ :=
+        integral_add_right_eq_self (fun y => ‖cut y‖) (t • z)
+      simp only [Function.uncurry_apply_pair, he]
+      exact integrableOn_const (by simp [s, Real.volume_Ioc])
+  have hnon (y : Chart3) : 0 ≤ ‖z‖^2 * ∫ t in s, B y t :=
+    mul_nonneg (sq_nonneg _) (integral_nonneg fun _ => hcut0 _)
+  have hpoint (y : Chart3) (hy : y ∈ Q) : Q.indicator (fun u => (f u - f y)^2) (y+z) ≤
+      ‖z‖^2 * ∫ t in s, B y t := by
+    by_cases hend : y+z ∈ Q
+    · rw [indicator_of_mem hend]
+      have heq : (∫ t in s, B y t) = ∫ t in s, E (y + t • z) := by
+        apply setIntegral_congr_fun measurableSet_Ioc
+        intro t ht
+        have hline := (convex_closedBall x r).lineMap_mem hy hend (show t ∈ Icc (0:ℝ) 1 from ⟨ht.1.le, ht.2⟩)
+        have hmem : y + t • z ∈ Q := by simpa [Q, AffineMap.lineMap_apply_module', add_comm] using hline
+        exact indicator_of_mem hmem E
+      rw [heq]
+      exact segmentEnergy f hf y z
+    · simpa [hend] using hnon y
+  change (∫ y in Q, Q.indicator _ (y+z)) ≤ ‖z‖^2 * ∫ y in Q, E y
+  calc
+    _ ≤ ∫ y in Q, ‖z‖^2 * ∫ t in s, B y t := by
+      apply integral_mono_of_nonneg _ (hprod.integral_prod_left.const_mul _).integrableOn
+      · filter_upwards [ae_restrict_mem hQ] with y hy using hpoint y hy
+      · exact ae_of_all _ fun y => indicator_nonneg (fun u _ => sq_nonneg (f u - f y)) _
+    _ ≤ ∫ y, ‖z‖^2 * ∫ t in s, B y t :=
+      setIntegral_le_integral (hprod.integral_prod_left.const_mul _) (ae_of_all _ hnon)
+    _ = ‖z‖^2 * ∫ t in s, ∫ y, B y t := by rw [integral_const_mul, integral_integral_swap hprod]
+    _ = ‖z‖^2 * ∫ y in Q, E y := by
+      have he (t : ℝ) : (∫ y, B y t) = ∫ y, cut y := integral_add_right_eq_self cut (t • z)
+      simp_rw [he]
+      rw [setIntegral_const]
+      simp [s, cut, Real.volume_real_Ioc, integral_indicator hQ]
+
+end Penrose.Decay
+
+open MeasureTheory Set Metric
+
+namespace Penrose.Decay
+
+/-- An integrated displacement bound gives the pairwise oscillation bound on
+a closed chart cube. The displacement ranges over the cube of twice the radius. -/
+theorem cubeDisplacement (f : Chart3 → ℝ) (hf : Continuous f) (x : Chart3) (r : ℝ) (hr : 0 < r)
+    (D : ℝ) (hd : 0 ≤ D)
+    (h : ∀ z : Chart3, (∫ y in closedBall x r, (closedBall x r).indicator
+      (fun u => (f u - f y) ^ 2) (y + z)) ≤ ‖z‖ ^ 2 * D) :
+    let Q := closedBall x r
+    (∫ y in Q, ∫ u in Q, (f u - f y) ^ 2) ≤ volume.real Q * (32 * r ^ 2 * D) := by
+  classical
+  let Q := closedBall x r
+  let R := closedBall (0 : Chart3) (2 * r)
+  have hQ : IsCompact Q := isCompact_closedBall _ _
+  have hR : IsCompact R := isCompact_closedBall _ _
+  let H (y z : Chart3) := Q.indicator (fun u => (f u - f y) ^ 2) (y + z)
+  have hrew (y : Chart3) (hy : y ∈ Q) :
+      (∫ u in Q, (f u - f y) ^ 2) = ∫ z in R, H y z := by
+    rw [setIntegral_eq_integral_of_forall_compl_eq_zero (f := H y) (s := R) (by
+      intro z hz
+      apply indicator_of_notMem
+      intro hyz
+      apply hz
+      apply mem_closedBall_zero_iff.mpr
+      calc
+        ‖z‖ = dist (y + z) y := by rw [dist_eq_norm, add_sub_cancel_left]
+        _ ≤ dist (y + z) x + dist x y := dist_triangle _ _ _
+        _ ≤ r + r := add_le_add (mem_closedBall.mp hyz) (by simpa [dist_comm] using mem_closedBall.mp hy)
+        _ = _ := by ring)]
+    exact (integral_indicator hQ.isClosed.measurableSet).symm.trans
+      (integral_add_left_eq_self (Q.indicator (fun u => (f u - f y) ^ 2)) y).symm
+  let U := (fun v : Chart3 × Chart3 => v.1 + v.2) ⁻¹' Q
+  let J := fun v : Chart3 × Chart3 => (f (v.1 + v.2) - f v.1) ^ 2
+  have hu : MeasurableSet U := (measurable_fst.add measurable_snd) hQ.isClosed.measurableSet
+  have hj : Continuous J := ((hf.comp (continuous_fst.add continuous_snd)).sub
+    (hf.comp continuous_fst)).pow _
+  have hjint : Integrable J ((volume.restrict Q).prod (volume.restrict R)) := by
+    rw [Measure.prod_restrict]
+    exact ContinuousOn.integrableOn_compact (hQ.prod hR) hj.continuousOn
+  have hint : Integrable (Function.uncurry H) ((volume.restrict Q).prod (volume.restrict R)) := by
+    have heq : Function.uncurry H = U.indicator J := by
+      funext v
+      by_cases hv : v.1 + v.2 ∈ Q <;> simp [H, U, J, Function.uncurry, hv]
+    rw [heq]
+    exact hjint.indicator hu
+  change (∫ y in Q, ∫ u in Q, (f u - f y) ^ 2) ≤ volume.real Q * _
+  calc
+    _ = ∫ y in Q, ∫ z in R, H y z := setIntegral_congr_fun hQ.isClosed.measurableSet hrew
+    _ = ∫ z in R, ∫ y in Q, H y z := integral_integral_swap hint
+    _ ≤ ∫ _z in R, (2 * r) ^ 2 * D := by
+      apply setIntegral_mono_on hint.integral_prod_right (integrableOn_const hR.measure_lt_top.ne)
+        hR.isClosed.measurableSet
+      intro z hz
+      exact (h z).trans (mul_le_mul_of_nonneg_right
+        (pow_le_pow_left₀ (norm_nonneg _) (mem_closedBall_zero_iff.mp hz) _) hd)
+    _ = _ := by
+      rw [setIntegral_const, smul_eq_mul]
+      dsimp [Q, R]
+      rw [ballVol _ (by positivity : 0 < 2 * r), ballVol _ hr]
+      ring
+
+end Penrose.Decay
+
+open MeasureTheory
+
+namespace Penrose.Decay
+
+/-- Translating the support cube by three radii gives a Dirichlet Poincaré estimate. -/
+theorem cubeDirichlet (f : Chart3 → ℝ) (hf : ContDiff ℝ 1 f) (x : Chart3) (r : ℝ)
+    (hr : 0 < r) (hs : tsupport f ⊆ Metric.closedBall x r) :
+    (∫ y, (f y) ^ 2) ≤ 9 * r ^ 2 * ∫ y, ‖fderiv ℝ f y‖ ^ 2 := by
+  have hc : HasCompactSupport f := (isCompact_closedBall x r).of_isClosed_subset (isClosed_tsupport f) hs
+  obtain ⟨z, hz⟩ := exists_norm_eq Chart3 (show 0 ≤ 3 * r by positivity)
+  have hc' : HasCompactSupport (fun y => f (y + z) - f y) :=
+    (hc.comp_homeomorph (Homeomorph.addRight z)).sub hc
+  have hf' : Continuous (fun y => f (y + z) - f y) :=
+    (hf.continuous.comp (continuous_id.add continuous_const)).sub hf.continuous
+  have hpoint (y : Chart3) : f y ^ 2 ≤ (f (y + z) - f y) ^ 2 := by
+    by_cases hzero : f y = 0
+    · simpa only [hzero, zero_pow (by decide : 2 ≠ 0)] using sq_nonneg (f (y + z) - f y)
+    have hy := Metric.mem_closedBall.mp (hs (subset_tsupport f (Function.mem_support.mpr hzero)))
+    have hout : y + z ∉ tsupport f := by
+      intro hin
+      have ht := dist_triangle_right y (y + z) x
+      rw [dist_self_add_right, hz] at ht
+      linarith [Metric.mem_closedBall.mp (hs hin)]
+    rw [image_eq_zero_of_notMem_tsupport hout, zero_sub, neg_sq]
+  calc
+    _ ≤ ∫ y, (f (y + z) - f y) ^ 2 := integral_mono
+      (hf.continuous.memLp_of_hasCompactSupport hc).integrable_sq
+      (hf'.memLp_of_hasCompactSupport hc').integrable_sq hpoint
+    _ ≤ ‖z‖ ^ 2 * ∫ y, ‖fderiv ℝ f y‖ ^ 2 := Rellich.translateEnergy f hf hc z
+    _ = _ := by rw [hz]; ring
+
+end Penrose.Decay
+
+open MeasureTheory Filter
+
+namespace Penrose.Decay
+
+variable {M V : Type} [MeasurableSpace M] [NormedAddCommGroup V] [NormedSpace ℝ V]
+
+private noncomputable def measurableProject (μ : Measure M) (S : Set M) (hs : MeasurableSet S) :
+    {L : Lp V 2 μ →L[ℝ] Lp V 2 μ // ∀ z, (L z : M → V) =ᵐ[μ] S.indicator z} := by
+  let cut (z : Lp V 2 μ) : Lp V 2 μ := ((Lp.memLp z).indicator hs).toLp _
+  have hcut (z : Lp V 2 μ) : (cut z : M → V) =ᵐ[μ] S.indicator z :=
+    ((Lp.memLp z).indicator hs).coeFn_toLp
+  let L : Lp V 2 μ →ₗ[ℝ] Lp V 2 μ := {
+    toFun := cut
+    map_add' := by
+      intro u v
+      apply Lp.ext
+      filter_upwards [hcut (u + v), Lp.coeFn_add (cut u) (cut v), Lp.coeFn_add u v,
+        hcut u, hcut v] with t h₁ h₂ hsum hu hv
+      rw [h₁, h₂, Pi.add_apply, hu, hv]
+      by_cases ht : t ∈ S
+      · simpa [ht] using hsum
+      · simp [ht]
+    map_smul' := by
+      intro r u
+      apply Lp.ext
+      filter_upwards [hcut (r • u), Lp.coeFn_smul r (cut u), Lp.coeFn_smul r u, hcut u]
+        with t h₁ h₂ hsmul hu
+      change cut (r • u) t = (r • cut u) t
+      rw [h₁, h₂, Pi.smul_apply, hu]
+      by_cases ht : t ∈ S
+      · simpa [ht] using hsmul
+      · simp [ht] }
+  refine ⟨L.mkContinuous 1 (fun z => ?_), hcut⟩
+  rw [one_mul]
+  apply Lp.norm_le_norm_of_ae_le
+  filter_upwards [hcut z] with t ht
+  change ‖cut z t‖ ≤ ‖z t‖
+  rw [ht]
+  exact norm_indicator_le_norm_self _ _
+
+open Classical in
+/-- The L² projection onto fields supported on a measurable set, with value zero for
+nonmeasurable sets. -/
+noncomputable def project (μ : Measure M) (S : Set M) : Lp V 2 μ →L[ℝ] Lp V 2 μ :=
+  if hs : MeasurableSet S then (measurableProject μ S hs).val else 0
+
+theorem project_ae (μ : Measure M) (S : Set M) (hs : MeasurableSet S) (z : Lp V 2 μ) :
+    (project μ S z : M → V) =ᵐ[μ] S.indicator z := by
+  simpa [project, hs] using (measurableProject μ S hs).property z
+
+theorem project_norm_sq (μ : Measure M) (S : Set M) (hs : MeasurableSet S) (z : Lp V 2 μ) :
+    ‖project μ S z‖ ^ 2 = ∫ t in S, ‖z t‖ ^ 2 ∂μ := by
+  rw [← (Sobolev.lpEnergy (project μ S z)).2, ← integral_indicator hs]
+  apply integral_congr_ae
+  filter_upwards [project_ae μ S hs z] with t ht
+  rw [ht]
+  by_cases h : t ∈ S <;> simp [h]
+
+theorem project_le (μ : Measure M) (S : Set M) (z : Lp V 2 μ) :
+    ‖project μ S z‖ ≤ ‖z‖ := by
+  by_cases hs : MeasurableSet S
+  · apply Lp.norm_le_norm_of_ae_le
+    filter_upwards [project_ae μ S hs z] with t ht
+    rw [ht]
+    exact norm_indicator_le_norm_self _ _
+  · simp [project, hs]
+
+theorem project_mono (μ : Measure M) (S T : Set M) (hs : MeasurableSet S) (ht : MeasurableSet T)
+    (hst : S ⊆ T) (z : Lp V 2 μ) : ‖project μ S z‖ ≤ ‖project μ T z‖ := by
+  apply Lp.norm_le_norm_of_ae_le
+  filter_upwards [project_ae μ S hs z, project_ae μ T ht z] with t hS hT
+  rw [hS, hT]
+  by_cases h : t ∈ S
+  · simp [h, hst h]
+  · simp [h]
+
+end Penrose.Decay
+
+open MeasureTheory Set Metric
+
+namespace Penrose.Decay
+
+open Penrose.Sobolev
+
+/-- Chart cubes contained in a fixed compact part of the chart target have
+mass bounded uniformly by a constant times their coordinate radius cubed. -/
+theorem cubeMass {M V : Type} [TopologicalSpace M] [ChartedSpace Chart3 M]
+    [MeasurableSpace M] [BorelSpace M] [T2Space M]
+    [NormedAddCommGroup V] [InnerProductSpace ℝ V]
+    {μ : Measure M} [IsFiniteMeasureOnCompacts μ] {P : CovectorFrame M V}
+    (g : VolumeAtlas μ P) (x : M) (K : Set Chart3) (hk : IsCompact K)
+    (hs : K ⊆ (chartAt Chart3 x).target) :
+    ∃ C : ℝ, 0 < C ∧ ∀ (y : Chart3) (r : ℝ), 0 < r → closedBall y r ⊆ K →
+      let e := chartAt Chart3 x
+      let S := e.source ∩ e ⁻¹' closedBall y r
+      MeasurableSet S ∧ μ S < ⊤ ∧ μ.real S ≤ C * r ^ 3 := by
+  classical
+  let e := chartAt Chart3 x
+  obtain ⟨c, hc⟩ := hk.exists_bound_of_continuousOn ((g.densityCont x).mono hs)
+  refine ⟨8 * (|c| + 1), by positivity, ?_⟩
+  intro y r hr hK
+  let Q := closedBall y r
+  let S := e.source ∩ e ⁻¹' Q
+  have hQ : IsCompact Q := isCompact_closedBall y r
+  have hqt : Q ⊆ e.target := hK.trans hs
+  have hinv (z : Chart3) (hz : z ∈ Q) : e.symm z ∈ S :=
+    ⟨e.map_target (hqt hz), by change e (e.symm z) ∈ Q; rwa [e.right_inv (hqt hz)]⟩
+  have heq : S = e.symm '' Q := by
+    ext u
+    constructor
+    · intro hu
+      exact ⟨e u, hu.2, e.left_inv hu.1⟩
+    · rintro ⟨z, hz, rfl⟩
+      exact hinv z hz
+  have hS : IsCompact S := heq ▸ hQ.image_of_continuousOn (e.symm.continuousOn.mono hqt)
+  have hm := hS.isClosed.measurableSet
+  refine ⟨hm, hS.measure_lt_top, ?_⟩
+  let F : M → ℝ := S.indicator (fun _ => 1)
+  have hi : Integrable F μ := (integrable_indicator_iff hm).mpr
+    (integrableOn_const hS.measure_lt_top.ne)
+  obtain ⟨_, hI, hmass⟩ := chartMass μ e (g.σ x) (g.volume x) (g.meas x) (g.sign x)
+    F hi Q hQ.isClosed.measurableSet hqt
+  change μ.real S ≤ _
+  calc
+    _ = ∫ u in S, F u ∂μ := by
+      rw [show F = S.indicator (fun _ => (1 : ℝ)) from rfl, setIntegral_indicator hm,
+        inter_self, setIntegral_const, smul_eq_mul, mul_one]
+    _ = ∫ z in Q, g.σ x z * F (e.symm z) := hmass
+    _ ≤ ∫ _z in Q, |c| + 1 := by
+      apply setIntegral_mono_on hI (integrableOn_const hQ.measure_lt_top.ne)
+        hQ.isClosed.measurableSet
+      intro z hz
+      simp only [F, indicator_of_mem (hinv z hz), mul_one]
+      exact (le_abs_self _).trans ((hc z (hK hz)).trans ((le_abs_self c).trans (by linarith)))
+    _ = _ := by
+      rw [setIntegral_const, smul_eq_mul, show volume.real Q = (2 * r) ^ 3 from ballVol y hr]
+      ring
+
+end Penrose.Decay
+
+open MeasureTheory Set Filter
+open scoped ENNReal
+
+namespace Penrose.Decay
+
+private theorem normIntegralOn {M V : Type} [MeasurableSpace M] [NormedAddCommGroup V]
+    {μ : Measure M} (S : Set M) (hf : μ S < ⊤) {p : ℝ≥0∞} (hp : 1 ≤ p) (a : ℝ) (ha : 0 ≤ a)
+    (he : 1 - 1 / p.toReal = a) (w : Lp V p μ) :
+    (∫ t in S, ‖w t‖ ∂μ) ≤ (μ.real S)^a * ‖w‖ := by
+  have hw := (Lp.memLp w).aestronglyMeasurable.restrict (s := S)
+  have h := eLpNorm_le_eLpNorm_mul_rpow_measure_univ hp hw
+  rw [ENNReal.toReal_one, div_one, he, Measure.restrict_apply_univ] at h
+  have h' := h.trans (mul_le_mul_of_nonneg_right (eLpNorm_mono_measure (⇑w) Measure.restrict_le_self) zero_le)
+  have hpow := ENNReal.rpow_ne_top_of_nonneg ha hf.ne
+  have hh := ENNReal.toReal_mono (ENNReal.mul_ne_top (Lp.eLpNorm_ne_top w) hpow) h'
+  rw [integral_norm_eq_lintegral_enorm hw, ← eLpNorm_one_eq_lintegral_enorm hw, Lp.norm_def]
+  simpa only [ENNReal.toReal_mul, ← ENNReal.toReal_rpow, Measure.real, mul_comm] using hh
+
+theorem localLoad {M V : Type} [MeasurableSpace M] [NormedAddCommGroup V] [InnerProductSpace ℝ V]
+    {μ : Measure M} (S : Set M) (hm : MeasurableSet S) (hf : μ S < ⊤)
+    (v : Lp V 2 μ) (u : Lp ℝ 6 μ) (q : M → V) (f : M → ℝ) (B : ℝ) (hb : 0 ≤ B)
+    (hq : ∀ᵐ t ∂μ, ‖q t‖ ≤ B) (hF : ∀ᵐ t ∂μ, |f t| ≤ B)
+    (hi : Integrable (fun t => inner ℝ (q t) (v t) + f t * u t) μ)
+    (hs : ∀ᵐ t ∂μ, t ∉ S → v t = 0 ∧ u t = 0) :
+    |∫ t, inner ℝ (q t) (v t) + f t * u t ∂μ| ≤
+      B * ((μ.real S)^(1/2 : ℝ) * ‖v‖ + (μ.real S)^(5/6 : ℝ) * ‖u‖) := by
+  let : Fact (1 ≤ (6 : ℝ≥0∞)) := ⟨by norm_num⟩
+  have hz : ∀ᵐ t ∂μ, t ∉ S → inner ℝ (q t) (v t) + f t * u t = 0 := by
+    filter_upwards [hs] with t ht htS
+    simp [(ht htS).1, (ht htS).2]
+  have hiv := (integrableOn_Lp_of_measure_ne_top v (by norm_num) hf.ne).norm
+  have hiu := (integrableOn_Lp_of_measure_ne_top u (by norm_num) hf.ne).norm
+  have hpoint : ∀ᵐ t ∂μ.restrict S, |inner ℝ (q t) (v t) + f t * u t| ≤ B * (‖v t‖ + ‖u t‖) := by
+    apply (ae_restrict_iff' hm).mpr
+    filter_upwards [hq, hF] with t hqt hft _
+    apply (abs_add_le _ _).trans
+    rw [abs_mul, mul_add]
+    exact add_le_add ((abs_real_inner_le_norm _ _).trans (mul_le_mul_of_nonneg_right hqt (norm_nonneg _)))
+      (mul_le_mul_of_nonneg_right hft (abs_nonneg _))
+  rw [← setIntegral_eq_integral_of_ae_compl_eq_zero hz]
+  calc
+    _ ≤ ∫ t in S, |inner ℝ (q t) (v t) + f t * u t| ∂μ := abs_integral_le_integral_abs
+    _ ≤ ∫ t in S, B * (‖v t‖ + ‖u t‖) ∂μ :=
+      integral_mono_ae hi.integrableOn.abs ((hiv.add hiu).const_mul B) hpoint
+    _ = B * ((∫ t in S, ‖v t‖ ∂μ) + ∫ t in S, ‖u t‖ ∂μ) := by
+      rw [integral_const_mul, integral_add hiv hiu]
+    _ ≤ _ := mul_le_mul_of_nonneg_left (add_le_add
+      (normIntegralOn S hf (by norm_num) _ (by norm_num) (by norm_num) v)
+      (normIntegralOn S hf (by norm_num) _ (by norm_num) (by norm_num) u)) hb
+
+end Penrose.Decay
+
+open MeasureTheory Filter Topology
+
+namespace Penrose.Decay
+open Penrose.Sobolev Penrose.Sobolev.FilledFields
+
+theorem principalField {V M : Type} [NormedAddCommGroup V] [InnerProductSpace ℝ V]
+    [TopologicalSpace M] [ChartedSpace Chart3 M] [MeasurableSpace M] {μ : Measure M}
+    {P : CovectorFrame M V} {u : EndCutoffs μ P} {c : Compression} (_g : FilledFields u)
+    (f : SlopeCap c V) (d : CoreBound μ P) (z : ↥(energySpace μ P)) (h : Heights d) :
+    ∃ A : Lp V 2 μ →L[ℝ] Lp V 2 μ,
+      (∀ w, ∀ᵐ t ∂μ, A w t = f.diffusion (argument d z h t) (w t)) ∧
+      (∀ w, 2 * c.δ * c.gap * ‖w‖^2 ≤ inner ℝ (A w) w) := by
+  let T (_ : Unit) (t : M) := f.diffusion (argument d z h t)
+  have harg : StronglyMeasurable (argument d z h) := updatedFields_meas d ((0, h), z)
+  have hcoef := f.diffusion_cont.comp_stronglyMeasurable harg
+  have hmeas (p : Unit) (w : Lp V 2 μ) : AEStronglyMeasurable (fun t => T p t (w t)) μ :=
+    ((continuous_fst.clm_apply continuous_snd).comp_stronglyMeasurable
+      (hcoef.prodMk (Lp.stronglyMeasurable w))).aestronglyMeasurable
+  have hbound : 0 ≤ 2 * c.warpMax := (norm_nonneg _).trans (f.diffusion_bound (0, 0))
+  obtain ⟨D, hD, _, _⟩ := exists_continuous_Lp_multiplier T hbound hmeas
+    (fun _ => ae_of_all _ fun _ => f.diffusion_bound _) (fun _ =>
+      ⟨id, strictMono_id, ae_of_all _ fun _ _ => tendsto_const_nhds⟩)
+  refine ⟨D (), hD (), ?_⟩
+  intro w
+  rw [← real_inner_self_eq_norm_sq w, L2.inner_def, L2.inner_def, ← integral_const_mul]
+  apply integral_mono_ae ((L2.integrable_inner (𝕜 := ℝ) w w).const_mul _) (L2.integrable_inner _ _)
+  filter_upwards [hD () w] with t ht
+  rw [ht, real_inner_self_eq_norm_sq]
+  exact f.ellipticity _ _
+
+end Penrose.Decay
+
+open MeasureTheory Set
+open Penrose.Sobolev Penrose.Sobolev.FilledFields
+
+namespace Penrose.Decay
+
+variable {V X : Type} [NormedAddCommGroup V] [InnerProductSpace ℝ V]
+  [TopologicalSpace X] [ChartedSpace Chart3 X] [MeasurableSpace X]
+  {μ : Measure X} {P : CovectorFrame X V} {c : Compression} {u : EndCutoffs μ P}
+  (g : FilledFields u) (f : SlopeCap c V) (d : CoreBound μ P)
+  (z : ↥(energySpace μ P)) (h : Heights d) (L M : ℝ)
+  (hL : 0 ≤ L) (hM : 0 ≤ M) (hf : ∀ t, |g.forcing t| ≤ L) (hρ : ∀ t, g.ρ t ≤ L)
+  (hY : ∀ᵐ t ∂μ, 1 + d.values z t ∈ Icc 0 M)
+
+include hL hM hf hρ hY in
+theorem lowerTermsBound :
+    let B := max (M * (c.warpMax * g.C)) (c.warpMax * L * M + L)
+    0 ≤ B ∧
+      (∀ᵐ t ∂μ, ‖(1 + d.values z t) • g.drift f t (argument d z h t)‖ ≤ B) ∧
+      (∀ᵐ t ∂μ, |g.reaction f t (argument d z h t) * (1 + d.values z t) -
+        g.load f t (argument d z h t)| ≤ B) := by
+  have hw : 0 ≤ c.warpMax := zero_le_one.trans c.one_le_warpMax
+  have hC : 0 ≤ g.C := zero_le_one.trans g.Cpos
+  refine ⟨(mul_nonneg hM (mul_nonneg hw hC)).trans (le_max_left _ _), ?_, ?_⟩
+  · filter_upwards [hY] with t ht
+    rw [norm_smul, Real.norm_eq_abs, abs_of_nonneg ht.1]
+    have hD := (f.drift_bound (g.k t) (argument d z h t)).trans
+      (mul_le_mul_of_nonneg_left (g.kBound t) hw)
+    exact (mul_le_mul ht.2 hD (norm_nonneg _) hM).trans (le_max_left _ _)
+  · filter_upwards [hY] with t ht
+    let q := argument d z h t
+    have hR : |g.reaction f t q| ≤ c.warpMax * L := by
+      rw [reaction, abs_mul, abs_of_pos (H_pos f q), abs_of_nonneg (g.ρpos t)]
+      exact mul_le_mul (f.H_bounds q).2 (hρ t) (g.ρpos t) hw
+    have hF : |g.load f t q| ≤ L := by
+      rw [load, abs_mul]
+      exact (mul_le_of_le_one_right (abs_nonneg _) (g.switch _)).trans (hf t)
+    apply (abs_sub _ _).trans
+    rw [abs_mul, abs_of_nonneg ht.1]
+    exact (add_le_add (mul_le_mul hR ht.2 ht.1 (mul_nonneg hw hL)) hF).trans (le_max_right _ _)
+
+include hL hM hf hρ hY in
+theorem lowerTerms :
+    ∃ B : ℝ, 0 ≤ B ∧
+      (∀ᵐ t ∂μ, ‖(1 + d.values z t) • g.drift f t (argument d z h t)‖ ≤ B) ∧
+      (∀ᵐ t ∂μ, |g.reaction f t (argument d z h t) * (1 + d.values z t) -
+        g.load f t (argument d z h t)| ≤ B) :=
+  ⟨_, lowerTermsBound g f d z h L M hL hM hf hρ hY⟩
+
+end Penrose.Decay
+
+open MeasureTheory Set Penrose.Sobolev
+
+namespace Penrose.Decay
+
+/-- On a compact chart region the same comparison constant controls the coordinate
+gradient on every measurable subset by the corresponding projected manifold energy. -/
+theorem cubeGradient {M V : Type} [TopologicalSpace M] [ChartedSpace Chart3 M]
+    [MeasurableSpace M] [BorelSpace M] [IsManifold (modelWithCornersSelf ℝ Chart3) 1 M]
+    [NormedAddCommGroup V] [InnerProductSpace ℝ V] {μ : Measure M}
+    {P : CovectorFrame M V} {x : M}
+    (d : CoreBound μ P) (g : VolumeAtlas μ P) (p : ChartFrame P x)
+    (K : Set Chart3) (hk : IsCompact K) (hs : K ⊆ (chartAt Chart3 x).target) :
+    ∃ C : ℝ, 0 < C ∧ ∀ (z : ↥(energySpace μ P)) (G : Penrose.Flat.Sq Penrose.Flat.Cov),
+      (∀ᵐ y ∂volume, y ∈ K → G y = p.form z y) →
+      ∀ Q : Set Chart3, MeasurableSet Q → Q ⊆ K →
+        (∫ y in Q, ‖G y‖ ^ 2) ≤
+          (C * ‖project μ ((chartAt Chart3 x).source ∩ (chartAt Chart3 x) ⁻¹' Q) z.val‖) ^ 2 := by
+  obtain ⟨D, hD, hcompare⟩ := ChartFrame.energyComparison g p K hk hs
+  refine ⟨Real.sqrt D, Real.sqrt_pos.mpr hD, ?_⟩
+  intro z G hG Q hm hK
+  let e := chartAt Chart3 x
+  have htarget : Q ⊆ e.target := hK.trans hs
+  obtain ⟨hpre, hi, heq⟩ := chartMass μ e (g.σ x) (g.volume x) (g.meas x) (g.sign x)
+    (fun t => ‖z.val t‖ ^ 2) (lpEnergy z.val).1 Q hm htarget
+  have henc := (ChartFrame.encode_form d p g z).filter_mono
+    (ae_mono (volume.restrict_mono_set htarget))
+  calc
+    (∫ y in Q, ‖G y‖ ^ 2) ≤
+        ∫ y in Q, D * (g.σ x y * ‖z.val (e.symm y)‖ ^ 2) := by
+      apply setIntegral_mono_ae_restrict (lpEnergy G).1.integrableOn (hi.const_mul D)
+      filter_upwards [ae_restrict_mem hm, ae_restrict_of_ae hG, henc] with y hy hyG hyenc
+      have hc := hcompare y (hK hy) (p.form z y)
+      rw [hyenc] at hc
+      change ‖G y‖ ^ 2 ≤ D * (g.σ x y * ‖z.val (e.symm y)‖ ^ 2)
+      simpa only [hyG (hK hy)] using hc
+    _ = _ := by
+      rw [integral_const_mul, ← heq, mul_pow, Real.sq_sqrt hD.le, project_norm_sq μ _ hpre]
+
+end Penrose.Decay
+
+open MeasureTheory
+open scoped Manifold
+
+namespace Penrose.Decay
+
+open Penrose.Flat Penrose.Sobolev
+
+variable {M V : Type} [TopologicalSpace M] [ChartedSpace Chart3 M] [MeasurableSpace M]
+  [NormedAddCommGroup V] [InnerProductSpace ℝ V] [IsManifold 𝓘(ℝ, Chart3) 1 M]
+  {μ : Measure M} {P : CovectorFrame M V} {x : M} {c : Compression}
+
+/-- On a compact chart subset the weighted diffusion matrix is uniformly coercive and bounded,
+with both constants independent of the scalar and vector parameters. -/
+theorem matrixBounds (g : VolumeAtlas μ P) (p : ChartFrame P x) (f : SlopeCap c V)
+    (K : Set Chart3) (hk : IsCompact K) (hs : K ⊆ (chartAt Chart3 x).target) :
+    ∃ m B : ℝ, 0 < m ∧ 0 < B ∧ ∀ y ∈ K, ∀ (q : ℝ × V) (l r : Cov),
+      m * ‖l‖ ^ 2 ≤ g.σ x y * inner ℝ (f.diffusion q (p.enc y l)) (p.enc y l) ∧
+      |g.σ x y * inner ℝ (f.diffusion q (p.enc y l)) (p.enc y r)| ≤ B * ‖l‖ * ‖r‖ := by
+  obtain ⟨m, _, hm, _, hlow⟩ := p.coordinateCoercivity g f K hk hs
+  obtain ⟨D, hD⟩ := hk.exists_bound_of_continuousOn ((g.densityCont x).mono hs)
+  obtain ⟨E, hE⟩ := p.encBound K hk hs
+  let S := max 1 D
+  let T := max 1 (2 * c.warpMax)
+  let H := max 1 E
+  have hS : 0 < S := lt_of_lt_of_le zero_lt_one (le_max_left _ _)
+  have hT : 0 < T := lt_of_lt_of_le zero_lt_one (le_max_left _ _)
+  have hH : 0 < H := lt_of_lt_of_le zero_lt_one (le_max_left _ _)
+  refine ⟨m, S * T * H * H, hm, by positivity, ?_⟩
+  intro y hy q l r
+  refine ⟨(hlow y hy q.1 q.2 l r).1, ?_⟩
+  have hσ : |g.σ x y| ≤ S := (hD y hy).trans (le_max_right _ _)
+  have hA : ‖f.diffusion q‖ ≤ T := (f.diffusion_bound q).trans (le_max_right _ _)
+  have henc (a : Cov) : ‖p.enc y a‖ ≤ H * ‖a‖ :=
+    ((p.enc y).le_opNorm a).trans (mul_le_mul_of_nonneg_right
+      ((hE y hy).trans (le_max_right _ _)) (norm_nonneg _))
+  calc
+    _ = |g.σ x y| * |inner ℝ (f.diffusion q (p.enc y l)) (p.enc y r)| := abs_mul _ _
+    _ ≤ S * (‖f.diffusion q (p.enc y l)‖ * ‖p.enc y r‖) :=
+      mul_le_mul hσ (abs_real_inner_le_norm _ _) (abs_nonneg _) hS.le
+    _ ≤ S * ((T * (H * ‖l‖)) * (H * ‖r‖)) := by
+      apply mul_le_mul_of_nonneg_left _ hS.le
+      apply mul_le_mul _ (henc r) (norm_nonneg _) (by positivity)
+      exact ((f.diffusion q).le_opNorm _).trans (mul_le_mul hA (henc l) (norm_nonneg _) hT.le)
+    _ = _ := by ring
+
+end Penrose.Decay
+
+open MeasureTheory
+
+namespace Penrose.Decay
+open Penrose.Sobolev Penrose.Sobolev.FilledFields
+
+variable {V : Type} [NormedAddCommGroup V] [InnerProductSpace ℝ V] {c : Compression}
+
+theorem diffusionSymm (f : SlopeCap c V) (q : ℝ × V) (v w : V) :
+    inner ℝ (f.diffusion q v) w = inner ℝ (f.diffusion q w) v := by
+  simp only [SlopeCap.diffusion, SlopeCap.axis, smul_apply, axialBlock_apply, real_inner_smul_left,
+    inner_sub_left]
+  rw [real_inner_comm v w]
+  ring
+
+theorem matrixMeas {M : Type} [TopologicalSpace M] [ChartedSpace Chart3 M] [MeasurableSpace M]
+    [BorelSpace M] {μ : Measure M} {P : CovectorFrame M V} {x : M}
+    (g : VolumeAtlas μ P) (p : ChartFrame P x) (f : SlopeCap c V) (d : CoreBound μ P)
+    (z : ↥(energySpace μ P)) (h : Heights d) (l r : Flat.Cov) :
+    AEStronglyMeasurable (fun y => g.σ x y * inner ℝ
+      (f.diffusion (argument d z h ((chartAt Chart3 x).symm y)) (p.enc y l)) (p.enc y r))
+      (volume.restrict (chartAt Chart3 x).target) := by
+  let e := chartAt Chart3 x
+  let ν := volume.restrict e.target
+  have he : AEMeasurable e.symm ν :=
+    (chartTransport μ e (g.σ x) (g.volume x) (g.meas x) (g.positiveDensity x)).1
+  have harg : StronglyMeasurable (argument d z h) := updatedFields_meas d ((0,h),z)
+  have hA := (f.diffusion_cont.comp_stronglyMeasurable harg).aestronglyMeasurable.comp_aemeasurable he
+  have henc (s : Flat.Cov) : AEStronglyMeasurable (fun y => p.enc y s) ν :=
+    ((continuous_id.clm_apply continuous_const).comp_stronglyMeasurable p.encMeas).aestronglyMeasurable
+  have hvec := (continuous_fst.clm_apply continuous_snd).comp_aestronglyMeasurable (hA.prodMk (henc l))
+  exact (g.meas x).aestronglyMeasurable.mul (hvec.inner (henc r))
+
+end Penrose.Decay
+
+open MeasureTheory Set Penrose.Sobolev
+
+namespace Penrose.Decay
+
+/-- On a compact chart region the density and the encoding map bound projected
+manifold energy by coordinate energy, uniformly over measurable subsets. -/
+theorem reverseCube {M V : Type} [TopologicalSpace M] [ChartedSpace Chart3 M]
+    [MeasurableSpace M] [BorelSpace M] [IsManifold (modelWithCornersSelf ℝ Chart3) 1 M]
+    [NormedAddCommGroup V] [InnerProductSpace ℝ V] {μ : Measure M}
+    {P : CovectorFrame M V} {x : M}
+    (d : CoreBound μ P) (g : VolumeAtlas μ P) (p : ChartFrame P x)
+    (K : Set Chart3) (hk : IsCompact K) (hs : K ⊆ (chartAt Chart3 x).target) :
+    ∃ C : ℝ, 0 < C ∧ ∀ (z : ↥(energySpace μ P)) (G : Penrose.Flat.Sq Penrose.Flat.Cov),
+      (∀ᵐ y ∂volume, y ∈ K → G y = p.form z y) →
+      ∀ Q : Set Chart3, MeasurableSet Q → Q ⊆ K →
+        ‖project μ ((chartAt Chart3 x).source ∩ (chartAt Chart3 x) ⁻¹' Q) z.val‖ ^ 2 ≤
+          C ^ 2 * (∫ y in Q, ‖G y‖ ^ 2) := by
+  obtain ⟨D, hD⟩ := hk.exists_bound_of_continuousOn ((g.densityCont x).mono hs)
+  obtain ⟨B, hB⟩ := p.encBound K hk hs
+  let d₀ := max D 1
+  let b₀ := max B 1
+  have hd₀ : 0 < d₀ := zero_lt_one.trans_le (le_max_right D 1)
+  have hb₀ : 0 < b₀ := zero_lt_one.trans_le (le_max_right B 1)
+  refine ⟨Real.sqrt d₀ * b₀, mul_pos (Real.sqrt_pos.mpr hd₀) hb₀, ?_⟩
+  intro z G hG Q hm hK
+  let e := chartAt Chart3 x
+  have htarget : Q ⊆ e.target := hK.trans hs
+  obtain ⟨hpre, hi, heq⟩ := chartMass μ e (g.σ x) (g.volume x) (g.meas x) (g.sign x)
+    (fun t => ‖z.val t‖ ^ 2) (lpEnergy z.val).1 Q hm htarget
+  have henc := (ChartFrame.encode_form d p g z).filter_mono
+    (ae_mono (volume.restrict_mono_set htarget))
+  rw [project_norm_sq μ _ hpre, heq, mul_pow, Real.sq_sqrt hd₀.le, ← integral_const_mul]
+  apply setIntegral_mono_ae_restrict hi ((lpEnergy G).1.integrableOn.const_mul _)
+  filter_upwards [ae_restrict_mem hm, ae_restrict_of_ae hG, henc] with y hy hyG hyenc
+  have hdens : g.σ x y ≤ d₀ :=
+    (le_abs_self _).trans ((hD y (hK hy)).trans (le_max_left D 1))
+  have hop : ‖p.enc y‖ ≤ b₀ := (hB y (hK hy)).trans (le_max_left B 1)
+  have hv : ‖(p.enc y) (G y)‖ ≤ b₀ * ‖G y‖ :=
+    ((p.enc y).le_opNorm _).trans (mul_le_mul_of_nonneg_right hop (norm_nonneg _))
+  change g.σ x y * ‖z.val (e.symm y)‖ ^ 2 ≤ (d₀ * b₀ ^ 2) * ‖G y‖ ^ 2
+  rw [← hyenc, ← hyG (hK hy)]
+  calc
+    _ ≤ d₀ * (b₀ * ‖G y‖) ^ 2 :=
+      mul_le_mul hdens (pow_le_pow_left₀ (norm_nonneg _) hv 2) (sq_nonneg _) hd₀.le
+    _ = _ := by ring
+
+end Penrose.Decay
+
+open Set
+
+namespace Penrose.Decay
+
+theorem meanScale (E : Chart3 → ℝ → ℝ) (D R B N α : ℝ) (U : Set Chart3)
+    (hd : 0 ≤ D) (hr : 0 < R) (hb : 0 ≤ B) (hn : 0 ≤ N) (ha : 0 < α)
+    (h₁ : ∀ x ∈ U, ∀ r ∈ Ioc (0 : ℝ) 2, E x r ≤ 2 * N / Real.sqrt r)
+    (h₂ : ∀ x ∈ U, ∀ t ∈ Ioc (0 : ℝ) 1,
+      E x (R * t) ≤ 2 * (D * (B * t ^ (1 / 2 + α))) / Real.sqrt (R * t)) :
+    ∃ C : ℝ, 0 ≤ C ∧ ∀ x ∈ U, ∀ r ∈ Ioc (0 : ℝ) 2, E x r ≤ C * r ^ α := by
+  let A := 2 * (N + D * B) / Real.sqrt R
+  have hA : 0 ≤ A := by dsimp [A]; positivity
+  refine ⟨A / R ^ α, div_nonneg hA (Real.rpow_nonneg hr.le α), ?_⟩
+  intro x hx r hrr
+  let t := r / R
+  have ht : 0 < t := div_pos hrr.1 hr
+  have hRt : R * t = r := by dsimp [t]; field_simp
+  have hrescale : A / R ^ α * r ^ α = A * t ^ α := by
+    dsimp only [t]
+    rw [Real.div_rpow hrr.1.le hr.le]
+    ring
+  rw [hrescale]
+  by_cases hs : r ≤ R
+  · have hsmall := h₂ x hx t ⟨ht, (div_le_one hr).mpr hs⟩
+    rw [← hRt]
+    apply hsmall.trans
+    rw [Real.rpow_add ht, ← Real.sqrt_eq_rpow, Real.sqrt_mul hr.le]
+    have hsqrt := Real.sqrt_pos_of_pos ht
+    calc
+      _ = (2 * (D * B) / Real.sqrt R) * t ^ α := by field_simp
+      _ ≤ A * t ^ α := by
+        apply mul_le_mul_of_nonneg_right _ (Real.rpow_nonneg ht.le α)
+        exact div_le_div_of_nonneg_right (by linarith) (Real.sqrt_nonneg _)
+  · have hlarge : 1 ≤ t := (le_div_iff₀ hr).mpr (by simpa using (le_of_not_ge hs))
+    calc
+      E x r ≤ 2 * N / Real.sqrt r := h₁ x hx r hrr
+      _ ≤ 2 * N / Real.sqrt R := div_le_div_of_nonneg_left (by positivity)
+        (Real.sqrt_pos_of_pos hr) (Real.sqrt_le_sqrt (le_of_not_ge hs))
+      _ ≤ A := div_le_div_of_nonneg_right (by nlinarith [mul_nonneg hd hb]) (Real.sqrt_nonneg _)
+      _ ≤ A * t ^ α := le_mul_of_one_le_right hA (Real.one_le_rpow hlarge ha.le)
+
+end Penrose.Decay
+
+open MeasureTheory Set
+
+namespace Penrose.Decay
+
+open Penrose.Sobolev Penrose.Flat
+
+/-- The homogeneous weak chart equation, tested against compactly supported C¹ functions. -/
+def Harmonic (Q : Set Chart3) (T : Chart3 → Cov → Cov → ℝ) (G : Sq Cov) : Prop :=
+  ∀ φ : Chart3 → ℝ, ContDiff ℝ 1 φ → HasCompactSupport φ → tsupport φ ⊆ Q →
+    (∫ y in Q, T y (G y) (fderiv ℝ φ y)) = 0
+
+/-- Transfer a global variational orthogonality relation to the localized chart equation. -/
+theorem chartHomogeneous {M V : Type} [TopologicalSpace M] [ChartedSpace Chart3 M]
+    [MeasurableSpace M] [BorelSpace M] [NormedAddCommGroup V] [InnerProductSpace ℝ V]
+    {μ : Measure M} {P : CovectorFrame M V} {x : M} (g : VolumeAtlas μ P)
+    (p : ChartFrame P x) (A : Lp V 2 μ →L[ℝ] Lp V 2 μ) (B : M → V →L[ℝ] V)
+    (hA : ∀ v : Lp V 2 μ, ∀ᵐ t ∂μ, A v t = B t (v t))
+    (Q : Set Chart3) (hm : MeasurableSet Q) (hs : Q ⊆ (chartAt Chart3 x).target)
+    (v : Lp V 2 μ) (G : Sq Cov)
+    (hG : ∀ᵐ y ∂volume.restrict Q, p.enc y (G y) = v ((chartAt Chart3 x).symm y))
+    (htest : ∀ φ : Chart3 → ℝ, ContDiff ℝ 1 φ → HasCompactSupport φ → tsupport φ ⊆ Q →
+      ∃ w : Lp V 2 μ, inner ℝ (A v) w = 0 ∧
+        (∀ᵐ t ∂μ, t ∉ ((chartAt Chart3 x).source ∩ (chartAt Chart3 x) ⁻¹' Q) → w t = 0) ∧
+        (∀ᵐ y ∂volume.restrict Q, w ((chartAt Chart3 x).symm y) = p.enc y (fderiv ℝ φ y))) :
+    Harmonic Q (fun y l r =>
+      g.σ x y * inner ℝ (B ((chartAt Chart3 x).symm y) (p.enc y l)) (p.enc y r)) G := by
+  let e := chartAt Chart3 x
+  have hflux : ∀ᵐ y ∂volume.restrict Q, A v (e.symm y) = B (e.symm y) (v (e.symm y)) :=
+    ae_restrict_of_ae_restrict_of_subset hs
+      (chartTransportAe μ e (g.σ x) (g.volume x) (g.meas x) (g.positiveDensity x) (hA v))
+  intro φ hφ hsup hloc
+  obtain ⟨w, hw, hoff, hchart⟩ := htest φ hφ hsup hloc
+  let F (t : M) := inner ℝ (A v t) (w t)
+  obtain ⟨_, _, hmass⟩ := chartMass μ e (g.σ x) (g.volume x) (g.meas x) (g.sign x)
+    F (L2.integrable_inner (𝕜 := ℝ) (A v) w) Q hm hs
+  calc
+    _ = ∫ y in Q, g.σ x y * F (e.symm y) := by
+      apply integral_congr_ae
+      filter_upwards [hflux, hG, hchart] with y hy hgy hwy
+      change g.σ x y * inner ℝ (B (e.symm y) (p.enc y (G y))) (p.enc y (fderiv ℝ φ y)) =
+        g.σ x y * inner ℝ (A v (e.symm y)) (w (e.symm y))
+      rw [hy, hgy, hwy]
+    _ = ∫ t in e.source ∩ e ⁻¹' Q, F t ∂μ := hmass.symm
+    _ = ∫ t, F t ∂μ := by
+      apply setIntegral_eq_integral_of_ae_compl_eq_zero
+      filter_upwards [hoff] with t ht
+      intro hout
+      simp [F, ht hout]
+    _ = inner ℝ (A v) w := (L2.inner_def (A v) w).symm
+    _ = 0 := hw
+
+end Penrose.Decay
+namespace Penrose.Decay
+
+open Set Metric Filter MeasureTheory Penrose.Sobolev Penrose.Flat
+open scoped Topology ENNReal Manifold ContDiff
+
+noncomputable section
+
+/-- Poincaré on a single closed cube. Only energy in the same
+cube is used, even for the Sobolev limit. -/
+theorem graphPoincare (f : Sq ℝ) (G : Sq Cov) (h : Graph f G)
+    (x : Chart3) (r : ℝ) (hr : 0 < r) :
+    (∫ y in closedBall x r, (f y - ballMean f x r)^2) ≤
+      32*r^2 * ∫ y in closedBall x r, ‖G y‖^2 := by
+  let S := {a : Sq ℝ × Sq Cov |
+    (∫ y in closedBall x r, (a.1 y - ballMean a.1 x r)^2) ≤
+      32*r^2 * ∫ y in closedBall x r, ‖a.2 y‖^2}
+  have hc : IsClosed S := isClosed_le ((cubeVarianceContinuous x r hr).comp continuous_fst)
+    (continuous_const.mul ((cubeNormContinuous Cov x r).comp continuous_snd))
+  suffices hsub : {a : Sq ℝ × Sq Cov | smoothPair a.1 a.2} ⊆ S from
+    closure_minimal hsub hc h
+  rintro ⟨u,v⟩ ⟨φ,hφ,_,hu,hv⟩
+  have he : ballMean u x r = ballMean φ x r := by
+    rw [ballMean,ballMean,setAverage_eq,setAverage_eq,integral_congr_ae (ae_restrict_of_ae hu)]
+  have hv₀ : 0 < volume.real (closedBall x r) := by rw [ballVol x hr]; positivity
+  have h₀ := le_of_mul_le_mul_left ((cubeVariance φ hφ.continuous x r hr).trans
+    (cubeDisplacement φ hφ.continuous x r hr _ (integral_nonneg fun _ => sq_nonneg _)
+      (cubeSegment φ hφ x r hr))) hv₀
+  change (∫ y in closedBall x r, (u y - ballMean u x r)^2) ≤
+    32*r^2 * ∫ y in closedBall x r, ‖v y‖^2
+  rw [he]
+  refine le_trans (le_of_eq ?_) (h₀.trans_eq ?_)
+  · apply integral_congr_ae
+    filter_upwards [ae_restrict_of_ae hu] with y hy
+    rw [hy]
+  · congr 1
+    apply integral_congr_ae
+    filter_upwards [ae_restrict_of_ae hv] with y hy
+    rw [hy]
+
+theorem graphMean (f : Sq ℝ) (G : Sq Cov) (h : Graph f G)
+    (x : Chart3) (r : ℝ) (hr : 0 < r) {D : ℝ} (hd : 0 ≤ D)
+    (he : (∫ y in closedBall x r, ‖G y‖^2) ≤ D^2) :
+    (∫ y in closedBall x r, |f y - ballMean f x r|) ≤
+      volume.real (closedBall x r) * (2*D / Real.sqrt r) := by
+  have hm := (meanL1 f x r hr).trans (mul_le_mul_of_nonneg_left ((graphPoincare f G h x r hr).trans
+    (mul_le_mul_of_nonneg_left he (by positivity))) (measureReal_nonneg))
+  have hpos : 0 < Real.sqrt r := Real.sqrt_pos.mpr hr
+  refine (sq_le_sq₀ (integral_nonneg fun _ => abs_nonneg _) (by positivity)).mp ?_
+  refine hm.trans_eq ?_
+  rw [ballVol x hr,mul_pow _ _ 2,div_pow,Real.sq_sqrt hr.le]
+  field_simp
+  ring
+
+local instance localSixMean : Fact ((1:ENNReal) ≤ 6) := ⟨by norm_num⟩
+local notation "I₃" => 𝓘(ℝ, Chart3)
+
+variable {M V : Type} [TopologicalSpace M] [ChartedSpace Chart3 M] [MeasurableSpace M]
+    [NormedAddCommGroup V] [InnerProductSpace ℝ V] {μ : Measure M} {P : CovectorFrame M V}
+    {x : M}
+
+def cell (x : M) (y : Chart3) (r : ℝ) : Set M :=
+  (chartAt Chart3 x).source ∩ (chartAt Chart3 x) ⁻¹' closedBall y r
+
+omit [MeasurableSpace M] in
+theorem cell_mono (x : M) (y : Chart3) : Monotone (cell x y) :=
+  fun _ _ hr => inter_subset_inter_right _ (preimage_mono (closedBall_subset_closedBall hr))
+
+/-- The homogeneous replacement is tested in the closure of the
+gradients of energy functions supported inside the cell. -/
+def supported (d : CoreBound μ P) (S : Set M) : Submodule ℝ ↥(energySpace μ P) where
+  carrier := {w | ∀ᵐ t ∂μ, t ∉ S → w.val t = 0 ∧ d.values w t = 0}
+  zero_mem' := by
+    change ∀ᵐ t ∂μ, t ∉ S → (0 : Lp V 2 μ) t = 0 ∧ d.values 0 t = 0
+    rw [map_zero]
+    filter_upwards [Lp.coeFn_zero V 2 μ,Lp.coeFn_zero ℝ 6 μ] with t ha hb _
+    exact ⟨ha,hb⟩
+  add_mem' := by
+    intro u v hu hv
+    change ∀ᵐ t ∂μ, t ∉ S → (u.val + v.val) t = 0 ∧ d.values (u+v) t = 0
+    rw [map_add]
+    filter_upwards [hu,hv,Lp.coeFn_add u.val v.val,Lp.coeFn_add (d.values u) (d.values v)]
+      with t h₁ h₂ h₃ h₄ ht
+    rw [h₃,h₄,Pi.add_apply,Pi.add_apply,(h₁ ht).1,(h₂ ht).1,(h₁ ht).2,(h₂ ht).2,zero_add,zero_add]
+    exact ⟨rfl,rfl⟩
+  smul_mem' := by
+    intro a u hu
+    change ∀ᵐ t ∂μ, t ∉ S → (a • u.val) t = 0 ∧ d.values (a • u) t = 0
+    rw [map_smul]
+    filter_upwards [hu,Lp.coeFn_smul a u.val,Lp.coeFn_smul a (d.values u)] with t h₁ h₂ h₃ ht
+    rw [h₂,h₃,Pi.smul_apply,Pi.smul_apply,(h₁ ht).1,(h₁ ht).2,smul_zero,smul_zero]
+    exact ⟨rfl,rfl⟩
+
+def tests (d : CoreBound μ P) (S : Set M) : Submodule ℝ (Lp V 2 μ) :=
+  ((supported d S).map (energySpace μ P).subtype).topologicalClosure
+
+theorem tests_in_energy (d : CoreBound μ P) (S : Set M) : tests d S ≤ energySpace μ P := by
+  apply Submodule.topologicalClosure_minimal _ _ (Submodule.isClosed_topologicalClosure _)
+  rintro _ ⟨v,_,rfl⟩
+  exact v.property
+
+theorem test_bound (d : CoreBound μ P) (S : Set M) (a : Lp V 2 μ) (L : ℝ)
+    (h : ∀ y : ↥(energySpace μ P), y ∈ supported d S → inner ℝ a y.val ≤ L * ‖y‖) :
+    ∀ w : tests d S, inner ℝ a w.val ≤ L * ‖w‖ := by
+  have hc : IsClosed {v : Lp V 2 μ | inner ℝ a v ≤ L*‖v‖} :=
+    isClosed_le (continuous_const.inner continuous_id) (continuous_const.mul continuous_norm)
+  intro w
+  apply closure_minimal _ hc w.property
+  rintro _ ⟨v,hv,rfl⟩
+  exact h v hv
+
+theorem cellTest [T2Space M] [BorelSpace M] [IsFiniteMeasureOnCompacts μ] [IsManifold I₃ 1 M]
+    (d : CoreBound μ P) (p : ChartFrame P x) (y : Chart3) (r : ℝ)
+    (hQ : closedBall y r ⊆ (chartAt Chart3 x).target)
+    (φ : Chart3 → ℝ) (hφ : ContDiff ℝ 1 φ) (hc : HasCompactSupport φ)
+    (hs : tsupport φ ⊆ closedBall y r) :
+    ∃ (w : ↥(energySpace μ P)) (F : M → V),
+      w.val ∈ tests d (cell x y r) ∧ (w.val : M → V) =ᵐ[μ] F ∧
+      (∀ t ∉ (chartAt Chart3 x).source, F t = 0) ∧
+      ∀ z ∈ (chartAt Chart3 x).target,
+        F ((chartAt Chart3 x).symm z) = p.enc z (fderiv ℝ φ z) := by
+  let e := chartAt Chart3 x
+  obtain ⟨w,_,F,b,hw,hb,_,_,ho,he⟩ := p.realize d φ hφ hc (hs.trans hQ)
+  refine ⟨w,F, ?_,hw,fun t ht => (ho t ht).1,fun z hz => (he z hz).1⟩
+  apply Submodule.le_topologicalClosure
+  refine ⟨w,?_,rfl⟩
+  change ∀ᵐ t ∂μ, t ∉ cell x y r → w.val t = 0 ∧ d.values w t = 0
+  filter_upwards [hw,hb] with t h₁ h₂ ht
+  rw [h₁,h₂]
+  by_cases h : t ∈ e.source
+  · have hn : e t ∉ tsupport φ := fun hv => ht ⟨h,hs hv⟩
+    have hv := he _ (e.map_source h)
+    rw [e.left_inv h,chartDerivativeOffSupport φ _ hn,map_zero] at hv
+    exact ⟨hv.1,hv.2.trans (notMem_support.mp (fun ha => hn (subset_tsupport φ ha)))⟩
+  exact ho t h
+
+open Penrose.Sobolev.FilledFields
+
+variable {u : EndCutoffs μ P} {c : Compression}
+    (b : FilledFields u) (f : SlopeCap c V) (d : CoreBound μ P)
+    (z : ↥(energySpace μ P)) (h : Heights d)
+
+/-- This is the actual diffusion at the solved pair. -/
+def Principal (A : Lp V 2 μ →L[ℝ] Lp V 2 μ) :=
+  ∀ w, ∀ᵐ t ∂μ, A w t = f.diffusion (argument d z h t) (w t)
+
+theorem principalTest (A : Lp V 2 μ →L[ℝ] Lp V 2 μ)
+    (hA : Principal f d z h A)
+    (hz : ∀ y, Integrable (b.firstEq f d z h y) μ ∧
+      (∫ t, b.firstEq f d z h y t ∂μ) = 0)
+    (y : ↥(energySpace μ P)) :
+    let J := fun t => inner ℝ ((1+d.values z t) • b.drift f t (argument d z h t)) (y.val t) +
+      (b.reaction f t (argument d z h t) * (1+d.values z t) -
+        b.load f t (argument d z h t)) * d.values y t
+    Integrable J μ ∧ (∫ t, J t ∂μ) = -inner ℝ (A z.val) y.val := by
+  intro J
+  let F := fun t => inner ℝ (A z.val t) (y.val t)
+  have hi : Integrable F μ := L2.integrable_inner _ _
+  have he : (b.firstEq f d z h y - F) =ᵐ[μ] J := by
+    filter_upwards [hA z.val] with t ht
+    simp only [J,F,Pi.sub_apply,firstEq,ht,inner_add_left,argument]
+    ring
+  refine ⟨((hz y).1.sub hi).congr he,?_⟩
+  refine (integral_congr_ae he.symm).trans ((integral_sub (hz y).1 hi).trans ?_)
+  rw [(hz y).2,zero_sub,L2.inner_def]
+
+private theorem scalePower {r D v p : ℝ} (hr : 0 < r) (hD : 0 ≤ D)
+    (hv : 0 ≤ v) (h : v ≤ D*r^3) (hp : 0 ≤ p) :
+    v^p ≤ D^p * r^(3*p) := by
+  refine (Real.rpow_le_rpow hv h hp).trans_eq ?_
+  rw [Real.mul_rpow hD (by positivity)]
+  have hm := Real.rpow_natCast_mul hr.le 3 p
+  norm_num at hm
+  rw [hm]
+
+set_option maxHeartbeats 1100000 in
+theorem cellLoad (A : Lp V 2 μ →L[ℝ] Lp V 2 μ) (hA : Principal f d z h A)
+    (hz : ∀ y, Integrable (b.firstEq f d z h y) μ ∧
+      (∫ t, b.firstEq f d z h y t ∂μ) = 0)
+    (L M₀ D : ℝ) (hL : 0 ≤ L) (hM : 0 ≤ M₀) (hD : 0 ≤ D)
+    (hf : ∀ t, |b.forcing t| ≤ L) (hρ : ∀ t, b.ρ t ≤ L)
+    (hY : ∀ᵐ t ∂μ, (1+d.values z t) ∈ Icc 0 M₀) :
+    ∃ B : ℝ, 0 ≤ B ∧ ∀ (r : ℝ), r ∈ Ioc (0:ℝ) 1 →
+      ∀ (S : Set M), MeasurableSet S → μ S < ⊤ → μ.real S ≤ D*r^3 →
+        ∀ w : tests d S, inner ℝ (A z.val) w.val ≤ B*r^(1/2+1 : ℝ) * ‖w‖ := by
+  obtain ⟨C,hC,hq,hF⟩ := lowerTerms b f d z h L M₀ hL hM hf hρ hY
+  have h₀ := d.nonneg
+  refine ⟨C*(D^(1/2:ℝ)+D^(5/6:ℝ)*d.C), by positivity, ?_⟩
+  intro r hr S hm hfin hvol
+  apply test_bound d S
+  intro y hy
+  obtain ⟨hi,he⟩ := principalTest b f d z h A hA hz y
+  have hab := localLoad S hm hfin y.val (d.values y) _ _ C hC hq hF hi hy
+  rw [he, abs_neg, Submodule.norm_coe] at hab
+  have h₁ := scalePower hr.1 hD measureReal_nonneg hvol (by norm_num : (0:ℝ) ≤ 1/2)
+  have h₂ := scalePower hr.1 hD measureReal_nonneg hvol (by norm_num : (0:ℝ) ≤ 5/6)
+  rw [show (3:ℝ)*(1/2) = 1/2+1 by norm_num] at h₁
+  have h₃ := h₂.trans (mul_le_mul_of_nonneg_left
+    (Real.rpow_le_rpow_of_exponent_ge hr.1 hr.2 (by norm_num : (1:ℝ)/2+1 ≤ 3*(5/6)))
+    (by positivity))
+  refine ((le_abs_self _).trans hab).trans ?_
+  refine (mul_le_mul_of_nonneg_left (add_le_add
+    (mul_le_mul_of_nonneg_right h₁ (norm_nonneg y))
+    (mul_le_mul h₃ (d.value_bound y) (norm_nonneg _) (by have := hr.1; positivity))) hC).trans_eq ?_
+  ring
+
+structure Elliptic (K : Set Chart3) (T : Chart3 → Cov → Cov → ℝ) : Prop where
+  measurable : ∀ l r, AEStronglyMeasurable (fun y => T y l r) (volume.restrict K)
+  symmetric : ∀ y l r, T y l r = T y r l
+  additive : ∀ y l r q, T y (l+r) q = T y l q + T y r q
+  scale : ∀ y (t : ℝ) l q, T y (t • l) q = t * T y l q
+  bounds : ∃ m B : ℝ, 0 < m ∧ 0 < B ∧ ∀ y ∈ K, ∀ l r,
+    m * ‖l‖^2 ≤ T y l l ∧ |T y l r| ≤ B*‖l‖*‖r‖
+
+variable (g : VolumeAtlas μ P) (p : ChartFrame P x)
+
+def scalarMatrix (y : Chart3) (l r : Cov) : ℝ :=
+  g.σ x y * inner ℝ (f.diffusion (argument d z h ((chartAt Chart3 x).symm y))
+    (p.enc y l)) (p.enc y r)
+
+variable [BorelSpace M] [IsManifold I₃ 1 M]
+
+theorem matrixElliptic (K : Set Chart3) (hk : IsCompact K) (hs : K ⊆ (chartAt Chart3 x).target) :
+    Elliptic K (scalarMatrix f d z h g p) := by
+  constructor
+  · intro l r
+    exact (matrixMeas g p f d z h l r).mono_measure (Measure.restrict_mono hs le_rfl)
+  · intro y l r
+    exact congrArg (g.σ x y * ·) (diffusionSymm f _ (p.enc y l) (p.enc y r))
+  · intro y l r q
+    simp only [scalarMatrix,map_add,inner_add_left,mul_add]
+  · intro y t l q
+    simp only [scalarMatrix,map_smul,real_inner_smul_left]
+    ring
+  · obtain ⟨m,B,hm,hB,hp⟩ := matrixBounds g p f K hk hs
+    exact ⟨m,B,hm,hB,fun y hy => hp y hy _⟩
+
+include g d in
+theorem energyToMean (w : Sq ℝ) (G : Sq Cov) (hg : Graph w G)
+    (K : Set Chart3) (hk : IsCompact K) (hs : K ⊆ (chartAt Chart3 x).target)
+    (hG : ∀ᵐ y ∂volume, y ∈ K → G y = p.form z y) :
+    ∃ D : ℝ, 0 < D ∧ ∀ y r, 0 < r → closedBall y r ⊆ K →
+      (∫ t in closedBall y r, |w t - ballMean w y r|) ≤ volume.real (closedBall y r) *
+        (2 * (D * ‖project μ (cell x y r) z.val‖) / Real.sqrt r) := by
+  obtain ⟨D, hD, he⟩ := cubeGradient d g p K hk hs
+  exact ⟨D, hD, fun y r hr ht => graphMean w G hg y r hr
+    (mul_nonneg hD.le (norm_nonneg _)) (he z G hG _ measurableSet_closedBall ht)⟩
+
+/-- The local estimate used from homogeneous elliptic
+theory. Its statement involves only the flat equation on cubes.
+The energy in this statement is squared. -/
+def HomogeneousDecay (K : Set Chart3) (T : Chart3 → Cov → Cov → ℝ) : Prop :=
+  ∃ C γ : ℝ, 0 < C ∧ 0 < γ ∧ ∀ (y : Chart3) (r : ℝ), 0 < r →
+    closedBall y r ⊆ K → ∀ (w : Sq ℝ) (G : Sq Cov), Graph w G →
+    Harmonic (closedBall y r) T G → ∀ t ∈ Ioo (0:ℝ) 1,
+    (∫ a in closedBall y (t*r), ‖G a‖^2) ≤
+      (C*t^(1/2+γ))^2 * ∫ a in closedBall y r, ‖G a‖^2
+
+variable [T2Space M] [IsFiniteMeasureOnCompacts μ]
+
+set_option maxHeartbeats 1400000 in
+theorem harmonicTransfer (A : Lp V 2 μ →L[ℝ] Lp V 2 μ) (hA : Principal f d z h A)
+    (K : Set Chart3) (hk : IsCompact K) (hs : K ⊆ (chartAt Chart3 x).target)
+    (hyp : HomogeneousDecay K (scalarMatrix f d z h g p)) :
+    ∃ C γ : ℝ, 0 < C ∧ 0 < γ ∧ ∀ (y : Chart3) (r : ℝ), 0 < r →
+      closedBall y r ⊆ K → ∀ t ∈ Ioo (0:ℝ) 1, ∀ v : Lp V 2 μ,
+      z.val-v ∈ tests d (cell x y r) →
+      (∀ w : tests d (cell x y r), inner ℝ (A v) w.val = 0) →
+      ‖project μ (cell x y (t*r)) v‖ ≤ C*t^(1/2+γ) * ‖project μ (cell x y r) v‖ := by
+  obtain ⟨B,γ,hB,hγ,hh⟩ := hyp
+  obtain ⟨D,hD,h₁⟩ := cubeGradient d g p K hk hs
+  obtain ⟨E,hE,h₂⟩ := reverseCube d g p K hk hs
+  refine ⟨E*B*D,γ,by positivity,hγ,?_⟩
+  intro y r hr hK t ht v hv htest
+  let e := chartAt Chart3 x
+  have hsub : closedBall y r ⊆ e.target := hK.trans hs
+  have hm : v ∈ energySpace μ P := by
+    have hmem := tests_in_energy d _ hv
+    simpa only [sub_sub_cancel] using (energySpace μ P).sub_mem z.property hmem
+  let v₀ : ↥(energySpace μ P) := ⟨v,hm⟩
+  obtain ⟨w,G,hg,hval⟩ := coverGraph d g p hk hs v₀
+  have hG : ∀ᵐ a ∂volume, a ∈ K → G a = p.form v₀ a :=
+    hval.mono fun _ h h' => (h h').2
+  have ho : Harmonic (closedBall y r) (scalarMatrix f d z h g p) G := by
+    refine chartHomogeneous g p A _ hA _ measurableSet_closedBall hsub v G ?_ ?_
+    · filter_upwards [ae_restrict_mem measurableSet_closedBall,ae_restrict_of_ae hG,
+        ae_restrict_of_ae_restrict_of_subset hsub (p.encode_form d g v₀)] with a ha he hd
+      rw [he (hK ha)]
+      exact hd
+    · intro φ hφ hc hφQ
+      obtain ⟨j,F,hj,hF,hzero,heq⟩ := cellTest d p y r hsub φ hφ hc hφQ
+      refine ⟨j.val,htest ⟨j.val,hj⟩,?_,?_⟩
+      · filter_upwards [hF] with a ha hn
+        change j.val a = F a at ha
+        rw [ha]
+        by_cases h : a ∈ e.source
+        · have ht' : e a ∉ tsupport φ := fun h' => hn ⟨h,hφQ h'⟩
+          have hg' := heq (e a) (e.map_source h)
+          rw [e.left_inv h,chartDerivativeOffSupport _ _ ht',map_zero] at hg'
+          exact hg'
+        exact hzero a h
+      · have hav := chartTransportAe μ e _ (g.volume x) (g.meas x) (g.positiveDensity x) hF
+        filter_upwards [ae_restrict_of_ae_restrict_of_subset hsub hav,
+          ae_restrict_mem measurableSet_closedBall] with a ha hq
+        exact ha.trans (heq a (hsub hq))
+  have hsmall := h₂ v₀ G hG (closedBall y (t*r)) measurableSet_closedBall
+    ((closedBall_subset_closedBall (mul_le_of_le_one_left hr.le ht.2.le)).trans hK)
+  have hbig := h₁ v₀ G hG _ measurableSet_closedBall hK
+  have hh' := hh y r hr hK w G hg ho t ht
+  have ht' := ht.1
+  apply (sq_le_sq₀ (norm_nonneg _) (by positivity)).mp
+  refine hsmall.trans ((mul_le_mul_of_nonneg_left
+    (hh'.trans (mul_le_mul_of_nonneg_left hbig (sq_nonneg _))) (sq_nonneg _)).trans_eq ?_)
+  change E^2 * ((B*t^(1/2+γ))^2 * (D * ‖project μ (cell x y r) v‖)^2) = _
+  ring
+
+variable [CompleteSpace V]
+
+set_option maxHeartbeats 1800000 in
+/-- The power bound on the local energy of the scalar is obtained
+from its weak equation, the coefficient bounds and the homogeneous
+estimate. The radius R here is a free chart scale. -/
+theorem actualDecay (K U : Set Chart3) (hk : IsCompact K) (hs : K ⊆ (chartAt Chart3 x).target)
+    (R : ℝ) (hr : R ∈ Ioc (0:ℝ) 1) (hU : ∀ y ∈ U, closedBall y R ⊆ K)
+    (hz : ∀ y, Integrable (b.firstEq f d z h y) μ ∧ (∫ t, b.firstEq f d z h y t ∂μ) = 0)
+    (L M₀ : ℝ) (hL : 0 ≤ L) (hM : 0 ≤ M₀)
+    (hf : ∀ t, |b.forcing t| ≤ L) (hρ : ∀ t, b.ρ t ≤ L)
+    (hY : ∀ᵐ t ∂μ, 1 + d.values z t ∈ Icc 0 M₀)
+    (hyp : HomogeneousDecay K (scalarMatrix f d z h g p)) :
+    ∃ α B : ℝ, 0 < α ∧ α < 1 ∧ 0 ≤ B ∧ ∀ y ∈ U, ∀ t ∈ Ioc (0:ℝ) 1,
+      ‖project μ (cell x y (R*t)) z.val‖ ≤ B*t^(1/2+α) := by
+  obtain ⟨A,hA,hco⟩ := principalField b f d z h
+  obtain ⟨C,γ,hC,hγ,hcomp⟩ := harmonicTransfer f d z h g p A hA K hk hs hyp
+  obtain ⟨D,hD,hvol⟩ := cubeMass g x K hk hs
+  obtain ⟨F,hF,hload⟩ := cellLoad b f d z h A hA hz L M₀ D hL hM hD.le hf hρ hY
+  let α := min γ 1/2
+  have hp : 0 < α := by unfold α; positivity
+  have ha : α < γ := by unfold α; linarith [min_le_left γ 1]
+  have hb : α < 1 := by unfold α; linarith [min_le_right γ 1]
+  have hell : 0 < 2*c.δ*c.gap := mul_pos (mul_pos (by norm_num) c.hδ) c.gap_pos
+  obtain ⟨B,hB,hstep⟩ := transfer (H := Lp V 2 μ) (p := 1/2+α) (a := 1/2+γ) (b := 1/2+1)
+    (by linarith) (by linarith) (by linarith) hell hC.le hF (norm_nonneg z.val)
+  refine ⟨α,B,hp,hb,hB,?_⟩
+  intro y hy
+  have hp₀ (t) (ht : t ∈ Ioc (0:ℝ) 1) := mul_pos hr.1 ht.1
+  have hp₁ (t) (ht : t ∈ Ioc (0:ℝ) 1) := mul_le_of_le_one_right hr.1.le ht.2
+  have hsub (t) (ht : t ∈ Ioc (0:ℝ) 1) :=
+    (closedBall_subset_closedBall (hp₁ t ht)).trans (hU y hy)
+  have hv (t) (ht : t ∈ Ioc (0:ℝ) 1) := hvol y _ (hp₀ t ht) (hsub t ht)
+  refine hstep A z.val (fun t => project μ (cell x y (R*t)))
+    (fun t => tests d (cell x y (R*t))) (fun _ _ => Submodule.isClosed_topologicalClosure _)
+    (fun _ _ => project_le μ _) ?_ (project_le μ _ _) (fun _ _ w => hco w.val) ?_ ?_
+  · intro r hr' t ht' hrt
+    exact project_mono μ _ _ (hv r hr').1 (hv t ht').1
+      (cell_mono x y (mul_le_mul_of_nonneg_left hrt hr.1.le)) _
+  · intro t ht w
+    have h₁ := hload (R*t) ⟨hp₀ _ ht,(hp₁ _ ht).trans hr.2⟩ _ (hv t ht).1
+      (hv t ht).2.1 (hv t ht).2.2 w
+    exact h₁.trans (mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_left
+      (Real.rpow_le_rpow (hp₀ t ht).le (mul_le_of_le_one_left ht.1.le hr.2)
+        (by norm_num)) hF) (norm_nonneg w))
+  · intro r hr' t ht' v hmem hh
+    have hi := hcomp y _ (hp₀ _ hr') (hsub _ hr') t ht' v hmem hh
+    rw [mul_left_comm R t r]
+    exact hi
+
+
+omit [CompleteSpace V] in
+include g d p in
+set_option maxHeartbeats 1100000 in
+theorem meanToHolder (K U : Set Chart3) (hk : IsCompact K) (hs : K ⊆ (chartAt Chart3 x).target)
+    (R : ℝ) (hr : 0 < R) (hU : ∀ y ∈ U, closedBall y R ⊆ K)
+    (α B : ℝ) (hp : 0 < α) (hb : 0 ≤ B)
+    (he : ∀ y ∈ U, ∀ t ∈ Ioc (0:ℝ) 1,
+      ‖project μ (cell x y (R*t)) z.val‖ ≤ B*t^(1/2+α)) :
+    ∃ (Y : Chart3 → ℝ) (L : ℝ), 0 ≤ L ∧
+      (∀ᵐ y ∂volume, y ∈ U → Y y = 1 + d.values z ((chartAt Chart3 x).symm y)) ∧
+      ∀ y ∈ U, ∀ w ∈ U, dist y w ≤ 1 → |Y y-Y w| ≤ L * dist y w^α := by
+  obtain ⟨v,G,hv,ha⟩ := coverGraph d g p hk hs z
+  obtain ⟨D,hD,h⟩ := energyToMean d z g p v G hv K hk hs (ha.mono fun _ he ht => (he ht).2)
+  let E := fun y r => (∫ t in closedBall y r, |v t - ballMean v y r|) /
+    volume.real (closedBall y r)
+  have hvol (y : Chart3) (r : ℝ) (hr : 0 < r) : 0 < volume.real (closedBall y r) := by
+    rw [ballVol y hr]
+    positivity
+  have h₁ (y : Chart3) (_ : y ∈ U) (r : ℝ) (hr : r ∈ Ioc (0:ℝ) 2) :
+      E y r ≤ 2*‖G‖ / Real.sqrt r := by
+    apply (div_le_iff₀ (hvol y r hr.1)).mpr
+    rw [mul_comm _ (volume.real _)]
+    have hi := lpEnergy G
+    exact graphMean _ _ hv y r hr.1 (norm_nonneg _)
+      ((setIntegral_le_integral hi.1 (Eventually.of_forall fun _ => sq_nonneg _)).trans_eq hi.2)
+  have h₂ (y : Chart3) (hy : y ∈ U) (t : ℝ) (ht : t ∈ Ioc (0:ℝ) 1) :
+      E y (R*t) ≤ 2*(D*(B*t^(1/2+α))) / Real.sqrt (R*t) := by
+    have hr' := mul_pos hr ht.1
+    have hsub := (closedBall_subset_closedBall (mul_le_of_le_one_right hr.le ht.2)).trans (hU y hy)
+    apply (div_le_iff₀ (hvol y _ hr')).mpr
+    rw [mul_comm _ (volume.real _)]
+    refine (h y _ hr' hsub).trans (mul_le_mul_of_nonneg_left
+      (div_le_div_of_nonneg_right (mul_le_mul_of_nonneg_left
+        (mul_le_mul_of_nonneg_left (he y hy t ht) hD.le) (by norm_num)) (by positivity))
+        measureReal_nonneg)
+  obtain ⟨C,hC,hce⟩ := meanScale E D R B ‖G‖ α U hD.le hr hb (norm_nonneg _) hp h₁ h₂
+  obtain ⟨a,L,hL,hval,hholder⟩ := representative v ((Lp.memLp v).locallyIntegrable (by norm_num))
+    U α C hp hC (by
+      intro y hy r ht
+      rw [mul_comm]
+      exact (div_le_iff₀ (hvol y r ht.1)).mp (hce y hy r ht))
+  refine ⟨fun y => 1 + a y,L,hL,?_,?_⟩
+  · filter_upwards [ha,hval] with y he hh hy
+    exact congrArg (1 + ·) ((hh hy).trans (he (hU y hy (mem_closedBall_self hr.le))).1)
+  · intro y hy w hw ht
+    rw [add_sub_add_left_eq_sub]
+    exact hholder y hy w hw ht
+
+/-- The Euclidean homogeneous interior energy-decay theorem. This
+is proved in Penrose.Osc.homogeneousInput for symmetric
+uniformly elliptic matrices on compact three-dimensional cubes. -/
+def HomogeneousInput : Prop :=
+  ∀ (y : Chart3) (r : ℝ), 0 < r → ∀ T : Chart3 → Cov → Cov → ℝ,
+    Elliptic (closedBall y r) T → HomogeneousDecay (closedBall y r) T
+
+def RegularScalar (d : CoreBound μ P) (z : ↥(energySpace μ P)) (x : M) : Prop :=
+  ∀ y ∈ (chartAt Chart3 x).target, ∃ R α B : ℝ,
+    R ∈ Ioc 0 1 ∧ closedBall y (2*R) ⊆ (chartAt Chart3 x).target ∧
+    0 < α ∧ α < 1 ∧ 0 ≤ B ∧
+    (∀ q ∈ closedBall y R, ∀ t ∈ Ioc (0:ℝ) 1,
+      ‖project μ (cell x q (R*t)) z.val‖ ≤ B*t^(1/2+α)) ∧
+    ∃ (Y : Chart3 → ℝ) (L : ℝ), 0 ≤ L ∧
+      (∀ᵐ q ∂volume, q ∈ closedBall y R → Y q = 1+d.values z ((chartAt Chart3 x).symm q)) ∧
+      ∀ q ∈ closedBall y R, ∀ v ∈ closedBall y R, dist q v ≤ 1 → |Y q-Y v| ≤ L*dist q v^α
+
+include g p in
+set_option maxHeartbeats 1500000 in
+theorem scalarRegularity (hhom : HomogeneousInput)
+    (hz : ∀ y, Integrable (b.firstEq f d z h y) μ ∧ (∫ t, b.firstEq f d z h y t ∂μ) = 0)
+    (L M₀ : ℝ) (hL : 0 ≤ L) (hM : 0 ≤ M₀)
+    (hf : ∀ t, |b.forcing t| ≤ L) (hρ : ∀ t, b.ρ t ≤ L)
+    (hY : ∀ᵐ t ∂μ, 1 + d.values z t ∈ Icc 0 M₀) :
+    RegularScalar d z x := by
+  intro y hy
+  obtain ⟨r,hr,hsub⟩ := nhds_basis_closedBall.mem_iff.mp
+    ((chartAt Chart3 x).open_target.mem_nhds hy)
+  let R := min 1 (r/2)
+  have hR : R ∈ Ioc (0:ℝ) 1 := ⟨lt_min zero_lt_one (by positivity),min_le_left _ _⟩
+  let K := closedBall y (2*R)
+  let U := closedBall y R
+  have hk : IsCompact K := isCompact_closedBall _ _
+  have hs : K ⊆ (chartAt Chart3 x).target :=
+    (closedBall_subset_closedBall (by unfold R; linarith [min_le_right (1:ℝ) (r/2)])).trans hsub
+  have hU : ∀ v ∈ U, closedBall v R ⊆ K := by
+    intro v hv
+    exact closedBall_subset_closedBall' (by linarith [mem_closedBall.mp hv])
+  have hdec := hhom y (2*R) (mul_pos (by norm_num) hR.1) _
+    (matrixElliptic f d z h g p K hk hs)
+  obtain ⟨α,B,hp,hα,hb,he⟩ := actualDecay b f d z h g p K U hk hs R hR hU hz L M₀ hL hM
+    hf hρ hY hdec
+  exact ⟨R,α,B,hR,hs,hp,hα,hb,he,meanToHolder d z g p K U hk hs R hR.1 hU α B hp hb he⟩
+
+omit [IsFiniteMeasureOnCompacts μ] in
+set_option maxHeartbeats 2000000 in
+/-- The same bounded weak pair has all chart equations, local
+L² second derivatives of the height, and, conditional on the
+homogeneous interior theorem, scalar oscillation and energy decay. -/
+theorem pairWithScalarDecay [PreconnectedSpace M]
+    (a : LocalGeometry μ P) (r : EuclideanEnd μ P) (q : ∀ y, ChartFrame P y)
+    (reg : ∀ y, RegularMetric (a.atlas r) (q y))
+    (hp : c.LogSlope) (hθ : ContDiff ℝ 1 c.θ) (ht : AntitoneOn c.θ (Ici 0))
+    (L : ℝ) (hL : 0 ≤ L) (hf : ∀ t, b.forcing t ∈ Icc 0 L) (hζ : ∀ t, 0 ≤ b.ζ t)
+    (hρ : ∀ t, b.ρ t ≤ L) :
+    let d₀ := a.bound r
+    ∃ (z : ↥(energySpace μ P)) (h : Heights d₀),
+      (∀ᵐ t ∂μ, 1 + d₀.values z t ∈ Icc (0 : ℝ)
+        (supBound d₀.C ((d₀.C * ‖z‖)^6) (b.supConstant c L))) ∧
+      (∀ y : M, b.ChartSystem f (q y) (a.σ y)
+        (fun t => 1 + d₀.values z ((chartAt Chart3 y).symm t))
+        (fun t => heightObservation d₀.values h ((chartAt Chart3 y).symm t))
+        ((q y).form z) ((q y).form (heightScalar d₀.values h))) ∧
+      (∀ (y : M) (K : Set Chart3), IsCompact K → K ⊆ (chartAt Chart3 y).target →
+         LocalHessian K ((q y).form (heightScalar d₀.values h))) ∧
+      (HomogeneousInput → ∀ y : M, RegularScalar d₀ z y) := by
+  intro d₀
+  let _ := a.finite
+  obtain ⟨z,h,hb,hz,hh⟩ := b.boundedCappedPair f a r L hL hf hζ
+  have he (y : M) := chartSystem d₀ b f (a.atlas r) (q y) z h hz hh
+  refine ⟨z,h,hb,he,fun y => heightHessian d₀ (a.atlas r) (q y) b f (reg y) hp hθ ht
+    z h (he y),?_⟩
+  intro hhom y
+  let M₀ := supBound d₀.C ((d₀.C * ‖z‖)^6) (b.supConstant c L)
+  refine scalarRegularity b f d₀ z h (a.atlas r) (q y) hhom hz L (max 0 M₀) hL
+    (le_max_left _ _) (fun t => (abs_of_nonneg (hf t).1).le.trans (hf t).2) hρ ?_
+  exact hb.mono fun _ hv => ⟨hv.1,hv.2.trans (le_max_right _ _)⟩
+
+end
+end Penrose.Decay
+
+open MeasureTheory Filter Set Topology
+open scoped NNReal ENNReal
+
+namespace Penrose.Osc
+open Penrose.Flat Penrose.Sobolev
+
+def CoreOn (Q : Set Chart3) (u : Sq ℝ) (G : Sq Cov) : Prop :=
+  ∃ f : Chart3 → ℝ, ContDiff ℝ 1 f ∧ HasCompactSupport f ∧ tsupport f ⊆ Q ∧
+    (∀ᵐ x ∂volume, u x = f x) ∧ ∀ᵐ x ∂volume, G x = fderiv ℝ f x
+
+def ClosedOn (Q : Set Chart3) (u : Sq ℝ) (G : Sq Cov) : Prop :=
+  (u,G) ∈ closure {p : Sq ℝ × Sq Cov | CoreOn Q p.1 p.2}
+
+private theorem localizedValues (η : Chart3 → ℝ) (F : ℝ → ℝ) (hη : ContDiff ℝ 1 η)
+    (hc : HasCompactSupport η) (hF : ContDiff ℝ 1 F) {C : ℝ} (hC : 0 ≤ C)
+    (hb : ∀ t, |deriv F t| ≤ C) : ∃ (W : Sq ℝ → Sq ℝ) (D : Sq ℝ → Sq Cov),
+    Continuous W ∧ Continuous D ∧ ∀ a, ∀ᵐ x ∂volume,
+      W a x = η x * F (a x) ∧ D a x = F (a x) • fderiv ℝ η x := by
+  let S (t : ℝ) := F t - F 0
+  have hs : LipschitzWith ⟨C, hC⟩ S := by
+    apply lipschitzWith_of_nnnorm_deriv_le ((hF.sub contDiff_const).differentiable one_ne_zero)
+    intro t
+    apply NNReal.coe_le_coe.mp
+    change ‖deriv (fun t => F t - F 0) t‖ ≤ C
+    simpa only [deriv_sub_const, Real.norm_eq_abs] using hb t
+  have h0 : S 0 = 0 := sub_self _
+  let offset : Sq ℝ := indicatorConstLp 2 hc.measurableSet hc.measure_lt_top.ne (F 0)
+  have hoff : ⇑offset =ᵐ[volume] (tsupport η).indicator (fun _ => F 0) := indicatorConstLp_coeFn
+  let T (a : Sq ℝ) := hs.compLp h0 a + offset
+  have hT : Continuous T := (hs.continuous_compLp h0).add continuous_const
+  obtain ⟨A,B,hAB⟩ := productValue η hη hc
+  refine ⟨A ∘ T, B ∘ T, A.continuous.comp hT, B.continuous.comp hT, ?_⟩
+  intro a
+  filter_upwards [hAB (T a), Lp.coeFn_add (hs.compLp h0 a) offset, hs.coeFn_compLp h0 a, hoff]
+    with x hx hax hv hz
+  change A (T a) x = _ ∧ B (T a) x = _
+  rw [hx.1, hx.2]
+  by_cases hm : x ∈ tsupport η
+  · have he : T a x = F (a x) := by
+      change (hs.compLp h0 a + offset) x = _
+      rw [hax, Pi.add_apply, hv, hz, indicator_of_mem hm]
+      simp [S]
+    simp only [he, and_self]
+  · simp [image_eq_zero_of_notMem_tsupport hm, fderiv_of_notMem_tsupport ℝ hm]
+
+theorem cutoffChain (u : Sq ℝ) (G : Sq Cov) (hu : Graph u G) (η : Chart3 → ℝ) (F : ℝ → ℝ)
+    (hη : ContDiff ℝ 1 η) (hc : HasCompactSupport η) (hF : ContDiff ℝ 1 F)
+    (hb : ∃ C : ℝ, ∀ t, |deriv F t| ≤ C) :
+    ∃ w : Sq ℝ, ∃ H : Sq Cov, ClosedOn (tsupport η) w H ∧
+      (∀ᵐ x ∂volume, w x = η x * F (u x)) ∧
+      ∀ᵐ x ∂volume, H x = (η x * deriv F (u x)) • G x + F (u x) • fderiv ℝ η x := by
+  obtain ⟨C,hC⟩ := hb
+  have hC0 := (abs_nonneg _).trans (hC 0)
+  obtain ⟨K,hK⟩ := hc.exists_bound_of_continuous hη.continuous
+  have hK0 := (norm_nonneg _).trans (hK 0)
+  obtain ⟨W,D,hW,hD,hval⟩ := localizedValues η F hη hc hF hC0 hC
+  obtain ⟨s, hcore, hlim⟩ := mem_closure_iff_seq_limit.mp hu
+  have hu' : Tendsto (fun n => (s n).1) atTop (𝓝 u) := (continuous_fst.tendsto _).comp hlim
+  have hG' : Tendsto (fun n => (s n).2) atTop (𝓝 G) := (continuous_snd.tendsto _).comp hlim
+  obtain ⟨φ,hφ,hae⟩ := lpSubsequence (by norm_num : (2 : ℝ≥0∞) ≠ ⊤) hu'
+  let a (n : ℕ) := (s (φ n)).1
+  let b (n : ℕ) := (s (φ n)).2
+  let m (n : ℕ) (x : Chart3) := η x * deriv F (a n x)
+  have hd := (contDiff_one_iff_deriv.mp hF).2
+  have hmeas (n : ℕ) : AEStronglyMeasurable (m n) volume :=
+    hη.continuous.aestronglyMeasurable.mul (hd.comp_aestronglyMeasurable (Lp.aestronglyMeasurable (a n)))
+  have hbound (n : ℕ) : ∀ᵐ x ∂volume, |m n x| ≤ K*C := by
+    apply ae_of_all
+    intro x
+    change |η x * deriv F (a n x)| ≤ _
+    rw [abs_mul]
+    exact mul_le_mul (hK x) (hC _) (abs_nonneg _) hK0
+  obtain ⟨g,J,hg,hJ,ht⟩ := lpMultiplierLimit b G (hG'.comp hφ.tendsto_atTop) m
+    (fun x => η x * deriv F (u x)) (mul_nonneg hK0 hC0) hmeas hbound
+    (hae.mono fun x hx => ((hd.tendsto _).comp hx).const_mul (η x))
+  have ha : Tendsto a atTop (𝓝 u) := hu'.comp hφ.tendsto_atTop
+  refine ⟨W u,J + D u, ?_, (hval u).mono (fun _ he => he.1), ?_⟩
+  · apply mem_closure_iff_seq_limit.mpr
+    refine ⟨fun n => (W (a n), g n + D (a n)), ?_,
+      ((hW.tendsto _).comp ha).prodMk_nhds (ht.add ((hD.tendsto _).comp ha))⟩
+    intro n
+    obtain ⟨v,hv,_,h1,h2⟩ := hcore (φ n)
+    refine ⟨η * (F ∘ v), hη.mul (hF.comp hv), hc.mul_right, tsupport_mul_subset_left, ?_, ?_⟩
+    · filter_upwards [hval (a n),h1] with x hx hvx
+      exact hx.1.trans (congrArg (fun r => η x * F r) hvx)
+    · filter_upwards [Lp.coeFn_add (g n) (D (a n)),hg n,hval (a n),h1,h2] with x he hg' hd' hvx hdx
+      have hchain := ((hF.differentiable one_ne_zero (v x)).hasDerivAt.comp_hasFDerivAt x
+        (hv.differentiable one_ne_zero x).hasFDerivAt).fderiv
+      change a n x = v x at hvx
+      change b n x = fderiv ℝ v x at hdx
+      change (g n + D (a n)) x = _
+      rw [he, Pi.add_apply, hg', hd'.2, fderiv_mul (hη.differentiable one_ne_zero x)
+        ((hF.comp hv).differentiable one_ne_zero x), hchain]
+      simp only [m, hvx, hdx, Function.comp_apply, smul_smul]
+  · filter_upwards [Lp.coeFn_add J (D u), hJ, hval u] with x he hJx hDx
+    rw [he, Pi.add_apply, hJx, hDx.2]
+
+end Penrose.Osc
+
+open MeasureTheory Set
+open scoped BigOperators
+
+namespace Penrose.Osc
+
+open Penrose.Flat Penrose.Decay
+
+/-- An elliptic measurable chart form with fixed first L² argument induces a
+continuous linear functional on the second L² argument over any subset of K. -/
+theorem formIntegral {K Q : Set Chart3} {T : Chart3 → Cov → Cov → ℝ}
+    (ht : Elliptic K T) (hs : Q ⊆ K) (G : Sq Cov) :
+    (∀ F : Sq Cov, IntegrableOn (fun y => T y (G y) (F y)) Q volume) ∧
+      Continuous (fun F : Sq Cov => ∫ y in Q, T y (G y) (F y)) := by
+  classical
+  let b := Module.finBasis ℝ Cov
+  let lin (y : Chart3) (r : Cov) : Cov →ₗ[ℝ] ℝ :=
+    { toFun := fun l => T y l r
+      map_add' := fun l v => ht.additive y l v r
+      map_smul' := fun c l => ht.scale y c l r }
+  have expand (y : Chart3) (l r : Cov) : T y l r = ∑ i, b.coord i l * T y (b i) r := by
+    calc
+      _ = lin y r (∑ i, b.repr l i • b i) := by rw [b.sum_repr]; rfl
+      _ = _ := by simp only [map_sum, map_smul]; rfl
+  let ν := volume.restrict Q
+  have hcoord (F : Sq Cov) (i) : AEStronglyMeasurable (fun y => b.coord i (F y)) ν :=
+    (b.coord i).continuous_of_finiteDimensional.comp_aestronglyMeasurable
+      (Lp.aestronglyMeasurable F).restrict
+  have first (F : Sq Cov) (S : Chart3 → Cov)
+      (hS : ∀ i, AEStronglyMeasurable (fun y => T y (b i) (S y)) ν) :
+      AEStronglyMeasurable (fun y => T y (F y) (S y)) ν := by
+    have hsum : AEStronglyMeasurable (fun y => ∑ i, b.coord i (F y) * T y (b i) (S y)) ν :=
+      Finset.aestronglyMeasurable_fun_sum _ fun i _ => (hcoord F i).mul (hS i)
+    exact hsum.congr (Filter.Eventually.of_forall fun y => (expand y (F y) (S y)).symm)
+  have hmeas (F : Sq Cov) : AEStronglyMeasurable (fun y => T y (G y) (F y)) ν := by
+    apply first
+    intro i
+    have h := first F (fun _ => b i) fun j =>
+      (ht.measurable (b j) (b i)).mono_measure (Measure.restrict_mono_set _ hs)
+    exact h.congr (Filter.Eventually.of_forall fun y => ht.symmetric y (F y) (b i))
+  obtain ⟨_, B, _, hB, hbound⟩ := ht.bounds
+  have hprod (F : Sq Cov) : Integrable (fun y => B * (‖G y‖ * ‖F y‖)) volume :=
+    ((Lp.memLp G).norm.integrable_mul (Lp.memLp F).norm).const_mul B
+  have hdom (F : Sq Cov) : ∀ᵐ y ∂ν, ‖T y (G y) (F y)‖ ≤ B * (‖G y‖ * ‖F y‖) := by
+    apply (ae_restrict_iff₀ (nullMeasurableSet_le (hmeas F).norm.aemeasurable
+      (aemeasurable_const.mul (((Lp.aestronglyMeasurable G).norm.aemeasurable.restrict).mul
+        ((Lp.aestronglyMeasurable F).norm.aemeasurable.restrict))))).mpr
+    exact Filter.Eventually.of_forall fun y hy => by
+      change |T y (G y) (F y)| ≤ B * (‖G y‖ * ‖F y‖)
+      simpa only [mul_assoc] using (hbound y (hs hy) (G y) (F y)).2
+  have integ (F : Sq Cov) : IntegrableOn (fun y => T y (G y) (F y)) Q volume :=
+    (hprod F).integrableOn.mono' (hmeas F) (hdom F)
+  refine ⟨integ, ?_⟩
+  let I : Sq Cov →ₗ[ℝ] ℝ :=
+    { toFun := fun F => ∫ y in Q, T y (G y) (F y)
+      map_add' := by
+        intro F J
+        rw [← integral_add (integ F) (integ J)]
+        apply integral_congr_ae
+        filter_upwards [ae_restrict_of_ae (Lp.coeFn_add F J)] with y hy
+        change T y (G y) ((F + J) y) = _
+        rw [hy, Pi.add_apply, ht.symmetric y (G y), ht.additive]
+        rw [ht.symmetric y (F y), ht.symmetric y (J y)]
+      map_smul' := by
+        intro c F
+        change (∫ y in Q, T y (G y) ((c • F) y)) = c * ∫ y in Q, T y (G y) (F y)
+        rw [← integral_const_mul]
+        apply integral_congr_ae
+        filter_upwards [ae_restrict_of_ae (Lp.coeFn_smul c F)] with y hy
+        rw [hy, Pi.smul_apply, ht.symmetric y (G y), ht.scale, ht.symmetric y (F y)] }
+  let n (F : Sq Cov) : Sq ℝ := (Lp.memLp F).norm.toLp (fun y => ‖F y‖)
+  have nrep (F : Sq Cov) : ∀ᵐ y ∂volume, n F y = ‖F y‖ := (Lp.memLp F).norm.coeFn_toLp
+  have nnorm (F : Sq Cov) : ‖n F‖ = ‖F‖ := by
+    change ‖(Lp.memLp F).norm.toLp (fun y => ‖F y‖)‖ = _
+    rw [Lp.norm_toLp, eLpNorm_norm _ (Lp.aestronglyMeasurable F), Lp.norm_def]
+  apply (I.mkContinuous (B * ‖G‖) ?_).continuous
+  intro F
+  calc
+    _ ≤ ∫ y in Q, ‖T y (G y) (F y)‖ := norm_integral_le_integral_norm _
+    _ ≤ ∫ y in Q, B * (‖G y‖ * ‖F y‖) := integral_mono_ae (integ F).norm (hprod F).integrableOn (hdom F)
+    _ ≤ ∫ y, B * (‖G y‖ * ‖F y‖) :=
+      setIntegral_le_integral (hprod F) (Filter.Eventually.of_forall fun y =>
+        mul_nonneg hB.le (mul_nonneg (norm_nonneg _) (norm_nonneg _)))
+    _ = B * inner ℝ (n G) (n F) := by
+      rw [integral_const_mul, L2.inner_def]
+      congr 1
+      apply integral_congr_ae
+      filter_upwards [nrep G, nrep F] with y hy hy'
+      simp only [Real.inner_apply, hy, hy']
+    _ ≤ B * (‖n G‖ * ‖n F‖) := mul_le_mul_of_nonneg_left (real_inner_le_norm _ _) hB.le
+    _ = _ := by rw [nnorm, nnorm, mul_assoc]
+
+end Penrose.Osc
+
+open MeasureTheory Filter Penrose.Flat
+open scoped Topology
+
+namespace Penrose.Osc
+
+private theorem sqCovNorm (G : Sq Cov) : (∫ x, ‖G x‖ ^ 2) = ‖G‖ ^ 2 := by
+  rw [Lp.norm_def, (Lp.memLp G).eLpNorm_eq_integral_rpow_norm (by norm_num) (by norm_num)]
+  have hn : 0 ≤ ∫ x, ‖G x‖ ^ 2 := integral_nonneg fun x => sq_nonneg _
+  norm_num [← Real.sqrt_eq_rpow, hn]
+
+theorem graphSixth : ∃ C : ℝ, 0 < C ∧ ∀ (w : Sq ℝ) (G : Sq Cov), Graph w G →
+    Integrable (fun x => |w x| ^ 6) volume ∧ (∫ x, |w x| ^ 6) ≤ C * ‖G‖ ^ 6 := by
+  obtain ⟨C, hC, hS⟩ := Sobolev.flatSixth
+  refine ⟨C, hC, ?_⟩
+  intro w G hwG
+  obtain ⟨s, hs, hlim⟩ := mem_closure_iff_seq_limit.mp hwG
+  have hval : Tendsto (fun n => (s n).1) atTop (𝓝 w) := continuous_fst.continuousAt.tendsto.comp hlim
+  obtain ⟨k, hk, hpt⟩ := (tendstoInMeasure_of_tendsto_Lp hval).exists_seq_tendsto_ae
+  let F (i : ℕ) (x : Chart3) := ENNReal.ofReal (|(s (k i)).1 x| ^ 6)
+  have hF (i : ℕ) : Measurable (F i) :=
+    (((Lp.stronglyMeasurable (s (k i)).1).measurable.norm.pow_const 6).ennreal_ofReal)
+  have hest (i : ℕ) : (∫⁻ x, F i x) ≤ ENNReal.ofReal (C * ‖(s (k i)).2‖ ^ 6) := by
+    obtain ⟨φ, hφ, hc, h₁, h₂⟩ := hs (k i)
+    have hc6 : HasCompactSupport ((fun v : ℝ => |v| ^ 6) ∘ φ) :=
+      hc.comp_left (g := fun v : ℝ => |v| ^ 6) (by norm_num)
+    have hi : Integrable (fun x => |φ x| ^ 6) volume :=
+      (hφ.continuous.abs.pow 6).integrable_of_hasCompactSupport hc6
+    have he : (∫⁻ x, F i x) = ∫⁻ x, ENNReal.ofReal (|φ x| ^ 6) := by
+      apply lintegral_congr_ae
+      filter_upwards [h₁] with x hx
+      simp [F, hx]
+    rw [he, ← ofReal_integral_eq_lintegral_ofReal hi (.of_forall fun x => by positivity)]
+    apply ENNReal.ofReal_le_ofReal
+    have hgrad : (∫ x, ‖fderiv ℝ φ x‖ ^ 2) = ‖(s (k i)).2‖ ^ 2 := by
+      rw [← sqCovNorm]
+      apply integral_congr_ae
+      filter_upwards [h₂] with x hx
+      rw [hx]
+    have := hS φ hφ hc
+    rw [hgrad] at this
+    simpa only [← pow_mul] using this
+  have hgradLim : Tendsto (fun n => (s n).2) atTop (𝓝 G) := continuous_snd.continuousAt.tendsto.comp hlim
+  have hboundLim : Tendsto (fun i => ENNReal.ofReal (C * ‖(s (k i)).2‖ ^ 6))
+      atTop (𝓝 (ENNReal.ofReal (C * ‖G‖ ^ 6))) :=
+    ENNReal.continuous_ofReal.continuousAt.tendsto.comp
+      (tendsto_const_nhds.mul ((hgradLim.comp hk.tendsto_atTop).norm.pow 6))
+  have hfatou : (∫⁻ x, ENNReal.ofReal (|w x| ^ 6)) ≤ ENNReal.ofReal (C * ‖G‖ ^ 6) := by
+    calc
+      _ = ∫⁻ x, liminf (fun i => F i x) atTop := by
+        apply lintegral_congr_ae
+        filter_upwards [hpt] with x hx
+        exact (ENNReal.continuous_ofReal.continuousAt.tendsto.comp (hx.abs.pow 6)).liminf_eq.symm
+      _ ≤ _ := lintegral_liminf_le hF
+      _ ≤ liminf (fun i => ENNReal.ofReal (C * ‖(s (k i)).2‖ ^ 6)) atTop :=
+        liminf_le_liminf (.of_forall hest)
+      _ = _ := hboundLim.liminf_eq
+  have hnn : 0 ≤ᵐ[volume] (fun x => |w x| ^ 6) := .of_forall fun x => by positivity
+  have hmeas : AEStronglyMeasurable (fun x => |w x| ^ 6) volume :=
+    ((Lp.stronglyMeasurable w).measurable.norm.pow_const 6).aestronglyMeasurable
+  have hi : Integrable (fun x => |w x| ^ 6) volume :=
+    ⟨hmeas, (hasFiniteIntegral_iff_ofReal hnn).mpr (hfatou.trans_lt ENNReal.ofReal_lt_top)⟩
+  refine ⟨hi, ?_⟩
+  rw [← ofReal_integral_eq_lintegral_ofReal hi hnn] at hfatou
+  exact (ENNReal.ofReal_le_ofReal_iff (by positivity)).mp hfatou
+
+end Penrose.Osc
+
+open Filter Set Real
+open scoped Topology
+
+namespace Penrose.Osc
+
+private theorem rampLipschitz : ∃ C : NNReal, 0 < C ∧ LipschitzWith C Real.smoothTransition := by
+  have h : ContDiff ℝ 1 Real.smoothTransition := Real.smoothTransition.contDiff
+  obtain ⟨B, hB⟩ := (isCompact_Icc (a := (0 : ℝ)) (b := 1)).exists_bound_of_continuousOn
+    ((h.continuous_fderiv (by norm_num)).continuousOn)
+  let C : NNReal := ⟨max 1 B, (zero_le_one.trans (le_max_left _ _))⟩
+  have hC : 0 < C := show 0 < max 1 B from zero_lt_one.trans_le (le_max_left _ _)
+  refine ⟨C, hC, lipschitzWith_of_nnnorm_fderiv_le (h.differentiable (by norm_num)) (fun x => ?_)⟩
+  change ‖fderiv ℝ Real.smoothTransition x‖ ≤ max 1 B
+  by_cases hxl : x < 0
+  · have heq : Real.smoothTransition =ᶠ[𝓝 x] fun _ => 0 :=
+      (gt_mem_nhds hxl).mono fun _ hy => Real.smoothTransition.zero_of_nonpos hy.le
+    rw [heq.fderiv_eq, fderiv_const_apply, norm_zero]
+    exact C.2
+  by_cases hxr : 1 < x
+  · have heq : Real.smoothTransition =ᶠ[𝓝 x] fun _ => 1 :=
+      (lt_mem_nhds hxr).mono fun _ hy => Real.smoothTransition.one_of_one_le hy.le
+    rw [heq.fderiv_eq, fderiv_const_apply, norm_zero]
+    exact C.2
+  exact (hB x ⟨le_of_not_gt hxl, le_of_not_gt hxr⟩).trans (le_max_right _ _)
+
+private abbrev Face := Fin 3 × Bool
+
+private noncomputable def faceArg (x : Chart3) (r R : ℝ) (i : Face) (y : Chart3) : ℝ :=
+  (R + if i.2 then y i.1 - x i.1 else x i.1 - y i.1) / (R - r)
+
+private theorem faceSmooth (x : Chart3) (r R : ℝ) (i : Face) :
+    ContDiff ℝ 1 (faceArg x r R i) := by
+  rcases i with ⟨i, b⟩
+  cases b
+  · change ContDiff ℝ 1 (fun y : Chart3 => (R + (x i - y i)) / (R-r))
+    fun_prop
+  · change ContDiff ℝ 1 (fun y : Chart3 => (R + (y i - x i)) / (R-r))
+    fun_prop
+
+private theorem faceLipschitz (x : Chart3) (r R : ℝ) (hw : 0 < R - r) (i : Face) :
+    LipschitzWith (⟨(R-r)⁻¹, inv_nonneg.mpr hw.le⟩ : NNReal) (faceArg x r R i) := by
+  apply LipschitzWith.of_dist_le_mul
+  intro y v
+  have hi : |y i.1 - v i.1| ≤ dist y v := norm_le_pi_norm (y-v) i.1
+  change dist (faceArg x r R i y) (faceArg x r R i v) ≤ (R-r)⁻¹ * dist y v
+  rw [Real.dist_eq, faceArg, faceArg, ← sub_div, abs_div, abs_of_pos hw]
+  rw [div_eq_inv_mul]
+  apply mul_le_mul_of_nonneg_left _ (inv_nonneg.mpr hw.le)
+  rcases i with ⟨i, b⟩
+  cases b
+  · simp only [Bool.false_eq_true, ↓reduceIte]
+    rwa [show R + (x i - y i) - (R + (x i - v i)) = -(y i - v i) by ring, abs_neg]
+  · simp only [↓reduceIte]
+    rwa [show R + (y i - x i) - (R + (v i - x i)) = y i - v i by ring]
+
+/-- A smooth cutoff for concentric closed chart cubes with derivative controlled by the
+reciprocal of the gap between their radii. -/
+theorem cubeCutoff : ∃ L : ℝ, 0 < L ∧ ∀ (x : Chart3) (r R : ℝ), 0 < r → r < R →
+    ∃ η : Chart3 → ℝ, ContDiff ℝ 1 η ∧ HasCompactSupport η ∧
+      tsupport η ⊆ Metric.closedBall x R ∧ (∀ y ∈ Metric.closedBall x r, η y = 1) ∧
+      (∀ y, |η y| ≤ 1) ∧ ∀ y, ‖fderiv ℝ η y‖ ≤ L / (R-r) := by
+  obtain ⟨C, hC, hLip⟩ := rampLipschitz
+  refine ⟨6 * C, by exact_mod_cast (show (0 : NNReal) < 6 * C by positivity), ?_⟩
+  intro x r R hr hR
+  have hw : 0 < R - r := sub_pos.mpr hR
+  let g (i : Face) := Real.smoothTransition ∘ faceArg x r R i
+  let η (y : Chart3) := ∏ i : Face, g i y
+  have hsm (i : Face) : ContDiff ℝ 1 (g i) :=
+    (show ContDiff ℝ 1 Real.smoothTransition from Real.smoothTransition.contDiff).comp (faceSmooth x r R i)
+  have hprod (s : Finset Face) (y : Chart3) : |∏ i ∈ s, g i y| ≤ 1 := by
+    rw [Finset.abs_prod]
+    apply Finset.prod_le_one₀ (fun _ _ => abs_nonneg _)
+    intro i _
+    change |Real.smoothTransition (faceArg x r R i y)| ≤ 1
+    rw [abs_of_nonneg (Real.smoothTransition.nonneg _)]
+    exact Real.smoothTransition.le_one _
+  have hsupp : tsupport η ⊆ Metric.closedBall x R := by
+    apply closure_minimal _ Metric.isClosed_closedBall
+    intro y hy
+    rw [Metric.mem_closedBall, dist_eq_norm, pi_norm_le_iff_of_nonneg (hr.trans hR).le]
+    intro i
+    change |y i - x i| ≤ R
+    apply abs_le.mpr
+    constructor
+    · by_contra! h
+      apply hy
+      apply Finset.prod_eq_zero (i := (i,true)) (Finset.mem_univ _)
+      apply Real.smoothTransition.zero_of_nonpos
+      apply div_nonpos_of_nonpos_of_nonneg _ hw.le
+      dsimp
+      linarith
+    · by_contra! h
+      apply hy
+      apply Finset.prod_eq_zero (i := (i,false)) (Finset.mem_univ _)
+      apply Real.smoothTransition.zero_of_nonpos
+      apply div_nonpos_of_nonpos_of_nonneg _ hw.le
+      dsimp
+      linarith
+  refine ⟨η, contDiff_prod (fun i _ => hsm i),
+    (isCompact_closedBall x R).of_isClosed_subset (isClosed_tsupport η) hsupp, hsupp, ?_,
+    hprod Finset.univ, ?_⟩
+  · intro y hy
+    have hall : ∀ i, ‖(y-x) i‖ ≤ r := (pi_norm_le_iff_of_nonneg hr.le).mp
+      (show ‖y-x‖ ≤ r by simpa only [Metric.mem_closedBall, dist_eq_norm] using hy)
+    apply Finset.prod_eq_one
+    rintro ⟨i,b⟩ _
+    apply Real.smoothTransition.one_of_one_le
+    apply (one_le_div hw).mpr
+    have hi : |y i - x i| ≤ r := hall i
+    rcases abs_le.mp hi with ⟨hi₁,hi₂⟩
+    cases b <;> dsimp <;> linarith
+  · intro y
+    have hd (i : Face) : ‖fderiv ℝ (g i) y‖ ≤ (C : ℝ) / (R-r) := by
+      rw [div_eq_mul_inv]
+      exact norm_fderiv_le_of_lipschitz ℝ (x₀ := y) (hLip.comp (faceLipschitz x r R hw i))
+    change ‖fderiv ℝ (fun v => ∏ i : Face, g i v) y‖ ≤ _
+    rw [fderiv_finsetProd (fun i _ => (hsm i).differentiable (by norm_num) y)]
+    calc
+      _ ≤ _ := norm_sum_le _ _
+      _ ≤ ∑ _i : Face, (C : ℝ) / (R-r) := by
+        apply Finset.sum_le_sum
+        intro i _
+        rw [norm_smul, Real.norm_eq_abs]
+        exact (mul_le_mul (hprod _ y) (hd i) (norm_nonneg _) zero_le_one).trans_eq (one_mul _)
+      _ = _ := by simp [Face]; ring
+
+end Penrose.Osc
+
+open Filter Topology
+
+namespace Penrose.Osc
+
+/-- Energy vanishes on the limiting inner cube at the final level if the initial
+energy is small enough relative to the radius and the level increment. -/
+theorem levelDecay (X : ℝ → ℝ → ℝ) (R a D C : ℝ) (hr : 0 < R) (hd : 0 < D)
+    (hc : 0 ≤ C) (hn : ∀ r k, 0 ≤ X r k)
+    (hm : ∀ r s k l, 0 < r → r ≤ s → k ≤ l → X r l ≤ X s k)
+    (hstep : ∀ r s k t, 0 < r → r < s → s ≤ R → 0 < t →
+      (s - r) ^ 6 * t ^ 4 * (X r (k + t)) ^ 3 ≤ C * (X s k) ^ 5)
+    (hsize : 2 ^ 31 * C * (X R a) ^ 2 ≤ R ^ 6 * D ^ 4) :
+    X (R / 2) (a + D) = 0 := by
+  let q (j : ℕ) := (1 / 2 : ℝ) ^ j
+  let r (j : ℕ) := R * (1 / 2 + q j / 2)
+  let k (j : ℕ) := a + D * (1 - q j)
+  have hq (j : ℕ) : 0 < q j := by dsimp [q]; positivity
+  have hqle (j : ℕ) : q j ≤ 1 := pow_le_one₀ (by norm_num) (by norm_num)
+  have hnext (j : ℕ) : q (j + 1) = q j / 2 := by dsimp [q]; rw [pow_succ]; ring
+  have hrpos (j : ℕ) : 0 < r j := mul_pos hr (by have := hq j; positivity)
+  have hrle (j : ℕ) : r j ≤ R := by
+    calc
+      _ ≤ R * 1 := mul_le_mul_of_nonneg_left (by have := hqle j; linarith) hr.le
+      _ = _ := mul_one R
+  have decay (j : ℕ) : X (r j) (k j) ≤ X R a * q j ^ 5 := by
+    induction j with
+    | zero => norm_num [r, k, q]
+    | succ j ih =>
+      have hgap : r j - r (j + 1) = R * q j / 4 := by dsimp [r]; rw [hnext]; ring
+      have hinc : k (j + 1) = k j + D * q j / 2 := by dsimp [k]; rw [hnext]; ring
+      have hdr : 0 < R * q j / 4 := by have := hq j; positivity
+      have hdt : 0 < D * q j / 2 := by have := hq j; positivity
+      have hstep' := hstep (r (j + 1)) (r j) (k j) (D * q j / 2) (hrpos _)
+        (by linarith only [hgap, hdr]) (hrle j) hdt
+      rw [hgap, ← hinc] at hstep'
+      apply (pow_le_pow_iff_left₀ (hn _ _) (mul_nonneg (hn R a) (pow_nonneg (hq _).le _))
+        (n := 3) (by decide)).mp
+      apply le_of_mul_le_mul_left (a := (R * q j / 4) ^ 6 * (D * q j / 2) ^ 4) _
+        (mul_pos (pow_pos hdr _) (pow_pos hdt _))
+      calc
+        _ ≤ C * X (r j) (k j) ^ 5 := hstep'
+        _ ≤ C * (X R a * q j ^ 5) ^ 5 :=
+          mul_le_mul_of_nonneg_left (pow_le_pow_left₀ (hn _ _) ih _) hc
+        _ ≤ _ := by
+          rw [hnext]
+          have hfactor := mul_le_mul_of_nonneg_right hsize
+            (show 0 ≤ (X R a) ^ 3 * q j ^ 25 / 2 ^ 31 from
+              div_nonneg (mul_nonneg (pow_nonneg (hn _ _) _) (pow_nonneg (hq _).le _)) (by positivity))
+          linarith only [hfactor]
+  have hqzero : Tendsto q atTop (𝓝 0) :=
+    tendsto_pow_atTop_nhds_zero_of_lt_one (by norm_num) (by norm_num)
+  have hlim : Tendsto (fun j => X R a * q j ^ 5) atTop (𝓝 0) := by
+    simpa using (hqzero.pow 5).const_mul (X R a)
+  apply le_antisymm _ (hn _ _)
+  apply ge_of_tendsto' hlim
+  intro j
+  apply (hm _ _ _ _ (half_pos hr) _ _).trans (decay j)
+  · dsimp [r]
+    nlinarith only [mul_nonneg hr.le (hq j).le]
+  · dsimp [k]
+    nlinarith only [mul_nonneg hd.le (hq j).le]
+
+end Penrose.Osc
+
+open Set MeasureTheory
+
+namespace Penrose.Osc
+
+/-- Integrating a continuously extended slope gives a C¹ continuation of the
+left branch, affine wherever the slope is held at its endpoint value. -/
+private theorem extendSlope (M : ℝ) (f k : ℝ → ℝ) (hc : Continuous k)
+    (hf : ∀ t ≤ M, HasDerivAt f (k t) t) (hk : ∀ t ≥ M, k t = k M) :
+    ∃ F : ℝ → ℝ, ContDiff ℝ 1 F ∧ deriv F = k ∧
+      (∀ t ≤ M, F t = f t) ∧ ∀ t ≥ M, F t = f M + (t - M) * k M := by
+  let F (t : ℝ) := f M + ∫ s in M..t, k s
+  have hd (t : ℝ) : HasDerivAt F (k t) t := by
+    apply HasDerivAt.const_add
+    exact intervalIntegral.integral_hasDerivAt_right (hc.intervalIntegrable _ _)
+      hc.stronglyMeasurable.stronglyMeasurableAtFilter hc.continuousAt
+  have he : deriv F = k := funext (fun t => (hd t).deriv)
+  refine ⟨F, contDiff_one_iff_deriv.mpr ⟨fun t => (hd t).differentiableAt, he ▸ hc⟩, he, ?_, ?_⟩
+  · intro t ht
+    have h := intervalIntegral.integral_eq_sub_of_hasDerivAt (a := M) (b := t) (f := f)
+      (fun s hs => hf s (uIcc_of_ge ht ▸ hs : s ∈ Icc t M).2) (hc.intervalIntegrable _ _)
+    simp [F, h]
+  · intro t ht
+    have h : (∫ s in M..t, k s) = ∫ _ in M..t, k M :=
+      intervalIntegral.integral_congr (fun s hs => hk s (uIcc_of_le ht ▸ hs : s ∈ Icc M t).1)
+    simp [F, h, intervalIntegral.integral_const, smul_eq_mul]
+
+/-- Reciprocal and negative logarithm tests with bounded slopes on the whole real line. -/
+theorem logProfiles (M δ : ℝ) (hδ : 0 < δ) :
+    ∃ H W : ℝ → ℝ, ContDiff ℝ 1 H ∧ ContDiff ℝ 1 W ∧
+      (∀ t, |deriv H t| ≤ 1 / δ ^ 2) ∧ (∀ t, |deriv W t| ≤ 1 / δ) ∧
+      ∀ t ≤ M, H t = 1 / (M - t + δ) ∧ W t = -Real.log (M - t + δ) ∧
+        deriv W t = H t ∧ deriv H t = (H t) ^ 2 := by
+  let k (t : ℝ) := 1 / (max (M - t) 0 + δ)
+  have hd (t : ℝ) : 0 < max (M - t) 0 + δ :=
+    add_pos_of_nonneg_of_pos (le_max_right _ _) hδ
+  have hc : Continuous k :=
+    continuous_const.div (((continuous_const.sub continuous_id).max continuous_const).add
+      continuous_const) (fun t => (hd t).ne')
+  have hk (t : ℝ) (ht : M ≤ t) : k t = k M := by
+    simp [k, max_eq_right (sub_nonpos.mpr ht)]
+  have hleft (t : ℝ) (ht : t ≤ M) : k t = 1 / (M - t + δ) := by
+    simp [k, max_eq_left (sub_nonneg.mpr ht)]
+  have hlin (t : ℝ) : HasDerivAt (fun s => M - s + δ) (-1) t :=
+    ((hasDerivAt_id t).const_sub M).add_const δ
+  have hpos (t : ℝ) (ht : t ≤ M) : 0 < M - t + δ := add_pos_of_nonneg_of_pos (sub_nonneg.mpr ht) hδ
+  obtain ⟨H, hH, dH, Hl, _⟩ := extendSlope M (fun t => 1 / (M - t + δ)) (fun t => k t ^ 2)
+    (hc.pow 2) (fun t ht => by
+      simpa only [hleft t ht, one_div, inv_pow, neg_neg, Pi.inv_def] using (hlin t).inv (hpos t ht).ne')
+    (fun t ht => congrArg (· ^ 2) (hk t ht))
+  obtain ⟨W, hW, dW, Wl, _⟩ := extendSlope M (fun t => -Real.log (M - t + δ)) k hc
+    (fun t ht => by
+      simpa only [hleft t ht, neg_div, neg_neg, Pi.neg_def] using ((hlin t).log (hpos t ht).ne').neg) hk
+  have kn (t : ℝ) : 0 ≤ k t := one_div_nonneg.mpr (hd t).le
+  have kb (t : ℝ) : k t ≤ 1 / δ :=
+    one_div_le_one_div_of_le hδ (le_add_of_nonneg_left (le_max_right _ _))
+  refine ⟨H, W, hH, hW, ?_, ?_, ?_⟩
+  · intro t
+    rw [dH, abs_of_nonneg (sq_nonneg (k t)), ← one_div_pow]
+    exact pow_le_pow_left₀ (kn t) (kb t) 2
+  · intro t
+    rw [dW, abs_of_nonneg (kn t)]
+    exact kb t
+  · intro t ht
+    exact ⟨Hl t ht, Wl t ht, by rw [dW, hleft t ht, Hl t ht],
+      by rw [dH, Hl t ht, ← hleft t ht]⟩
+
+end Penrose.Osc
+
+open Set
+
+namespace Penrose.Osc
+
+noncomputable def ramp (k s t : ℝ) : ℝ := (max (t-k) 0)^2 / (s + max (t-k) 0)
+
+private theorem ramp_hasDerivAt (k s t : ℝ) (hs : 0 < s) : HasDerivAt (ramp k s)
+    (max (t-k) 0 * (2*s + max (t-k) 0) / (s + max (t-k) 0)^2) t := by
+  let d (t : ℝ) := max (t-k) 0 * (2*s + max (t-k) 0) / (s + max (t-k) 0)^2
+  change HasDerivAt (ramp k s) (d t) t
+  have below (u : ℝ) (hu : u ∈ Iic k) : ramp k s u = 0 := by
+    simp [ramp, max_eq_right (sub_nonpos.mpr (mem_Iic.mp hu))]
+  have above (u : ℝ) (hu : u ∈ Ici k) : ramp k s u = (u-k)^2 / (s + (u-k)) := by
+    simp only [ramp, max_eq_left (sub_nonneg.mpr (mem_Ici.mp hu))]
+  have leftH (ht : t ≤ k) : HasDerivWithinAt (ramp k s) (d t) (Iic k) t := by
+    rw [show d t = 0 by simp [d, max_eq_right (sub_nonpos.mpr ht)]]
+    exact (hasDerivAt_const t (0 : ℝ)).hasDerivWithinAt.congr below (below t ht)
+  have rightH (ht : k ≤ t) : HasDerivWithinAt (ramp k s) (d t) (Ici k) t := by
+    have hden : 0 < s + (t-k) := by linarith
+    have du : HasDerivAt (fun u : ℝ => u-k) 1 t := (hasDerivAt_id t).sub_const k
+    have hd : HasDerivAt (fun u : ℝ => (u-k)^2 / (s + (u-k))) (d t) t := by
+      apply ((du.pow 2).div (du.const_add s) hden.ne').congr_deriv
+      simp only [Pi.pow_apply, Nat.cast_ofNat, Nat.reduceSub, pow_one, mul_one,
+        d, max_eq_left (sub_nonneg.mpr ht)]
+      ring
+    exact hd.hasDerivWithinAt.congr above (above t ht)
+  rcases lt_trichotomy t k with h | h | h
+  · exact (leftH h.le).hasDerivAt (Iic_mem_nhds h)
+  · simpa only [Iic_union_Ici, hasDerivWithinAt_univ] using (leftH h.le).union (rightH h.ge)
+  · exact (rightH h.le).hasDerivAt (Ici_mem_nhds h)
+
+theorem ramp_data (k s : ℝ) (hs : 0 < s) : ContDiff ℝ 1 (ramp k s) ∧ ∀ t : ℝ,
+    0 ≤ deriv (ramp k s) t ∧ deriv (ramp k s) t ≤ 1 ∧
+    (ramp k s t)^2 ≤ deriv (ramp k s) t * (max (t-k) 0)^2 ∧
+    max (t-(k+s)) 0 ≤ ramp k s t := by
+  have hd (t : ℝ) := (ramp_hasDerivAt k s t hs).deriv
+  constructor
+  · apply contDiff_one_iff_deriv.mpr
+    refine ⟨fun t => (ramp_hasDerivAt k s t hs).differentiableAt, ?_⟩
+    rw [show deriv (ramp k s) = _ from funext hd]
+    exact Continuous.div (by fun_prop) (by fun_prop) (fun t => by positivity)
+  intro t
+  rw [hd, ramp]
+  let q := max (t-k) 0
+  have hq : 0 ≤ q := le_max_right _ _
+  have hden : 0 < s + q := by linarith
+  change 0 ≤ q * (2*s+q) / (s+q)^2 ∧ q * (2*s+q) / (s+q)^2 ≤ 1 ∧
+    (q^2 / (s+q))^2 ≤ q * (2*s+q) / (s+q)^2 * q^2 ∧ max (t-(k+s)) 0 ≤ q^2/(s+q)
+  refine ⟨by positivity, (div_le_iff₀ (sq_pos_of_pos hden)).mpr (by nlinarith [sq_nonneg s]), ?_, ?_⟩
+  · rw [div_pow, div_mul_eq_mul_div]
+    apply div_le_div_of_nonneg_right _ (sq_nonneg _)
+    nlinarith [mul_nonneg hs.le (pow_nonneg hq 3)]
+  · apply max_le _ (by positivity)
+    have hle : t-(k+s) ≤ q-s := by linarith [le_max_left (t-k) (0 : ℝ)]
+    apply hle.trans ((le_div_iff₀ hden).mpr ?_)
+    nlinarith [sq_nonneg s]
+
+end Penrose.Osc
+
+open MeasureTheory Metric Penrose.Flat Penrose.Decay
+
+namespace Penrose.Osc
+
+/-- If the upper-level threshold is separated from the logarithmic mean by L,
+the logarithmic variance bounds the squared upper-level excess. -/
+theorem logTail (u w : Sq ℝ) (x : Chart3) (R M δ L : ℝ)
+    (hr : 0 < R) (hd : 0 < δ) (hl : 0 < L)
+    (hu : ∀ᵐ y ∂volume.restrict (closedBall x R), u y ≤ M)
+    (hw : ∀ᵐ y ∂volume.restrict (closedBall x R), w y = -Real.log (M - u y + δ))
+    (hmean : ballMean w x R + L ≤ -Real.log (2 * δ)) :
+    L ^ 2 * (∫ y in closedBall x R, (max (u y - (M - δ)) 0) ^ 2) ≤
+      δ ^ 2 * (∫ y in closedBall x R, (w y - ballMean w x R) ^ 2) := by
+  let S := closedBall x R
+  have hfin : volume S ≠ ⊤ :=
+    (lt_of_le_of_lt (measure_mono (closedBall_subset_ball (lt_add_of_pos_right R hr)))
+      measure_ball_lt_top).ne
+  let : IsFiniteMeasure (volume.restrict S) := isFiniteMeasure_restrict.mpr hfin
+  have he : MemLp (fun y => max (u y - (M - δ)) 0) 2 (volume.restrict S) :=
+    (((Lp.memLp u).restrict S).sub (memLp_const (M - δ))).pos_part
+  have hv : MemLp (fun y => w y - ballMean w x R) 2 (volume.restrict S) :=
+    ((Lp.memLp w).restrict S).sub (memLp_const (ballMean w x R))
+  rw [← integral_const_mul, ← integral_const_mul]
+  apply integral_mono_ae (he.integrable_sq.const_mul _) (hv.integrable_sq.const_mul _)
+  filter_upwards [hu, hw] with y huy hwy
+  by_cases hs : u y ≤ M - δ
+  · simpa only [max_eq_right (sub_nonpos.mpr hs), zero_pow (by norm_num : 2 ≠ 0), mul_zero] using
+      mul_nonneg (sq_nonneg δ) (sq_nonneg (w y - ballMean w x R))
+  · have hlog := Real.log_le_log (by linarith : 0 < M - u y + δ)
+        (by linarith : M - u y + δ ≤ 2 * δ)
+    have hdev : L ≤ w y - ballMean w x R := by linarith
+    have hexc : max (u y - (M - δ)) 0 ≤ δ := max_le (by linarith) hd.le
+    rw [mul_comm (L ^ 2)]
+    exact mul_le_mul (pow_le_pow_left₀ (le_max_right _ _) hexc 2)
+      (pow_le_pow_left₀ hl.le hdev 2) (sq_nonneg _) (sq_nonneg _)
+
+end Penrose.Osc
+
+open Penrose.Flat MeasureTheory Metric
+
+namespace Penrose.Osc
+
+noncomputable def excess (u : Sq ℝ) (x : Chart3) (r k : ℝ) : ℝ :=
+  ∫ y in closedBall x r, (max (u y - k) 0) ^ 2
+
+theorem excessInt (u : Sq ℝ) (x : Chart3) (r k : ℝ) :
+    IntegrableOn (fun y => (max (u y - k) 0) ^ 2) (closedBall x r) volume := by
+  let : IsFiniteMeasure (volume.restrict (closedBall x r)) :=
+    isFiniteMeasure_restrict.mpr (isCompact_closedBall x r).measure_lt_top.ne
+  have h : MemLp (fun y => max (u y - k) 0) 2 (volume.restrict (closedBall x r)) :=
+    (((Lp.memLp u).restrict _).sub (memLp_const k)).sup (memLp_const 0)
+  exact h.integrable_sq
+
+theorem excess_nonneg (u : Sq ℝ) (x : Chart3) (r k : ℝ) : 0 ≤ excess u x r k :=
+  integral_nonneg fun y => sq_nonneg (max (u y - k) 0)
+
+theorem excess_mono (u : Sq ℝ) (x : Chart3) (r s k l : ℝ) (_hr : 0 < r) (hs : r ≤ s)
+    (hkl : k ≤ l) : excess u x r l ≤ excess u x s k := by
+  calc
+    excess u x r l ≤ excess u x r k :=
+      integral_mono (excessInt u x r l) (excessInt u x r k) fun y =>
+        pow_le_pow_left₀ (le_max_right _ _) (max_le_max_right 0 (sub_le_sub_left hkl (u y))) 2
+    _ ≤ excess u x s k := setIntegral_mono_set (excessInt u x s k)
+      (.of_forall fun y => sq_nonneg (max (u y - k) 0))
+      (.of_forall fun _ hy => closedBall_subset_closedBall hs hy)
+
+theorem excess_zero (u : Sq ℝ) (x : Chart3) (r k : ℝ) :
+    excess u x r k = 0 ↔ ∀ᵐ y ∂volume.restrict (closedBall x r), u y ≤ k := by
+  unfold excess
+  rw [integral_eq_zero_iff_of_nonneg (fun y => sq_nonneg _) (excessInt u x r k)]
+  apply Filter.eventually_congr (.of_forall fun y => ?_)
+  change (max (u y - k) 0) ^ 2 = 0 ↔ _
+  rw [sq_eq_zero_iff, max_eq_right_iff, sub_nonpos]
+
+end Penrose.Osc
+
+open MeasureTheory Metric Set Filter
+
+namespace Penrose.Osc
+
+open Penrose.Flat
+
+/-- The cubic moment bound on a finite measure space, obtained by integrating the
+supporting line to the cube at the mean of a nonnegative function. -/
+private theorem cubeMoment {α : Type*} [MeasurableSpace α] (μ : Measure α) [IsFiniteMeasure μ]
+    (f : α → ℝ) (hf : Integrable f μ) (hf₃ : Integrable (fun x => f x ^ 3) μ)
+    (hn : ∀ x, 0 ≤ f x) :
+    (∫ x, f x ∂μ) ^ 3 ≤ (∫ x, f x ^ 3 ∂μ) * (μ.real univ) ^ 2 := by
+  by_cases hzero : μ.real univ = 0
+  · have hμ : μ = 0 := Measure.measure_univ_eq_zero.mp ((measureReal_eq_zero_iff (measure_ne_top _ _)).mp hzero)
+    simp [hμ]
+  let a := ∫ x, f x ∂μ
+  let v := μ.real univ
+  have ha : 0 ≤ a := integral_nonneg hn
+  have hv : 0 < v := lt_of_le_of_ne measureReal_nonneg (Ne.symm hzero)
+  have hd := (hf₃.const_mul (v^3)).add (integrable_const (μ := μ) (2*a^3))
+  have h :
+      (∫ x, (3*v*a^2) * f x ∂μ) ≤ ∫ x, v^3 * f x ^ 3 + 2*a^3 ∂μ := by
+    apply integral_mono (hf.const_mul _) hd
+    intro x
+    have hsq := mul_nonneg (sq_nonneg (v * f x - a)) (add_nonneg (mul_nonneg hv.le (hn x)) (mul_nonneg (by norm_num : (0:ℝ) ≤ 2) ha))
+    dsimp
+    nlinarith only [hsq]
+  rw [integral_add (hf₃.const_mul _) (integrable_const _), integral_const_mul,
+    integral_const_mul, integral_const, smul_eq_mul] at h
+  change (3*v*a^2)*a ≤ v^3 * (∫ x, f x ^ 3 ∂μ) + v * (2*a^3) at h
+  apply (mul_le_mul_iff_of_pos_left hv).mp
+  change v * a^3 ≤ _
+  nlinarith only [h]
+
+theorem stepMoment (u w : Sq ℝ) (x : Chart3) (r R k s : ℝ) (hr : 0 < r) (hR : r ≤ R)
+    (hs : 0 < s) (hi : Integrable (fun t => |w t|^6) volume)
+    (hw : ∀ᵐ t ∂volume.restrict (closedBall x r), max (u t-(k+s)) 0 ≤ w t) :
+    s^4 * (∫ y in closedBall x r, (max (u y-(k+s)) 0)^2)^3 ≤
+      (∫ t, |w t|^6) * (∫ y in closedBall x R, (max (u y-k) 0)^2)^2 := by
+  let E := closedBall x r ∩ {t | k+s < u t}
+  have hE : MeasurableSet E := measurableSet_closedBall.inter
+    (measurableSet_lt measurable_const (Lp.stronglyMeasurable u).measurable)
+  have hEr : E ⊆ closedBall x r := inter_subset_left
+  let _ : IsFiniteMeasure (volume.restrict E) := isFiniteMeasure_restrict.mpr
+    ((measure_mono hEr).trans_lt measure_closedBall_lt_top).ne
+  have hind : (∫ y in closedBall x r, (max (u y-(k+s)) 0)^2) =
+      ∫ y in E, (max (u y-(k+s)) 0)^2 := by
+    apply setIntegral_eq_of_subset_of_forall_sdiff_eq_zero measurableSet_closedBall hEr
+    intro y hy
+    have hle : u y ≤ k+s := le_of_not_gt fun h => hy.2 ⟨hy.1, h⟩
+    simp [max_eq_right (sub_nonpos.mpr hle)]
+  have h2 : (∫ y in E, (max (u y-(k+s)) 0)^2) ≤ ∫ y in E, (w y)^2 := by
+    apply integral_mono_ae ((excessInt u x r (k+s)).mono_set hEr) (Lp.memLp w).integrable_sq.integrableOn
+    filter_upwards [hw.filter_mono (ae_mono (Measure.restrict_mono hEr le_rfl))] with y hy
+    exact pow_le_pow_left₀ (le_max_right _ _) hy 2
+  have heq (t : Chart3) : ((w t)^2)^3 = |w t|^6 := by
+    rw [← pow_mul, ← abs_pow, abs_of_nonneg (by positivity)]
+  have h6 : Integrable (fun t => ((w t)^2)^3) volume := by simpa only [heq] using hi
+  have hc := cubeMoment (volume.restrict E) (fun t => (w t)^2)
+    (Lp.memLp w).integrable_sq.integrableOn h6.integrableOn (fun t => sq_nonneg _)
+  simp only [heq, measureReal_restrict_apply_univ] at hc
+  have hex :
+      s^2 * volume.real E ≤ ∫ y in closedBall x R, (max (u y-k) 0)^2 := calc
+    _ = ∫ _ in E, s^2 := by rw [setIntegral_const, smul_eq_mul, mul_comm]
+    _ ≤ ∫ y in E, (max (u y-k) 0)^2 := by
+      apply integral_mono_ae (integrable_const _) ((excessInt u x r k).mono_set hEr)
+      filter_upwards [ae_restrict_mem hE] with y hy
+      have hy' : k+s < u y := hy.2
+      exact pow_le_pow_left₀ hs.le ((by linarith : s ≤ u y-k).trans (le_max_left _ _)) 2
+    _ ≤ ∫ y in closedBall x r, (max (u y-k) 0)^2 := setIntegral_mono_set (excessInt u x r k)
+      (Eventually.of_forall fun _ => sq_nonneg _) (Eventually.of_forall hEr)
+    _ ≤ _ := excess_mono u x r R k k hr hR le_rfl
+  have hw6 : (∫ t in E, |w t|^6) ≤ ∫ t, |w t|^6 :=
+    setIntegral_le_integral hi (Eventually.of_forall fun _ => by positivity)
+  rw [hind]
+  calc
+    _ ≤ s^4 * (∫ y in E, (w y)^2)^3 :=
+      mul_le_mul_of_nonneg_left (pow_le_pow_left₀ (integral_nonneg fun _ => sq_nonneg _) h2 3)
+        (by positivity)
+    _ ≤ s^4 * ((∫ y in E, |w y|^6) * (volume.real E)^2) :=
+      mul_le_mul_of_nonneg_left hc (by positivity)
+    _ = (∫ y in E, |w y|^6) * (s^2 * volume.real E)^2 := by ring
+    _ ≤ _ := mul_le_mul hw6 (pow_le_pow_left₀ (mul_nonneg (sq_nonneg _) measureReal_nonneg) hex 2)
+      (sq_nonneg _) (integral_nonneg fun _ => by positivity)
+
+end Penrose.Osc
+
+open Set Filter MeasureTheory Topology
+
+namespace Penrose.Osc
+open Penrose.Decay Penrose.Flat
+
+theorem graphNeg {u : Sq ℝ} {G : Sq Cov} (h : Graph u G) : Graph (-u) (-G) := by
+  obtain ⟨s, hs, hlim⟩ := mem_closure_iff_seq_limit.mp h
+  apply mem_closure_iff_seq_limit.mpr
+  refine ⟨fun n => -(s n), ?_, hlim.neg⟩
+  intro n
+  obtain ⟨f,hf,hc,hv,hd⟩ := hs n
+  refine ⟨-f,hf.neg,hc.neg,?_,?_⟩
+  · filter_upwards [Lp.coeFn_neg (s n).1,hv] with x hx he
+    exact hx.trans (congrArg Neg.neg he)
+  · filter_upwards [Lp.coeFn_neg (s n).2,hd] with x hx he
+    change (-(s n).2) x = fderiv ℝ (-f) x
+    rw [hx, Pi.neg_apply, he, fderiv_neg]
+
+theorem harmonicNeg {Q K : Set Chart3} {T : Chart3 → Cov → Cov → ℝ} {G : Sq Cov}
+    (ht : Elliptic K T) (h : Harmonic Q T G) : Harmonic Q T (-G) := by
+  intro φ hφ hc hs
+  calc
+    (∫ y in Q, T y ((-G) y) (fderiv ℝ φ y)) = ∫ y in Q, -T y (G y) (fderiv ℝ φ y) := by
+      apply integral_congr_ae
+      filter_upwards [ae_restrict_of_ae (Lp.coeFn_neg G)] with y hy
+      rw [hy, Pi.neg_apply]
+      have hneg : (-1 : ℝ) • G y = -G y := by
+        ext v
+        simp [smul_apply, smul_eq_mul]
+      simpa only [hneg, neg_one_mul] using ht.scale y (-1) (G y) (fderiv ℝ φ y)
+    _ = 0 := by rw [integral_neg, h φ hφ hc hs, neg_zero]
+
+theorem energyNeg (G : Sq Cov) (Q : Set Chart3) :
+    (∫ t in Q, ‖(-G) t‖^2) = ∫ t in Q, ‖G t‖^2 := by
+  apply integral_congr_ae
+  filter_upwards [ae_restrict_of_ae (Lp.coeFn_neg G)] with t ht
+  rw [ht, Pi.neg_apply, norm_neg]
+
+end Penrose.Osc
+
+namespace Penrose.Osc
+
+/-- Choose a discrete quarter-scale above the requested scale and express the
+corresponding geometric contraction as a power law. -/
+theorem geometricChoice (q : ℝ) (hq : 0 < q) (hl : q < 1) :
+    ∃ γ : ℝ, 0 < γ ∧ ∀ t ∈ Set.Ioo (0 : ℝ) (1 / 4), ∃ n : ℕ,
+      t ≤ (1 / 4 : ℝ) ^ n / 4 ∧ q ^ n ≤ (16 : ℝ) ^ γ * t ^ γ := by
+  let γ := Real.log q / Real.log (1 / 4)
+  have hb : Real.log (1 / 4) < 0 := Real.log_neg (by norm_num) (by norm_num)
+  have hg : 0 < γ := div_pos_of_neg_of_neg (Real.log_neg hq hl) hb
+  have hbase : (1 / 4 : ℝ) ^ γ = q := by
+    rw [Real.rpow_def_of_pos (by norm_num)]
+    have he : Real.log (1 / 4) * γ = Real.log q := by
+      dsimp [γ]
+      field_simp [ne_of_lt hb]
+    rw [he, Real.exp_log hq]
+  refine ⟨γ, hg, ?_⟩
+  rintro t ⟨ht, ht'⟩
+  obtain ⟨n, hlo, hhi⟩ := exists_nat_pow_near_of_lt_one (x := 4 * t) (y := 1 / 4)
+    (by positivity) (by linarith) (by norm_num) (by norm_num)
+  refine ⟨n, by linarith only [hhi], ?_⟩
+  rw [pow_succ] at hlo
+  calc
+    q ^ n = ((1 / 4 : ℝ) ^ γ) ^ n := by rw [hbase]
+    _ = ((1 / 4 : ℝ) ^ n) ^ γ := Real.rpow_pow_comm (by norm_num) _ _
+    _ ≤ (16 * t) ^ γ := Real.rpow_le_rpow (by positivity) (by linarith only [hlo]) hg.le
+    _ = _ := Real.mul_rpow (by norm_num) ht.le
+
+end Penrose.Osc
+
+open Set
+
+namespace Penrose.Osc
+
+/-- A single relative cutoff separates logarithmic levels at every positive scale. -/
+theorem logThreshold (D L : ℝ) (hd : 0 ≤ D) (hl : 0 < L) :
+    ∃ ε : ℝ, 0 < ε ∧ ε < 1 ∧ ∀ H : ℝ, 0 < H →
+      -Real.log (H / 2) + 2 * D + L ≤ -Real.log (2 * (ε * H)) := by
+  let ε := Real.exp (-(2 * D + L)) / 4
+  have hle : Real.exp (-(2 * D + L)) ≤ 1 := Real.exp_le_one_iff.mpr (by linarith)
+  refine ⟨ε, div_pos (Real.exp_pos _) (by norm_num), ?_, ?_⟩
+  · dsimp [ε]
+    linarith
+  · intro H hH
+    have hprod : 2 * (ε * H) = (H / 2) * Real.exp (-(2 * D + L)) := by
+      dsimp [ε]
+      ring
+    rw [hprod, Real.log_mul (ne_of_gt (by positivity)) (Real.exp_pos _).ne', Real.log_exp]
+    linarith
+
+/-- At each point of an interval, one endpoint lies at least half its length away.
+The corresponding negative logarithm is bounded by the midpoint value. -/
+theorem logAlternative (a b u δ : ℝ) (h : a < b) (hu : u ∈ Icc a b) (hd : 0 < δ) :
+    min (-Real.log (b - u + δ)) (-Real.log (-a - (-u) + δ)) ≤
+      -Real.log ((b - a) / 2) := by
+  have hhalf : 0 < (b - a) / 2 := by linarith
+  obtain ⟨hau, hub⟩ := hu
+  rcases le_total (u - a) (b - u) with hleft | hright
+  · exact (min_le_left _ _).trans (neg_le_neg (Real.log_le_log hhalf (by linarith)))
+  · exact (min_le_right _ _).trans (neg_le_neg (Real.log_le_log hhalf (by linarith)))
+
+end Penrose.Osc
+
+open Penrose.Flat Penrose.Decay MeasureTheory Metric
+
+namespace Penrose.Osc
+
+theorem smallerMean (u v : Sq ℝ) (x : Chart3) (R D M : ℝ) (hr : 0 < R) (hd : 0 ≤ D)
+    (hu : (∫ t in closedBall x R, (u t - ballMean u x R) ^ 2) ≤
+      volume.real (closedBall x R) * D ^ 2)
+    (hv : (∫ t in closedBall x R, (v t - ballMean v x R) ^ 2) ≤
+      volume.real (closedBall x R) * D ^ 2)
+    (h : ∀ᵐ t ∂volume.restrict (closedBall x R), min (u t) (v t) ≤ M) :
+    min (ballMean u x R) (ballMean v x R) ≤ M + 2 * D := by
+  let Q := closedBall x R
+  let V := volume.real Q
+  let m (f : Sq ℝ) := ballMean f x R
+  let dev (f : Sq ℝ) (t : Chart3) := |f t - m f|
+  have hV : 0 < V := by
+    change 0 < volume.real (closedBall x R)
+    rw [ballVol x hr]
+    positivity
+  have hfin : volume Q ≠ ⊤ := (isCompact_closedBall x R).measure_lt_top.ne
+  let : IsFiniteMeasure (volume.restrict Q) := isFiniteMeasure_restrict.mpr hfin
+  have hint (f : Sq ℝ) : IntegrableOn (dev f) Q :=
+    ((integrableOn_Lp_of_measure_ne_top f (by norm_num) hfin).sub (integrable_const (m f))).abs
+  have hdev (f : Sq ℝ) (hf : (∫ t in Q, (f t - m f) ^ 2) ≤ V * D ^ 2) :
+      (∫ t in Q, dev f t) ≤ V * D := by
+    apply le_of_sq_le_sq _ (mul_nonneg hV.le hd)
+    calc
+      _ ≤ V * (∫ t in Q, (f t - m f) ^ 2) := meanL1 f x R hr
+      _ ≤ V * (V * D ^ 2) := mul_le_mul_of_nonneg_left hf hV.le
+      _ = _ := by ring
+  have hpoint : ∀ᵐ t ∂volume.restrict Q, min (m u) (m v) ≤ M + dev u t + dev v t := by
+    filter_upwards [h] with t ht
+    dsimp only [dev]
+    rcases min_le_iff.mp ht with ht | ht
+    · linarith only [min_le_left (m u) (m v), neg_le_abs (u t - m u), abs_nonneg (v t - m v), ht]
+    · linarith only [min_le_right (m u) (m v), neg_le_abs (v t - m v), abs_nonneg (u t - m u), ht]
+  have hplus : IntegrableOn (fun t => M + dev u t) Q := (integrable_const M).add (hint u)
+  have hsum := integral_mono_ae (integrable_const (min (m u) (m v))) (hplus.add (hint v)) hpoint
+  change (∫ _ in Q, min (m u) (m v)) ≤ ∫ t in Q, M + dev u t + dev v t at hsum
+  rw [setIntegral_const, integral_add hplus (hint v), integral_add (integrable_const M) (hint u),
+    setIntegral_const, smul_eq_mul, smul_eq_mul] at hsum
+  change V * min (m u) (m v) ≤ V * M + _ + _ at hsum
+  apply le_of_mul_le_mul_left (a := V) _ hV
+  change V * min (m u) (m v) ≤ V * (M + 2 * D)
+  linarith only [hsum, hdev u hu, hdev v hv]
+
+end Penrose.Osc
+
+open MeasureTheory Metric
+
+namespace Penrose.Osc
+
+open Penrose.Flat
+
+/-- Almost-everywhere containment of a scalar field in an ordered interval on
+a closed chart cube. -/
+def Band (u : Sq ℝ) (x : Chart3) (R a b : ℝ) : Prop :=
+  a ≤ b ∧ ∀ᵐ y ∂volume.restrict (closedBall x R), u y ∈ Set.Icc a b
+
+theorem Band.mono {u : Sq ℝ} {x : Chart3} {R a b : ℝ}
+    (h : Band u x R a b) {r : ℝ} (hr : r ≤ R) : Band u x r a b :=
+  ⟨h.1, ae_restrict_of_ae_restrict_of_subset (closedBall_subset_closedBall hr) h.2⟩
+
+/-- At the nth quarter-scale, a one-step oscillation contraction bounds the
+essential range by an interval of width at most qⁿ times the initial width. -/
+theorem bands (u : Sq ℝ) (x : Chart3) (R a b q : ℝ) (hr : 0 < R) (hq : 0 ≤ q)
+    (h : Band u x (R / 2) a b)
+    (hstep : ∀ r, 0 < r → r ≤ R / 2 → ∀ l m, Band u x r l m →
+      ∃ l' m', Band u x (r / 4) l' m' ∧ m' - l' ≤ q * (m - l)) (n : ℕ) :
+    ∃ l m, Band u x (R / 2 * (1 / 4 : ℝ) ^ n) l m ∧ m - l ≤ q ^ n * (b - a) := by
+  induction n with
+  | zero => exact ⟨a, b, by simpa using h, by simp⟩
+  | succ n ih =>
+    obtain ⟨l, m, hband, hwidth⟩ := ih
+    have hrad : R / 2 * (1 / 4 : ℝ) ^ n ≤ R / 2 :=
+      mul_le_of_le_one_right (half_pos hr).le (pow_le_one₀ (by norm_num) (by norm_num))
+    obtain ⟨l', m', hband', hwidth'⟩ := hstep _ (by positivity) hrad l m hband
+    refine ⟨l', m', ?_, ?_⟩
+    · convert hband' using 2
+      rw [pow_succ]
+      ring
+    · calc
+        _ ≤ q * (m - l) := hwidth'
+        _ ≤ q * (q ^ n * (b - a)) := mul_le_mul_of_nonneg_left hwidth hq
+        _ = _ := by rw [pow_succ]; ring
+
+end Penrose.Osc
+
+namespace Penrose.Osc
+
+/-- A fixed smallness constant suffices at all radii and level gaps. -/
+theorem smallExcess (C D : ℝ) (hc : 0 < C) (hd : 0 < D) :
+    ∃ L : ℝ, 0 < L ∧ ∀ (R δ X : ℝ), 0 < R → 0 < δ → 0 ≤ X →
+      L^2 * X ≤ δ^2 * ((2*R)^3 * D^2) → C*X^2 ≤ R^6 * (δ/2)^4 := by
+  let L := max 1 (1024*C*D^4)
+  have hL : 1 ≤ L := le_max_left _ _
+  have hL₀ : 0 < L := (show 0 < 1024*C*D^4 by positivity).trans_le (le_max_right _ _)
+  have hL₄ : 1024*C*D^4 ≤ L^4 :=
+    (le_max_right _ _).trans (le_self_pow₀ hL (by norm_num))
+  refine ⟨L, hL₀, ?_⟩
+  intro R δ X hR hδ hX hsmall
+  have hs := pow_le_pow_left₀ (mul_nonneg (sq_nonneg L) hX) hsmall 2
+  apply (mul_le_mul_iff_of_pos_right (pow_pos hL₀ 4)).mp
+  calc
+    C * X^2 * L^4 = C * (L^2 * X)^2 := by ring
+    _ ≤ C * (δ^2 * ((2*R)^3 * D^2))^2 := mul_le_mul_of_nonneg_left hs hc.le
+    _ = (R^6 * (δ/2)^4) * (1024*C*D^4) := by ring
+    _ ≤ _ := mul_le_mul_of_nonneg_left hL₄ (by positivity)
+
+/-- Uniform decay for all relative radii, using the energy bound on larger scales. -/
+theorem geometricEnergy (J K γ : ℝ) (hj : 0 < J) (hk : 0 < K) (hg : 0 < γ) :
+    ∃ C : ℝ, 1 ≤ C ∧ ∀ (R t Q E F W Δ : ℝ), 0 < R → 0 < t → t < 1 →
+      0 ≤ Q → 0 ≤ E → 0 ≤ F → 0 ≤ W → 0 ≤ Δ → F ≤ E →
+      (t < 1/4 → Q ≤ (16:ℝ)^γ*t^γ ∧ R*W^2 ≤ K*E ∧ Δ ≤ Q*W ∧ F ≤ J*(t*R)*Δ^2) →
+      F ≤ (C*t^(1/2+γ))^2 * E := by
+  let a : ℝ := 1/2+γ
+  have ha : 0 ≤ a := by dsimp [a]; linarith
+  let B : ℝ := Real.sqrt (J*K) * (16:ℝ)^γ
+  have hB : 0 ≤ B := by dsimp [B]; positivity
+  let C := max ((4:ℝ)^a) B
+  have hlarge : (4:ℝ)^a ≤ C := le_max_left _ _
+  have hsmall : B ≤ C := le_max_right _ _
+  refine ⟨C, (Real.one_le_rpow (by norm_num) ha).trans hlarge, ?_⟩
+  intro R t Q E F W Δ hR ht _ hQ hE _ _ hΔ hFE hcase
+  have htₐ := Real.rpow_nonneg ht.le a
+  by_cases ht' : t < 1/4
+  · obtain ⟨h1, h2, h3, h4⟩ := hcase ht'
+    have ht₂ : (t^a)^2 = t * (t^γ)^2 := by
+      rw [show a = 1/2 + γ from rfl, Real.rpow_add ht, ← Real.sqrt_eq_rpow, mul_pow, Real.sq_sqrt ht.le]
+    calc
+      F ≤ J*(t*R)*(Q*W)^2 :=
+        h4.trans (mul_le_mul_of_nonneg_left (pow_le_pow_left₀ hΔ h3 2) (by positivity))
+      _ = J*t * Q^2 * (R*W^2) := by ring
+      _ ≤ J*t * (((16:ℝ)^γ*t^γ)^2) * (K*E) :=
+        mul_le_mul (mul_le_mul_of_nonneg_left (pow_le_pow_left₀ hQ h1 2) (by positivity))
+          h2 (by positivity) (by positivity)
+      _ = (B*t^a)^2 * E := by
+        rw [mul_pow B, ht₂]
+        dsimp [B]
+        rw [mul_pow (Real.sqrt _), Real.sq_sqrt (mul_nonneg hj.le hk.le)]
+        ring
+      _ ≤ _ := mul_le_mul_of_nonneg_right
+        (pow_le_pow_left₀ (mul_nonneg hB htₐ) (mul_le_mul_of_nonneg_right hsmall htₐ) 2) hE
+  · have h₄ : 1 ≤ 4*t := by linarith
+    have hscale : 1 ≤ C*t^a := calc
+      1 ≤ (4*t)^a := Real.one_le_rpow h₄ ha
+      _ = (4:ℝ)^a*t^a := Real.mul_rpow (by norm_num) ht.le
+      _ ≤ _ := mul_le_mul_of_nonneg_right hlarge htₐ
+    exact hFE.trans (le_mul_of_one_le_left hE (hscale.trans (le_self_pow₀ hscale (by norm_num))))
+
+end Penrose.Osc
+
+open MeasureTheory Set Metric Filter
+
+namespace Penrose.Osc
+open Penrose.Flat Penrose.Decay
+
+private theorem twoSidedExcess (u : Sq ℝ) (G : Sq Cov) (x : Chart3) (R : ℝ) (hr : 0 < R)
+    (hg : Graph u G) : let m := ballMean (⇑u) x R
+    let E := ∫ t in closedBall x R, ‖G t‖^2
+    excess u x R m ≤ 32 * R^2 * E ∧ excess (-u) x R (-m) ≤ 32 * R^2 * E := by
+  let m := ballMean (⇑u) x R
+  let Q := closedBall x R
+  let : IsFiniteMeasure (volume.restrict Q) :=
+    isFiniteMeasure_restrict.mpr (isCompact_closedBall x R).measure_lt_top.ne
+  have hi : IntegrableOn (fun y => (u y - m)^2) Q volume :=
+    (show MemLp (fun y => u y - m) 2 (volume.restrict Q) from
+      ((Lp.memLp u).restrict Q).sub (memLp_const m)).integrable_sq
+  have sqmax (a : ℝ) : (max a 0)^2 ≤ a^2 := by
+    rcases le_total a 0 with h | h
+    · simpa only [max_eq_right h, zero_pow two_ne_zero] using sq_nonneg a
+    · exact (congrArg (· ^ 2) (max_eq_left h)).le
+  have hp := graphPoincare u G hg x R hr
+  constructor
+  · exact (integral_mono (excessInt u x R m) hi (fun y => sqmax _)).trans hp
+  · apply LE.le.trans _ hp
+    apply integral_mono_ae (excessInt (-u) x R (-m)) hi
+    filter_upwards [ae_restrict_of_ae (Lp.coeFn_neg u)] with t ht
+    rw [ht, Pi.neg_apply]
+    calc
+      _ ≤ (-u t - -m)^2 := sqmax _
+      _ = (u t - m)^2 := by ring
+
+private theorem threshold {C E R D e : ℝ} (hc : 0 < C) (hr : 0 < R)
+    (hD : D^2 = 32 * (1+C) * (E/R)) (h0 : 0 ≤ e) (h : e ≤ 32*R^2*E) :
+    C * e^2 ≤ R^6 * D^4 := by
+  calc
+    _ ≤ C * (32 * R^2 * E)^2 := mul_le_mul_of_nonneg_left (pow_le_pow_left₀ h0 h 2) hc.le
+    _ ≤ (1+C)^2 * (32 * R^2 * E)^2 :=
+      mul_le_mul_of_nonneg_right (by nlinarith [sq_nonneg C]) (sq_nonneg _)
+    _ = R^6 * D^4 := by
+      rw [show D^4 = (D^2)^2 by ring, hD]
+      field_simp
+
+theorem initialBand (C : ℝ) (hc : 0 < C) : ∃ K : ℝ, 0 < K ∧
+    ∀ (u : Sq ℝ) (G : Sq Cov) (x : Chart3) (R : ℝ), 0 < R → Graph u G →
+    (∀ w ∈ ({u,-u} : Set (Sq ℝ)), ∀ k D : ℝ, 0 < D →
+      C*(excess w x R k)^2 ≤ R^6 * D^4 →
+      ∀ᵐ t ∂volume.restrict (closedBall x (R/2)), w t ≤ k+D) →
+    ∃ a b, Band u x (R/2) a b ∧
+      R*(b-a)^2 ≤ K*(∫ t in closedBall x R, ‖G t‖^2) := by
+  refine ⟨128*(1+C), by positivity, ?_⟩
+  intro u G x R hr hg hlevel
+  let m := ballMean (⇑u) x R
+  let E := ∫ t in closedBall x R, ‖G t‖^2
+  have h0 : 0 ≤ E := integral_nonneg fun t => sq_nonneg _
+  have ⟨hp,hn⟩ := twoSidedExcess u G x R hr hg
+  change excess u x R m ≤ 32 * R^2 * E at hp
+  change excess (-u) x R (-m) ≤ 32 * R^2 * E at hn
+  have hneg := ae_restrict_of_ae (s := closedBall x (R/2)) (Lp.coeFn_neg u)
+  rcases h0.eq_or_lt with hzero | hpos
+  · have er : E = 0 := hzero.symm
+    have h1 : excess u x R m = 0 := le_antisymm (by simpa only [er, mul_zero] using hp) (excess_nonneg ..)
+    have h2 : excess (-u) x R (-m) = 0 := le_antisymm (by simpa only [er, mul_zero] using hn) (excess_nonneg ..)
+    have hsub := ae_mono (Measure.restrict_mono_set volume (closedBall_subset_closedBall (by linarith : R/2 ≤ R) (x := x)))
+    refine ⟨m,m,⟨le_rfl, ?_⟩, ?_⟩
+    · filter_upwards [hsub ((excess_zero ..).mp h1), hsub ((excess_zero ..).mp h2), hneg] with t h₁ h₂ ht
+      rw [ht, Pi.neg_apply] at h₂
+      exact ⟨neg_le_neg_iff.mp h₂,h₁⟩
+    · change R*(m-m)^2 ≤ 128*(1+C)*E
+      simp [er]
+  · let D := Real.sqrt (32 * (1+C) * (E/R))
+    have hd : 0 < D := Real.sqrt_pos_of_pos (by positivity)
+    have hd2 : D^2 = 32*(1+C)*(E/R) := Real.sq_sqrt (by positivity)
+    have hup := hlevel u (by simp) m D hd (threshold hc hr hd2 (excess_nonneg ..) hp)
+    have hdn := hlevel (-u) (by simp) (-m) D hd (threshold hc hr hd2 (excess_nonneg ..) hn)
+    refine ⟨m-D,m+D,⟨by linarith, ?_⟩, ?_⟩
+    · filter_upwards [hup,hdn,hneg] with t h₁ h₂ ht
+      rw [ht, Pi.neg_apply] at h₂
+      exact ⟨by linarith,h₁⟩
+    · change R*(m+D-(m-D))^2 ≤ 128*(1+C)*E
+      rw [show (m+D-(m-D))^2 = 4*D^2 by ring, hd2]
+      apply le_of_eq
+      field_simp
+      ring
+
+end Penrose.Osc
+namespace Penrose.Osc
+open Penrose.Flat Penrose.Decay Penrose.Sobolev
+open Set Filter MeasureTheory Metric
+open scoped Topology ContDiff ENNReal
+noncomputable section
+
+variable {K Q : Set Chart3} {T : Chart3 → Cov → Cov → ℝ} {u : Sq ℝ} {G : Sq Cov}
+
+theorem ClosedOn.graph (h : ClosedOn Q u G) : Graph u G := by
+  refine closure_mono ?_ h
+  rintro _ ⟨f,hf,hc,_,hv,hg⟩
+  exact ⟨f,hf,hc,hv,hg⟩
+
+theorem ClosedOn.test (ht : Elliptic K T) (hs : Q ⊆ K) (hh : Harmonic Q T G)
+    {w : Sq ℝ} {F : Sq Cov} {U : Set Chart3} (hU : U ⊆ Q) (h : ClosedOn U w F) :
+    (∫ y in Q, T y (G y) (F y)) = 0 := by
+  have hc := (formIntegral ht hs G).2
+  have he : IsClosed {q : Sq ℝ × Sq Cov | (∫ y in Q, T y (G y) (q.2 y)) = 0} :=
+    isClosed_eq (hc.comp continuous_snd) continuous_const
+  refine closure_minimal ?_ he h
+  rintro _ ⟨φ,hφ,hk,hsub,_,hg⟩
+  refine (integral_congr_ae ?_).trans (hh φ hφ hk (hsub.trans hU))
+  filter_upwards [ae_restrict_of_ae hg] with y hy
+  rw [hy]
+
+/-- Scalar part of the cutoff calculation, also valid at a zero
+of the profile derivative. -/
+private theorem youngCut (m B V D t q r a b : ℝ) (hm : 0 < m)
+    (hB : 0 ≤ B) (hV : 0 ≤ V) (hD : 0 ≤ D)
+    (hbound : |t| ≤ B * V * D) (hl : m * V^2 ≤ q)
+    (hr : 0 ≤ r) (hb : b^2 ≤ r * a^2) (s : ℝ) :
+    s^2*r*V^2 ≤ 2/m * (s^2*r*q + 2*s*b*t) + (4*B^2/m^2)*(a^2*D^2) := by
+  have hq := mul_le_mul_of_nonneg_left hl (mul_nonneg (sq_nonneg s) hr)
+  have hvt := (sq_le_sq.mpr (by rwa [abs_of_nonneg (mul_nonneg (mul_nonneg hB hV) hD)]
+    : |t| ≤ |B*V*D|))
+  have he := (mul_le_mul_of_nonneg_right hb (sq_nonneg t)).trans
+    (mul_le_mul_of_nonneg_left hvt (mul_nonneg hr (sq_nonneg _)))
+  have ha : -(B^2 * a^2 * D^2 * V^2 * r) ≤ -(b^2 * t^2) := by linarith only [he]
+  have hcross : 0 ≤ m^2*s^2*r*V^2 + 4*m*s*b*t + 4*B^2*a^2*D^2 := by
+    rcases (show 0 ≤ r*V^2 from mul_nonneg hr (sq_nonneg _)).eq_or_lt with hz|hz
+    · have ht₀ : b*t = 0 := by
+        apply sq_eq_zero_iff.mp
+        have hv := congrArg (fun u => B^2*a^2*D^2*u) hz
+        nlinarith only [ha,hv,sq_nonneg (b*t)]
+      have hz' := congrArg (fun u => m^2*s^2*u) hz
+      have ht' := congrArg (fun u => 4*m*s*u) ht₀
+      linarith only [hz',ht',show 0 ≤ 4*B^2*a^2*D^2 by positivity]
+    · apply nonneg_of_mul_nonneg_left _ hz
+      linarith only [sq_nonneg (m*s*(r*V^2)+2*b*t),ha]
+  field_simp
+  linarith only [hcross,mul_le_mul_of_nonneg_left hq hm.le]
+
+def Bounds (K : Set Chart3) (T : Chart3 → Cov → Cov → ℝ) (m B : ℝ) : Prop :=
+  ∀ y ∈ K, ∀ l r, m * ‖l‖^2 ≤ T y l l ∧ |T y l r| ≤ B*‖l‖*‖r‖
+
+variable {m B : ℝ}
+
+private theorem expandTest (ht : Elliptic K T) (y : Chart3) (g v : Cov) (η q s : ℝ) :
+    T y g (((η*η)*s) • g + q • (η • v + η • v)) =
+      η^2*s*T y g g + 2*η*q*T y g v := by
+  rw [ht.symmetric,ht.additive,ht.scale,ht.scale,ht.additive,ht.scale,ht.symmetric y v g]
+  ring
+
+set_option maxHeartbeats 1200000 in
+/-- Caccioppoli for a nonlinear test. It only needs the profile
+inequalities on the essential range of the particular solution. -/
+theorem nonlinearEnergy (hqmeas : MeasurableSet Q) (ht : Elliptic K T) (hs : Q ⊆ K)
+    (hm : 0 < m) (hb : 0 < B) (he : Bounds K T m B)
+    (hu : Graph u G) (hh : Harmonic Q T G)
+    (η : Chart3 → ℝ) (F : ℝ → ℝ) (J : Chart3 → ℝ)
+    (hη : ContDiff ℝ 1 η) (hc : HasCompactSupport η) (hsub : tsupport η ⊆ Q)
+    (hF : ContDiff ℝ 1 F) (hD : ∃ C : ℝ, ∀ t, |deriv F t| ≤ C)
+    (L : ℝ) (hl : ∀ y, ‖fderiv ℝ η y‖ ≤ L)
+    (hj : IntegrableOn (fun y => (J y)^2) Q volume)
+    (hprof : ∀ᵐ y ∂volume.restrict Q, 0 ≤ deriv F (u y) ∧
+      (F (u y))^2 ≤ deriv F (u y) * (J y)^2) :
+    let E := fun y => (η y)^2 * deriv F (u y) * ‖G y‖^2
+    IntegrableOn E Q volume ∧ (∫ y in Q, E y) ≤
+      (4*B^2/m^2)*L^2 * ∫ y in Q, (J y)^2 := by
+  intro E
+  obtain ⟨w,H,hcl,_,hval⟩ := cutoffChain u G hu (η*η) F (hη.mul hη) hc.mul_right hF hD
+  have heq := hcl.test ht hs hh (tsupport_mul_subset_left.trans hsub)
+  have htI := (formIntegral ht hs G).1 H
+  have hi := (htI.const_mul (2/m)).add (hj.const_mul (4*B^2/m^2*L^2))
+  have hmeas : StronglyMeasurable E := by
+    have hd := (hF.continuous_deriv le_rfl).comp_stronglyMeasurable (Lp.stronglyMeasurable u)
+    have h₁ := hη.continuous.stronglyMeasurable
+    have h₂ := (Lp.stronglyMeasurable G).norm
+    simp only [E,sq]
+    exact ((h₁.mul h₁).mul hd).mul (h₂.mul h₂)
+  have hnon : 0 ≤ᵐ[volume.restrict Q] E := by
+    filter_upwards [hprof] with y hy
+    exact mul_nonneg (mul_nonneg (sq_nonneg _) hy.1) (sq_nonneg _)
+  have hle : E ≤ᵐ[volume.restrict Q] (fun y => 2/m * T y (G y) (H y)) +
+      (fun y => 4*B^2/m^2*L^2 * (J y)^2) := by
+    filter_upwards [hprof,ae_restrict_of_ae hval,ae_restrict_mem hqmeas] with y hy h₀ hq
+    have hy₁ := hη.differentiable one_ne_zero y
+    rw [Pi.add_apply,h₀,Pi.mul_apply,fderiv_mul hy₁ hy₁,expandTest ht]
+    obtain ⟨ha,hd⟩ := he y (hs hq) (G y) (fderiv ℝ η y)
+    refine (youngCut _ _ _ _ _ _ _ _ _ hm hb.le (norm_nonneg _) (norm_nonneg _)
+      hd ha hy.1 hy.2 (η y)).trans (add_le_add le_rfl ?_)
+    rw [mul_assoc _ (L^2),mul_comm (L^2)]
+    exact mul_le_mul_of_nonneg_left (mul_le_mul_of_nonneg_left
+      (pow_le_pow_left₀ (norm_nonneg _) (hl y) 2) (sq_nonneg _)) (by positivity)
+  have heI := hi.mono_nonneg hmeas.aestronglyMeasurable hnon hle
+  refine ⟨heI,(integral_mono_ae heI hi hle).trans_eq ?_⟩
+  simp only [Pi.add_apply]
+  rw [integral_add (htI.const_mul (2/m)) (hj.const_mul (4*B^2/m^2*L^2)),
+    integral_const_mul,integral_const_mul,heq,mul_zero,zero_add]
+
+private theorem squarePair (v w : Cov) :
+    ‖v+w‖^2 ≤ 2*‖v‖^2+2*‖w‖^2 := by
+  apply (pow_le_pow_left₀ (norm_nonneg _) (norm_add_le _ _) 2).trans
+  linarith only [sq_nonneg (‖v‖-‖w‖)]
+
+def cost (m B : ℝ) := 4*B^2 / m^2
+
+set_option maxHeartbeats 1200000 in
+theorem rampEnergy {x : Chart3} {r R : ℝ}
+    (ht : Elliptic K T) (hs : closedBall x R ⊆ K)
+    (hm : 0 < m) (hb : 0 < B) (he : Bounds K T m B)
+    (hu : Graph u G) (hh : Harmonic (closedBall x R) T G)
+    (η : Chart3 → ℝ) (hη : ContDiff ℝ 1 η) (hc : HasCompactSupport η)
+    (hsub : tsupport η ⊆ closedBall x R) (hone : ∀ y ∈ closedBall x r, η y = 1)
+    (L : ℝ) (hl : ∀ y, ‖fderiv ℝ η y‖ ≤ L)
+    (k s : ℝ) (hs' : 0 < s) :
+    ∃ w : Sq ℝ, ∃ H : Sq Cov, Graph w H ∧
+      (∀ᵐ y ∂volume.restrict (closedBall x r), max (u y-(k+s)) 0 ≤ w y) ∧
+      ‖H‖^2 ≤ (2*cost m B+2)*L^2*excess u x R k := by
+  let F := ramp k s
+  let J := fun y => max (u y-k) 0
+  obtain ⟨hF,hp⟩ := ramp_data k s hs'
+  have hd : ∃ C, ∀ t, |deriv F t| ≤ C := ⟨1,fun t =>
+    (abs_of_nonneg (hp t).1).le.trans (hp t).2.1⟩
+  have hj := excessInt u x R k
+  obtain ⟨hI,hE⟩ := nonlinearEnergy measurableSet_closedBall ht hs hm hb he hu hh η F J hη hc
+    hsub hF hd L hl hj (Eventually.of_forall fun y => ⟨(hp _).1,(hp _).2.2.1⟩)
+  obtain ⟨w,H,hc',hw,hg⟩ := cutoffChain u G hu η F hη hc hF hd
+  refine ⟨w,H,hc'.graph,?_,?_⟩
+  · filter_upwards [ae_restrict_mem measurableSet_closedBall,ae_restrict_of_ae hw] with y hy h
+    rw [h,hone y hy,one_mul]
+    exact (hp _).2.2.2
+  have hoff : ∀ᵐ y ∂volume, y ∉ closedBall x R → ‖H y‖^2 = 0 := by
+    filter_upwards [hg] with y hy h
+    have hn : y ∉ tsupport η := fun a => h (hsub a)
+    have hz : η y = 0 := notMem_support.mp fun a => hn (subset_tsupport η a)
+    simp [hy,hz,chartDerivativeOffSupport _ _ hn]
+  rw [← (lpEnergy H).2,← setIntegral_eq_integral_of_ae_compl_eq_zero hoff]
+  let E := fun y => η y ^ 2 * deriv F (u y) * ‖G y‖^2
+  have hpw : ∀ᵐ y ∂volume.restrict (closedBall x R),
+      ‖H y‖^2 ≤ 2*E y + (2*L^2) * (J y)^2 := by
+    filter_upwards [ae_restrict_of_ae hg] with y hy
+    obtain ⟨h₁,h₂,h₃,_⟩ := hp (u y)
+    have h₄ : deriv F (u y)^2 ≤ deriv F (u y) := by
+      exact (sq _).le.trans (mul_le_of_le_one_right h₁ h₂)
+    have h₅ : F (u y)^2 ≤ (J y)^2 :=
+      h₃.trans (mul_le_of_le_one_left (sq_nonneg _) h₂)
+    have h₆ := pow_le_pow_left₀ (norm_nonneg _) (hl y) 2
+    rw [hy]
+    refine (squarePair _ _).trans ?_
+    simp only [E,norm_smul,Real.norm_eq_abs,sq_abs,mul_pow]
+    linarith only [mul_le_mul_of_nonneg_left
+      (mul_le_mul_of_nonneg_right h₄ (sq_nonneg ‖G y‖)) (sq_nonneg (η y)),
+      mul_le_mul h₅ h₆ (sq_nonneg _) (sq_nonneg _)]
+  have hcmp := integral_mono_ae ((lpEnergy H).1.integrableOn (s := closedBall x R))
+    ((hI.const_mul 2).add (hj.const_mul (2*L^2))) hpw
+  refine hcmp.trans ?_
+  simp only [Pi.add_apply]
+  rw [integral_add (hI.const_mul _) (hj.const_mul _),integral_const_mul,integral_const_mul]
+  unfold cost excess
+  dsimp only [J] at *
+  linarith only [hE]
+
+theorem harmonicRestrict {S : Set Chart3} (ht : Elliptic K T) (hs : S ⊆ Q)
+    (h : Harmonic Q T G) (_hm : MeasurableSet S) : Harmonic S T G := by
+  intro φ hφ hc hsub
+  have h₀ (y) (hy : y ∉ S) : T y (G y) (fderiv ℝ φ y) = 0 := by
+    have hg := ht.scale y 0 (0:Cov) (G y)
+    rw [zero_smul,zero_mul] at hg
+    rw [chartDerivativeOffSupport _ _ (fun ht => hy (hsub ht)),ht.symmetric]
+    exact hg
+  have hzero := h φ hφ hc (hsub.trans hs)
+  have ha : ∫ y in S, T y (G y) (fderiv ℝ φ y) =
+      ∫ y, T y (G y) (fderiv ℝ φ y) := setIntegral_eq_integral_of_forall_compl_eq_zero h₀
+  exact ha.trans ((setIntegral_eq_integral_of_forall_compl_eq_zero
+    (f := fun y => T y (G y) (fderiv ℝ φ y)) (s := Q)
+    (fun y hy => h₀ y (fun h => hy (hs h)))).symm.trans hzero)
+
+def LevelControl (K : Set Chart3) (T : Chart3 → Cov → Cov → ℝ) (C : ℝ) : Prop :=
+  ∀ (x : Chart3) (R : ℝ), 0 < R → closedBall x R ⊆ K →
+    ∀ (u : Sq ℝ) (G : Sq Cov), Graph u G → Harmonic (closedBall x R) T G →
+    ∀ k D : ℝ, 0 < D → C*(excess u x R k)^2 ≤ R^6*D^4 →
+      ∀ᵐ y ∂volume.restrict (closedBall x (R/2)), u y ≤ k+D
+
+set_option maxHeartbeats 950000 in
+theorem levelControl (ht : Elliptic K T) : ∃ C : ℝ, 0 < C ∧ LevelControl K T C := by
+  obtain ⟨m,B,hm,hb,hbds⟩ := ht.bounds
+  obtain ⟨L,hL,hcut⟩ := cubeCutoff
+  obtain ⟨S,hS,hSob⟩ := graphSixth
+  let D₀ := 2*cost m B + 2
+  let C := S * D₀^3 * L^6
+  have hc : 0 < C := by dsimp only [C,D₀,cost]; positivity
+  refine ⟨2^31*C,by positivity,?_⟩
+  intro x R hr hs u G hu hh k D hd hsize
+  rw [← excess_zero]
+  refine levelDecay (excess u x) R k D C hr hd hc.le (excess_nonneg u x)
+    (excess_mono u x) ?_ hsize
+  intro r s a t h₁ h₂ h₃ h₄
+  obtain ⟨η,hη,hcη,hsub,hone,_,hder⟩ := hcut x r s h₁ h₂
+  have hs' : closedBall x s ⊆ closedBall x R := closedBall_subset_closedBall h₃
+  obtain ⟨w,H,hg,hw,he⟩ := rampEnergy ht (hs'.trans hs) hm hb hbds hu
+    (harmonicRestrict ht hs' hh measurableSet_closedBall) η hη hcη hsub hone _ hder a t h₄
+  obtain ⟨hi,hI⟩ := hSob w H hg
+  have hstep : t^4*(excess u x r (a+t))^3 ≤
+      (∫ y, |w y|^6) * (excess u x s a)^2 :=
+    stepMoment u w x r s a t h₁ h₂.le h₄ hi hw
+  rw [show (‖H‖:ℝ)^6 = (‖H‖^2)^3 by ring] at hI
+  have hmain := hI.trans (mul_le_mul_of_nonneg_left
+    (pow_le_pow_left₀ (sq_nonneg _) he 3) hS.le)
+  rw [mul_assoc ((s-r)^6)]
+  refine (mul_le_mul_of_nonneg_left (hstep.trans (mul_le_mul_of_nonneg_right
+    hmain (sq_nonneg _))) (by positivity : 0 ≤ (s-r)^6)).trans_eq ?_
+  have hgap := sub_pos.mpr h₂
+  dsimp only [C,D₀]
+  field_simp
+
+
+/-- One bound for both the linear and logarithmic tests. -/
+def InteriorEnergy (K : Set Chart3) (T : Chart3 → Cov → Cov → ℝ) (A : ℝ) : Prop :=
+  ∀ (x : Chart3) (R : ℝ), 0 < R → closedBall x R ⊆ K →
+    ∀ (u : Sq ℝ) (G : Sq Cov), Graph u G → Harmonic (closedBall x R) T G →
+    ∀ (F : ℝ → ℝ) (J : ℝ), ContDiff ℝ 1 F → (∃ C, ∀ t, |deriv F t| ≤ C) →
+    (∀ᵐ y ∂volume.restrict (closedBall x R), 0 ≤ deriv F (u y) ∧
+      (F (u y))^2 ≤ deriv F (u y) * J^2) →
+    IntegrableOn (fun y => deriv F (u y) * ‖G y‖^2) (closedBall x (R/2)) volume ∧
+    (∫ y in closedBall x (R/2), deriv F (u y) * ‖G y‖^2) ≤ A*R*J^2
+
+theorem interiorEnergy (ht : Elliptic K T) : ∃ A : ℝ, 0 < A ∧ InteriorEnergy K T A := by
+  obtain ⟨m,B,hm,hb,hbds⟩ := ht.bounds
+  obtain ⟨L,hL,hcut⟩ := cubeCutoff
+  refine ⟨32*cost m B * L^2,by unfold cost; positivity,?_⟩
+  intro x R hr hs u G hu hh F J hF hd hprof
+  obtain ⟨η,hη,hc,hsub,hone,_,hder⟩ := hcut x (R/2) R (by positivity) (by linarith)
+  obtain ⟨hi,he⟩ := nonlinearEnergy measurableSet_closedBall ht hs hm hb hbds hu hh
+    η F (fun _ => J) hη hc hsub hF hd _ hder
+    (integrableOn_const (isCompact_closedBall x R).measure_lt_top.ne) hprof
+  have hle : closedBall x (R/2) ⊆ closedBall x R := closedBall_subset_closedBall (by linarith)
+  have heq : (fun y => (η y)^2 * deriv F (u y) * ‖G y‖^2) =ᵐ[volume.restrict (closedBall x (R/2))]
+      (fun y => deriv F (u y) * ‖G y‖^2) := by
+    filter_upwards [ae_restrict_mem measurableSet_closedBall] with y hy
+    rw [hone y hy,one_pow,one_mul]
+  refine ⟨(hi.mono_set hle).congr_fun_ae heq,?_⟩
+  refine (integral_congr_ae heq.symm).trans_le ((setIntegral_mono_set hi ?_
+    (Eventually.of_forall fun _ h => hle h)).trans (he.trans_eq ?_))
+  · filter_upwards [hprof] with y hy
+    exact mul_nonneg (mul_nonneg (sq_nonneg _) hy.1) (sq_nonneg _)
+  · rw [setIntegral_const,smul_eq_mul,ballVol x hr,show R-R/2 = R/2 by ring]
+    unfold cost
+    field_simp
+    ring
+
+variable {x : Chart3} {R A : ℝ}
+
+theorem linearEnergy (ha : InteriorEnergy K T A)
+    (hr : 0 < R) (hs : closedBall x R ⊆ K)
+    (hu : Graph u G) (hh : Harmonic (closedBall x R) T G)
+    {l m : ℝ} (h : Band u x R l m) :
+    (∫ y in closedBall x (R/2), ‖G y‖^2) ≤ A*R*(m-l)^2 := by
+  have hF : ContDiff ℝ 1 (fun t : ℝ => t-l) := contDiff_id.sub contDiff_const
+  have hd (t : ℝ) : deriv (fun t : ℝ => t-l) t = 1 := ((hasDerivAt_id' t).sub_const l).deriv
+  have hb : ∀ᵐ y ∂volume.restrict (closedBall x R), 0 ≤ deriv (fun t => t-l) (u y) ∧
+      (u y-l)^2 ≤ deriv (fun t => t-l) (u y) * (m-l)^2 := by
+    filter_upwards [h.2] with y hy
+    rw [hd,one_mul]
+    exact ⟨zero_le_one,pow_le_pow_left₀ (sub_nonneg.mpr hy.1) (by linarith [hy.2]) 2⟩
+  have h₁ := (ha x R hr hs u G hu hh _ (m-l) hF ⟨1,fun t => by rw [hd,abs_one]⟩ hb).2
+  simpa only [hd,one_mul] using h₁
+
+theorem logVariance (ha : InteriorEnergy K T A)
+    (hr : 0 < R) (hs : closedBall x R ⊆ K)
+    (hu : Graph u G) (hh : Harmonic (closedBall x R) T G)
+    (M δ : ℝ) (hd : 0 < δ)
+    (h : ∀ᵐ y ∂volume.restrict (closedBall x R), u y ≤ M) :
+    ∃ w : Sq ℝ,
+      (∀ᵐ y ∂volume.restrict (closedBall x (R/2)), w y = -Real.log (M-u y+δ)) ∧
+      (∫ t in closedBall x (R/2), (w t - ballMean w x (R/2))^2) ≤
+        volume.real (closedBall x (R/2)) * (8*A+1)^2 := by
+  obtain ⟨F,W,hF,hW,h₁,h₂,hp⟩ := logProfiles M δ hd
+  have hq : ∀ᵐ y ∂volume.restrict (closedBall x R), 0 ≤ deriv F (u y) ∧
+      (F (u y))^2 ≤ deriv F (u y) * (1:ℝ)^2 := by
+    filter_upwards [h] with y hy
+    rw [(hp _ hy).2.2.2,one_pow,mul_one]
+    exact ⟨sq_nonneg _,le_rfl⟩
+  have he := (ha x R hr hs u G hu hh F 1 hF ⟨_,h₁⟩ hq).2
+  have hr' : 0 < R/2 := by positivity
+  have hsub := closedBall_subset_ball (x := x) (show R/2 < R by linarith)
+  obtain ⟨η,hη,hc,_,_,hη₁⟩ := plateauCutoff (isCompact_closedBall _ _) isOpen_ball hsub
+  obtain ⟨w,H,hcl,hw,hg⟩ := cutoffChain u G hu η W (hη.of_le (by norm_num)) hc hW ⟨_,h₂⟩
+  have hm := ae_restrict_of_ae_restrict_of_subset (hsub.trans ball_subset_closedBall) h
+  refine ⟨w,?_,?_⟩
+  · filter_upwards [hm,ae_restrict_of_ae hw,ae_restrict_mem measurableSet_closedBall] with y hy hy' hq
+    rw [hy',(hη₁ y hq).1,one_mul,(hp _ hy).2.1]
+  · have heq : (fun y => ‖H y‖^2) =ᵐ[volume.restrict (closedBall x (R/2))]
+        (fun y => deriv F (u y) * ‖G y‖^2) := by
+      filter_upwards [hm,ae_restrict_of_ae hg,ae_restrict_mem measurableSet_closedBall] with y hy hy' hq
+      rw [hy',(hη₁ y hq).1,(hη₁ y hq).2,smul_zero,add_zero,one_mul,norm_smul,
+        Real.norm_eq_abs,mul_pow,sq_abs,(hp _ hy).2.2.1,(hp _ hy).2.2.2]
+    refine (graphPoincare w H hcl.graph x (R/2) hr').trans
+      ((mul_le_mul_of_nonneg_left ((integral_congr_ae heq).trans_le he) (by positivity)).trans ?_)
+    rw [ballVol x hr']
+    have hx : 8*A ≤ (8*A+1)^2 := by nlinarith [sq_nonneg (8*A+1/2)]
+    linarith only [mul_le_mul_of_nonneg_left hx (pow_nonneg hr.le 3)]
+
+/-- Convert one of the two logarithmic estimates into exclusion
+of a fixed fraction of the upper level. -/
+private theorem belowTop {C D L δ M : ℝ} (hc : LevelControl K T C)
+    (hsmall : ∀ R δ X : ℝ, 0 < R → 0 < δ → 0 ≤ X →
+      L^2 * X ≤ δ^2 * ((2*R)^3 * D^2) → C*X^2 ≤ R^6 * (δ/2)^4)
+    (hr : 0 < R) (hd : 0 < δ) (hl : 0 < L) (hs : closedBall x R ⊆ K)
+    (hu : Graph u G) (hh : Harmonic (closedBall x R) T G)
+    (h : ∀ᵐ y ∂volume.restrict (closedBall x R), u y ≤ M)
+    (w : Sq ℝ)
+    (hw : ∀ᵐ y ∂volume.restrict (closedBall x R), w y = -Real.log (M-u y+δ))
+    (hv : (∫ y in closedBall x R, (w y - ballMean w x R)^2) ≤ volume.real (closedBall x R)*D^2)
+    (hm : ballMean w x R + L ≤ -Real.log (2*δ)) :
+    ∀ᵐ y ∂volume.restrict (closedBall x (R/2)), u y ≤ M-δ/2 := by
+  rw [ballVol _ hr] at hv
+  have h₀ := (logTail u w x R M δ L hr hd hl h hw hm).trans
+    (mul_le_mul_of_nonneg_left hv (sq_nonneg δ))
+  have ht := hsmall R δ _ hr hd (excess_nonneg u x R (M-δ)) h₀
+  have he := hc x R hr hs u G hu hh _ _ (half_pos hd) ht
+  rw [show M-δ+δ/2 = M-δ/2 by ring] at he
+  exact he
+
+set_option maxHeartbeats 1500000 in
+/-- The two endpoint logarithms have bounded variance. At each
+point at least one logarithm is small. Hence one of the two means
+is small, which gives a uniform contraction on the quarter cube. -/
+theorem contractionBand {C : ℝ} (ht : Elliptic K T) (ha : InteriorEnergy K T A)
+    (hA : 0 < A) (hC : 0 < C) (hc : LevelControl K T C) :
+    ∃ q : ℝ, 0 < q ∧ q < 1 ∧ ∀ (x : Chart3) (R : ℝ), 0 < R →
+      closedBall x R ⊆ K → ∀ (u : Sq ℝ) (G : Sq Cov), Graph u G →
+      Harmonic (closedBall x R) T G → ∀ a b, Band u x R a b →
+      ∃ a' b', Band u x (R/4) a' b' ∧ b'-a' ≤ q*(b-a) := by
+  let D := 8*A+1
+  have hD : 0 < D := by unfold D; positivity
+  obtain ⟨L,hL,hsmall⟩ := smallExcess C D hC hD
+  obtain ⟨ε,hε,hε',hε₀⟩ := logThreshold D L hD.le hL
+  refine ⟨1-ε/2,by linarith,by linarith,?_⟩
+  intro x R hr hs u G hu hh a b h
+  rcases h.1.eq_or_lt with he|hab
+  · exact ⟨a,b,h.mono (by linarith),by rw [he,sub_self,mul_zero]⟩
+  let δ := ε*(b-a)
+  have hd : 0 < δ := mul_pos hε (sub_pos.mpr hab)
+  have hd' : δ ≤ b-a := mul_le_of_le_one_left (sub_nonneg.mpr hab.le) hε'.le
+  have hPos : ∀ᵐ y ∂volume.restrict (closedBall x R), u y ≤ b := h.2.mono fun _ hy => hy.2
+  have hNeg : ∀ᵐ y ∂volume.restrict (closedBall x R), (-u) y ≤ -a := by
+    filter_upwards [h.2,ae_restrict_of_ae (Lp.coeFn_neg u)] with y hy he
+    rw [he,Pi.neg_apply]
+    exact neg_le_neg hy.1
+  have hu' := graphNeg hu
+  have hh' := harmonicNeg ht hh
+  obtain ⟨wPos,hwPos,hvPos⟩ := logVariance ha hr hs hu hh b δ hd hPos
+  obtain ⟨wNeg,hwNeg,hvNeg⟩ := logVariance ha hr hs hu' hh' (-a) δ hd hNeg
+  have hi : closedBall x (R/2) ⊆ closedBall x R := closedBall_subset_closedBall (by linarith)
+  have hj : closedBall x (R/4) ⊆ closedBall x R := closedBall_subset_closedBall (by linarith)
+  have hmean := smallerMean wPos wNeg x (R/2) D (-Real.log ((b-a)/2))
+    (half_pos hr) hD.le hvPos hvNeg (by
+      filter_upwards [hwPos,hwNeg,ae_restrict_of_ae_restrict_of_subset hi h.2,
+        ae_restrict_of_ae (Lp.coeFn_neg u)] with y h1 h2 hy he
+      rw [h1,h2,he,Pi.neg_apply]
+      exact logAlternative a b (u y) δ hab hy hd)
+  have hsep := (add_le_add_left hmean L).trans (hε₀ _ (sub_pos.mpr hab))
+  rcases min_choice (ballMean wPos x (R/2)) (ballMean wNeg x (R/2)) with he|he
+  · rw [he] at hsep
+    have hbound := belowTop hc hsmall (half_pos hr) hd hL (hi.trans hs) hu
+      (harmonicRestrict ht hi hh measurableSet_closedBall)
+      (ae_restrict_of_ae_restrict_of_subset hi hPos) wPos hwPos hvPos hsep
+    rw [show R/2/2 = R/4 by ring] at hbound
+    refine ⟨a,b-δ/2,⟨by linarith,?_⟩,by dsimp [δ]; linarith⟩
+    filter_upwards [hbound,ae_restrict_of_ae_restrict_of_subset hj h.2] with y h1 h2
+    exact ⟨h2.1,h1⟩
+  · rw [he] at hsep
+    have hbound := belowTop hc hsmall (half_pos hr) hd hL (hi.trans hs) hu'
+      (harmonicRestrict ht hi hh' measurableSet_closedBall)
+      (ae_restrict_of_ae_restrict_of_subset hi hNeg) wNeg hwNeg hvNeg hsep
+    rw [show R/2/2 = R/4 by ring] at hbound
+    refine ⟨a+δ/2,b,⟨by linarith,?_⟩,by dsimp [δ]; linarith⟩
+    filter_upwards [hbound,ae_restrict_of_ae_restrict_of_subset hj h.2,
+      ae_restrict_of_ae (Lp.coeFn_neg u)] with y h1 h2 he'
+    rw [he',Pi.neg_apply] at h1
+    exact ⟨by linarith,h2.2⟩
+
+set_option maxHeartbeats 1700000 in
+/-- The three-dimensional homogeneous interior estimate for
+arbitrary bounded measurable symmetric uniformly elliptic forms.
+The constants are fixed before the center, the radius, the
+solution and the scale ratio are quantified. -/
+theorem homogeneousDecay (ht : Elliptic K T) : HomogeneousDecay K T := by
+  obtain ⟨C,hC,hc⟩ := levelControl ht
+  obtain ⟨A,hA,ha⟩ := interiorEnergy ht
+  obtain ⟨q,hq,hq',hs⟩ := contractionBand ht ha hA hC hc
+  obtain ⟨γ,hγ,hi⟩ := geometricChoice q hq hq'
+  obtain ⟨J,hJ,hj⟩ := initialBand C hC
+  obtain ⟨B,hB,hb⟩ := geometricEnergy (2*A) J γ (by positivity) hJ hγ
+  refine ⟨B,γ,zero_lt_one.trans_le hB,hγ,?_⟩
+  intro x R hr hK u G hu hh t ht'
+  let E := fun r => ∫ y in closedBall x r, ‖G y‖^2
+  have hn (r : ℝ) : 0 ≤ E r := integral_nonneg fun _ => sq_nonneg _
+  have ht₀ := ht'.1
+  have htr : t*R ≤ R := mul_le_of_le_one_left hr.le ht'.2.le
+  have he : E (t*R) ≤ E R := setIntegral_mono_set (lpEnergy G).1.integrableOn
+    (Eventually.of_forall fun _ => sq_nonneg _)
+    (Eventually.of_forall fun _ hv => closedBall_subset_closedBall htr hv)
+  by_cases h : t < 1/4
+  · obtain ⟨a,b,hab,hwidth⟩ := hj u G x R hr hu (by
+      intro w hw
+      simp only [mem_insert_iff,mem_singleton_iff] at hw
+      rcases hw with rfl|rfl
+      · exact hc x R hr hK _ _ hu hh
+      · exact hc x R hr hK _ _ (graphNeg hu) (harmonicNeg ht hh))
+    obtain ⟨n,hsn,hqn⟩ := hi t ⟨ht₀,h⟩
+    have hshrink (r : ℝ) (hr' : 0 < r) (hrr : r ≤ R/2) :=
+      hs x r hr' ((closedBall_subset_closedBall (by linarith : r ≤ R)).trans hK) u G hu
+        (harmonicRestrict ht (closedBall_subset_closedBall (by linarith : r ≤ R)) hh
+          measurableSet_closedBall)
+    obtain ⟨l,m,hw,hm⟩ := bands u x R a b q hr hq.le hab hshrink n
+    have hscale : 2*(t*R) ≤ R/2*(1/4:ℝ)^n := by
+      linarith only [mul_le_mul_of_nonneg_right hsn hr.le]
+    have hsmall : closedBall x (2*(t*R)) ⊆ closedBall x R :=
+      closedBall_subset_closedBall (by nlinarith only [hr,h])
+    have hl := linearEnergy ha (by positivity : 0 < 2*(t*R)) (hsmall.trans hK)
+      hu (harmonicRestrict ht hsmall hh measurableSet_closedBall) (hw.mono hscale)
+    rw [show 2*(t*R)/2 = t*R by ring] at hl
+    exact hb R t (q^n) (E R) (E (t*R)) (b-a) (m-l) hr ht₀ ht'.2 (pow_nonneg hq.le n)
+      (hn _) (hn _) (sub_nonneg.mpr hab.1) (sub_nonneg.mpr hw.1) he
+      (fun _ => ⟨hqn,hwidth,hm,hl.trans_eq (by ring)⟩)
+  · exact hb R t 0 (E R) (E (t*R)) 0 0 hr ht₀ ht'.2 le_rfl
+      (hn _) (hn _) le_rfl le_rfl he (fun ht => False.elim (h ht))
+
+theorem homogeneousInput : HomogeneousInput :=
+  fun _ _ _ _ h => homogeneousDecay h
+
+variable {M V : Type} [TopologicalSpace M] [ChartedSpace Chart3 M] [MeasurableSpace M]
+    [BorelSpace M] [T2Space M] [IsManifold 𝓘(ℝ, Chart3) 1 M]
+    [NormedAddCommGroup V] [InnerProductSpace ℝ V] [CompleteSpace V]
+    {μ : Measure M} {P : CovectorFrame M V}
+    {u₀ : EndCutoffs μ P} {c : Compression} (b : FilledFields u₀) (f : SlopeCap c V)
+
+/-- One weak solution on the geometric filling. The scalar has a
+local Hölder representative and quantitative gradient decay in
+each chart. The height has square integrable second derivatives.
+The homogeneous energy estimate is proved above. -/
+theorem regularWeakPair [PreconnectedSpace M]
+    (a : LocalGeometry μ P) (r : EuclideanEnd μ P) (q : ∀ y, ChartFrame P y)
+    (reg : ∀ y, RegularMetric (a.atlas r) (q y))
+    (hp : c.LogSlope) (hθ : ContDiff ℝ 1 c.θ) (ht : AntitoneOn c.θ (Ici 0))
+    (L : ℝ) (hL : 0 ≤ L) (hf : ∀ t, b.forcing t ∈ Icc 0 L) (hζ : ∀ t, 0 ≤ b.ζ t)
+    (hρ : ∀ t, b.ρ t ≤ L) :
+    let d₀ := a.bound r
+    ∃ (z : ↥(energySpace μ P)) (h : Heights d₀),
+      (∀ᵐ t ∂μ, 1 + d₀.values z t ∈ Icc (0 : ℝ)
+        (supBound d₀.C ((d₀.C * ‖z‖)^6) (b.supConstant c L))) ∧
+      (∀ y : M, b.ChartSystem f (q y) (a.σ y)
+        (fun t => 1 + d₀.values z ((chartAt Chart3 y).symm t))
+        (fun t => heightObservation d₀.values h ((chartAt Chart3 y).symm t))
+        ((q y).form z) ((q y).form (heightScalar d₀.values h))) ∧
+      (∀ (y : M) (K : Set Chart3), IsCompact K → K ⊆ (chartAt Chart3 y).target →
+         LocalHessian K ((q y).form (heightScalar d₀.values h))) ∧
+      (∀ y : M, RegularScalar d₀ z y) := by
+  intro d₀
+  obtain ⟨z,h,hb,he,hh,hr⟩ := pairWithScalarDecay b f a r q reg hp hθ ht L hL hf hζ hρ
+  exact ⟨z,h,hb,he,hh,hr homogeneousInput⟩
+
+end
+end Penrose.Osc
