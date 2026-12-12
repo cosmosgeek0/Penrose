@@ -69,7 +69,7 @@ A fixed-filling approach to the\\[2pt] spacetime Penrose inequality\par}
 \vspace{3mm}
 \noindent{\large\color{dim}Invariant mass, minimum enclosing area and original-data rigidity\par}
 \vspace{5mm}
-\noindent{\color{teal}Proof candidate\quad$\cdot$\quad Revision 23\quad$\cdot$\quad 12 December 2026}\\[5pt]
+\noindent{\color{teal}Proof candidate\quad$\cdot$\quad Revision 24\quad$\cdot$\quad 12 December 2026}\\[5pt]
 {\small\color{dim}\texttt{admin@cosmosgeek.org}\qquad\texttt{b321014@iiit-bh.ac.in}}
 \vspace{0mm}
 
@@ -1801,52 +1801,63 @@ We identify the resulting flux with a vector. The identities follow
 from $d\log S=P(w,\cdot)$ and $Y=z\sqrt{S/\epsilon}$, so both
 remain valid at a zero of $Y$.
 
-\paragraph{A divergence identity at low regularity.}
-We claim, in distributions on $\Omega$, that
+\paragraph{The first Newton tensor of the height.}
+For a symmetric tensor $B$ put $\Pi_B=B-(\tr_g B)g$.
+The key point is to apply the height equation \emph{before}
+taking the divergence. From $\tr_A C_0=h$ one has
+$\tr C_0-C_0(w,w)=h$. Consequently
+\begin{equation}\label{eq:newton-split}
+ Qb=\Pi_k(\D h,\cdot)^\sharp+
+      \Pi_{\Hess h}(w,\cdot)^\sharp+h\D h.
+\end{equation}
+Indeed the first two terms sum to $S\Pi_{C_0}(w,\cdot)^\sharp$
+and $\D h=Sw$. This also holds at zero slope. Thus the only
+divergence involving third derivatives is the contracted Hessian
+commutator, which has a distributional interpretation for $C^2$
+functions.
+
+Specifically, on the whole chart
+\[
+ \Div\Pi_k=J,\qquad \Div\Pi_{\Hess h}=\Ric_g(\D h,\cdot).
+\]
+For smooth heights the second identity follows by commuting the
+covariant derivatives of $dh$. For a $C^2$ height, on a neighborhood
+of the compact support of a test vector field $X$ take smooth
+$h_j\to h$ in $C^2$. Passing to the limit in
+\[
+ \int\angles{\Pi_{\Hess h_j},\D X}\dd V_g
+       =-\int\Ric_g(\D h_j,X)\dd V_g
+\]
+uses only uniform convergence through order two. The identity
+holds for compact $C^1$ fields by approximation. In particular one
+can take $X=\varphi w$ for a scalar test $\varphi$. No differential
+equation for the smooth approximations is needed.
+
+Since $\D_i w^j=P_{ib}A^{bj}$, the respective divergences of the
+three terms of \eqref{eq:newton-split}, with metric duals understood,
+are
+\begin{align*}
+ \Div\bigl(\Pi_k(\D h,\cdot)\bigr)
+     &= S J(w)+S\bigl[\angles{k,P}-\tau\tr P\bigr],\\
+ \Div\bigl(\Pi_{\Hess h}(w,\cdot)\bigr)
+     &= S\Ric_g(w,w)+S\bigl[\tr(AP^2)-\tr P\,\tr_A P\bigr],\\
+ \Div(h\D h)&=|dh|^2+hS\tr P .
+\end{align*}
+The coefficient of $S\tr P$ in the sum is
+$h-\tau-\tr_A P=-k(w,w)$. It follows that in distributions on
+$\Omega$,
 \begin{align}
  \Div(Qb)&=S\,\mathcal R,\notag\\
  \mathcal R&=\frac{|dh|^2}{S}+\Ric_g(w,w)+J(w)
       +\tr(AP^2)+\angles{k,P}-k(w,w)\tr P .
  \label{eq:flooridentity}
 \end{align}
-For smooth $h$ keep the residual $e=\tr_A C_0-h$ in the calculation.
-We have $\D_iw^j=P_{ib}A^{bj}$ and
-$S^{-1}\Div(SA)=-(\tr_A P)w$. Hence
-\[
- \frac{\Div(Qb)}{S}
- =-(\tr_A P)C_0(w,w)+\tr(A P A C_0)
-          +A^{ij}w^b\D_i(C_0)_{jb}.
-\]
-Because $w^iw^jw^b$ is symmetric, the rank-one correction in $A$
-drops out of the commutator in $i,b$. The $k$ contribution is $J(w)$.
-For $P$, commuting the Hessian of $h$ before dividing by $S$
-gives $\Ric_g(w,w)$. The derivative of the denominator contributes
-$P(w,w)\tr P-|Pw|^2$, since $d\log S=P(w,\cdot)$. Hence
-\begin{align*}
- A^{ij}w^b\D_i(C_0)_{jb}
-  ={}& A^{ij}\D_w(C_0)_{ij}+\Ric_g(w,w)+J(w)\\
-     &+P(w,w)\tr P-|Pw|^2 .
-\end{align*}
-Differentiating $\tr_A C_0=h+e$ along $w$ identifies the first
-term on the right as $|dh|^2/S+w(e)+2\angles{A P w,C_0w}$.
-The remaining cancellation is
-\[
- \tr(A P A C_0)+2\angles{A P w,C_0w}
-      =\angles{P,C_0}-P(w,w)C_0(w,w).
-\]
-Inserting $\tr_A P=\tr P-P(w,w)$ gives
-$\Div(Qb)=S\mathcal R+\angles{dh,de}$, with no division by $|w|$.
-
-For the actual solution take smooth approximations $h_j\to h$
-in $C^2$ on a neighborhood of each compact test support.
-By Lemma~\ref{lem:point}, $e_j\to0$ uniformly there. For a test $\varphi$,
-\[
- \int\varphi\angles{dh_j,de_j}\dd V_g
- =-\int e_j\big[\angles{d\varphi,dh_j}
-                 +\varphi\Delta_g h_j\big]\dd V_g\longrightarrow0.
-\]
-All terms involving at most two derivatives converge uniformly
-on the support. This proves \eqref{eq:flooridentity} for $C^2$ heights.
+For a compact $C^1$ test $\varphi$ in $\Omega$, use $z\varphi$
+in \eqref{eq:flooridentity}. Subtract the resulting weak identity
+from the scalar equation tested by $\varphi$ and divided by
+$\epsilon$. The two terms containing $z Q(b,d\varphi)$ cancel.
+The remaining mixed term is $-\varphi Q(b,dz)$. This derivation
+only multiplies by $z$ and therefore also covers its zeros.
 
 \paragraph{Keeping enough of the square to control the drift.}
 Put $B_P=P-(\tr P)w\otimes w$, and let $L_wx=w\times x$ in a local
@@ -1878,8 +1889,8 @@ Fix $\kappa_0$ before solving either equation so that
 This is possible because $k,\rho$ have compact support,
 $\Ric_g=O(r^{-3})$ and $s=r^{-3-\beta}$ on the prepared end.
 The choice is independent of $n,K$.
-By \eqref{eq:plateau-flux}, \eqref{eq:flooridentity} and the
-product rule in distributions with the $C^1$ factor $z$,
+Inserting the square estimate into the weak equation just derived
+gives
 \begin{equation}\label{eq:weakdrift}
  -2\Div(Q\,dz)-Q(b,dz)
    =\kappa_0s+zS(\mathcal R-\rho)
@@ -1893,14 +1904,9 @@ $\epsilon\le1$. The inequality includes the zero set of $z$.
 Fix $0<a<z_0$. The set $U_a=\{z<a\}$ has finite volume.
 Indeed there either $|Y-1|\ge(1-a)/2$ or
 $|dh|\ge\epsilon\sqrt{((1+a)/(2a))^4-1}$. Use $Y-1\in L^6$
-and $dh\in L^2$. Moreover $\Hess h\in L^2(M_f)$. To see this,
-sum the squares of \eqref{eq:hessian} over a bounded-overlap
-cover by nested cubes on the end and a finite cover of the core.
-The right side is controlled by $h\in H^1$, $dY\in L^2$ and
-$R_0\in L^2$. The bounded connection coefficients on the end
-allow conversion to covariant derivatives. In particular
-$|b|_Q^2$ is integrable on $U_a$, since $S$ is bounded at fixed
-$n$, $S\ge\epsilon>0$, and $k$ is compactly supported.
+and $dh\in L^2$. On any compact subset of $\Omega$ the drift cost
+$|b|_Q^2$ is continuous and integrable. We use this local estimate
+with the cutoff kept fixed.
 
 For $0<\delta\le1$ put $q=z+\delta$, $k_a=(a-z)_+^2$ and
 $\psi_\delta(z)=k_a/q$. This is $C^1$ for $z>-\delta$, and
@@ -1933,13 +1939,17 @@ vanishes and no drift cost is needed. Since $k_a\le1$,
 \begin{equation}\label{eq:weakleak}
  \int_{U_a}\chi^2\psi_1(z)s\dd V_g
  \le 4\int_{U_a}|d\chi|_Q^2\dd V_g+
-       \frac14\int_{\{0<z<a\}}\frac{\delta}{z+\delta}D_0^2\dd V_g .
+       \frac14\int_{\{0<z<a\}}\frac{\delta}{z+\delta}\chi^2D_0^2\dd V_g .
 \end{equation}
-Here $\psi_1\le\psi_\delta$. First let $j\to\infty$. The first cost
-vanishes by finite volume. Next let $\delta\downarrow0$. The last
-integral tends to zero by dominated convergence, precisely because
-it excludes $\{z=0\}$. The left side has limit $\int_{U_a}\psi_1(z)s$,
-forcing $U_a$ to be empty by continuity and strict positivity of $s$.
+Here $\psi_1\le\psi_\delta$. First fix $j$ and let
+$\delta\downarrow0$. The last integrand tends to zero everywhere
+on $\{0<z<a\}$ and is dominated by $\chi_j^2D_0^2$, integrable on
+that set by compact support and the gap $a<z_0$. Excluding the
+zero set is essential for this limit. Now let $j\to\infty$.
+The first cost tends to zero since $U_a$ has finite volume.
+The left side tends to $\int_{U_a}\psi_1(z)s$ by domination by $s$.
+Thus $U_a$ is empty by continuity and strict positivity of $s$.
+This order of limits uses no global estimate for $\Hess h$.
 Let $a\uparrow z_0$. Thus $z\ge z_0$ everywhere. It follows that
 $Y\ge z_0$, the frozen extension is inactive, and the increasing
 map in \eqref{eq:time} gives $t\ge-1/n$.
@@ -1971,7 +1981,11 @@ each finite order. Compare \cite[Chapter 8]{gt}.
 For the smooth solution, equality $t=-1/n$ would give $z=z_0$
 at a minimum. At this point all coefficient derivatives in the
 scalar equation agree with the lower-plateau calculation by flatness.
-The differentiated trace equation agrees there as well.
+For the divergence identity at this point, write the flux as
+in \eqref{eq:newton-split} plus
+$(\tr_A C_0-h)\D h$, where $A,C_0$ use the fixed lower scale.
+The added coefficient and its first derivative vanish by the true
+height equation and flatness of the profile at the threshold.
 The left side of \eqref{eq:weakdrift} is then
 $-2\tr_Q\Hess z\le0$, while the right side is positive. Thus
 \begin{equation}\label{eq:floor}
@@ -2852,7 +2866,6 @@ round sphere. Setting $r=2m/(1-N^2)$ and undoing the conformal change gives
                  N^2=1-2m/r .
 \end{equation}
 
-\clearpage
 \subsection{The original differentiable structure}
 The open base is simply connected. There is a global function $B_0$
 with $dB_0=-\alpha/W$. The change $T=z+B_0$ gives the Schwarzschild
