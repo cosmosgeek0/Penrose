@@ -69,7 +69,7 @@ A fixed-filling approach to the\\[2pt] spacetime Penrose inequality\par}
 \vspace{3mm}
 \noindent{\large\color{dim}Invariant mass, minimum enclosing area and original-data rigidity\par}
 \vspace{5mm}
-\noindent{\color{teal}Proof candidate\quad$\cdot$\quad Revision 24\quad$\cdot$\quad 12 December 2026}\\[5pt]
+\noindent{\color{teal}Proof candidate\quad$\cdot$\quad Revision 25\quad$\cdot$\quad 12 December 2026}\\[5pt]
 {\small\color{dim}\texttt{admin@cosmosgeek.org}\qquad\texttt{b321014@iiit-bh.ac.in}}
 \vspace{0mm}
 
@@ -1829,7 +1829,9 @@ $h_j\to h$ in $C^2$. Passing to the limit in
        =-\int\Ric_g(\D h_j,X)\dd V_g
 \]
 uses only uniform convergence through order two. The identity
-holds for compact $C^1$ fields by approximation. In particular one
+holds for compact $C^1$ fields by approximation.
+Appendix~\ref{sec:rows} also derives the needed divergence by finite
+translations of first derivatives in charts. In particular one
 can take $X=\varphi w$ for a scalar test $\varphi$. No differential
 equation for the smooth approximations is needed.
 
@@ -3343,6 +3345,149 @@ also converge uniformly there, by continuity of $D\mathcal W$ and
 the segment formula for $q_sY$. Passing to the weak equation gives
 \eqref{eq:deriv-height} without differentiating $R_0$.
 \end{proof}
+
+\clearpage
+\section{The weak curvature identity in coordinates}\label{sec:rows}
+
+Here we derive the three divergence formulas in
+Section~\ref{sec:recip} using first derivatives of vector fields.
+This gives a second justification of the step where classical
+calculation on the Hessian would otherwise involve third derivatives
+of the height. We use summation over repeated coordinate indices.
+
+\begin{proposition}\label{prop:rows}
+Let $X,Z$ be $C^1$ vector fields on an open subset of a smooth
+Riemannian three-manifold. In distributions,
+\begin{equation}\label{eq:two-vector}
+ \Div\bigl(\D_X Z-(\Div Z)X\bigr)
+ =(\D_i X^j)(\D_j Z^i)-(\Div X)(\Div Z)+\Ric(X,Z).
+\end{equation}
+\end{proposition}
+
+\begin{proof}
+In a coordinate chart let $\sigma$ be the volume density,
+$\Gamma^i_{jk}$ the Christoffel symbols, and $T_j=\Gamma^i_{ij}$.
+Thus $\partial_j\sigma=\sigma T_j$. Set
+\[
+ A_j{}^i=\D_j Z^i-\delta_j^i\Div Z,\qquad
+ C_j{}^i=\Gamma^i_{jk}Z^k-\delta_j^i T_kZ^k.
+\]
+The field $C$ is $C^1$, while $A$ need only be continuous.
+For each fixed $j$ and each compactly supported $C^1$ test $f$,
+\begin{equation}\label{eq:row-weak}
+ \int\big[A_j{}^i\partial_i f+(\partial_i C_j{}^i)f\big]\dd y=0 .
+\end{equation}
+Indeed, the terms containing $C$ integrate to zero by the ordinary
+product rule. For the other terms it suffices that
+\[
+ \int\partial_i f\,\partial_j g\dd y
+       =\int\partial_j f\,\partial_i g\dd y
+\]
+for $g=Z^i$. Multiply $g$ by a cutoff equal to one on a neighborhood
+of $\supp f$ and extend both functions by zero. For
+$\delta_v f(y)=f(y+v)-f(y)$, translation invariance gives
+\[
+ \int\delta_{s e_i} f\,\delta_{s e_j}g\dd y
+    =\int\delta_{-s e_j} f\,\delta_{-s e_i}g\dd y .
+\]
+This follows by moving one difference to the other factor, commuting
+the translations, and moving the other difference back. Divide by
+$s^2$ and use strong $L^2$ convergence of the quotients. This proves
+\eqref{eq:row-weak} with no second derivatives of either test factor.
+
+The connection correction is
+\begin{equation}\label{eq:row-ric}
+ \partial_i C_j{}^i+T_i A_j{}^i-\Gamma^k_{ij}A_k{}^i=R_{jk}Z^k .
+\end{equation}
+To verify it, the two terms involving $\Div Z$ cancel by
+$\Gamma^i_{ij}=T_j$. The terms involving derivatives of $Z$ left
+after that cancellation are
+\[
+ \Gamma^i_{jk}\partial_i Z^k-T_k\partial_j Z^k
+       +T_i\partial_j Z^i-\Gamma^k_{ij}\partial_k Z^i=0.
+\]
+This uses symmetry in the two lower indices. The coefficient of
+$Z^k$ that remains is
+\[
+ \partial_i\Gamma^i_{jk}-\partial_j T_k+
+ T_i\Gamma^i_{jk}-\Gamma^i_{j\ell}\Gamma^\ell_{ik}=R_{jk}.
+\]
+
+Take $f=\varphi\sigma X^j$ in \eqref{eq:row-weak} and sum over $j$.
+By \eqref{eq:row-ric} the result is
+\[
+ \int\big[X^jA_j{}^i\partial_i\varphi+
+      \big((\D_iX^j)A_j{}^i+R_{jk}X^jZ^k\big)\varphi\big]
+         \sigma\dd y=0 .
+\]
+This is \eqref{eq:two-vector} on the chart. For an arbitrary compact
+test use a finite smooth partition on its support. The partitioned
+tests sum to the original test and their differentials sum to its
+differential. The calculation is therefore global, including for a
+volume density without a choice of orientation.
+\end{proof}
+
+\paragraph{The normalized Hessian.}
+Take $X=Z=\D h$ with $h\in C^2$ and retain the constant $\epsilon$
+of Section~\ref{sec:recip}. By symmetry of the Hessian the vector
+on the left inside the divergence is
+\[
+ V_0=S\D S-(\Delta h)\D h,\qquad
+ \frac{V_0}{S}=\Pi_{\Hess h}(w,\cdot)^\sharp .
+\]
+Equation~\eqref{eq:two-vector} gives
+\[
+ \Div V_0=S^2\bigl[\Ric(w,w)+|P|^2-(\tr P)^2\bigr].
+\]
+Testing with $\varphi/S$ is legitimate since $S\ge\epsilon>0$ and
+$S$ is $C^1$. The correction to $(\Div V_0)/S$ is
+\[
+ -\frac{V_0(S)}{S^2}
+   =-S\bigl[|Pw|^2-(\tr P)P(w,w)\bigr],
+\]
+using $dS/S=P(w,\cdot)$. The sum is precisely
+$S[\Ric(w,w)+\tr(AP^2)-(\tr P)\tr_A P]$.
+
+\paragraph{The two remaining fluxes.}
+Put $B^{ij}=\sigma(k^{ij}-\tau g^{ij})$. The definition of
+momentum in density form is
+$\partial_i B^{ij}+\Gamma^j_{i\ell}B^{i\ell}=\sigma J^j$.
+Consequently
+\[
+ \partial_i(B^{ij}\partial_j h)
+    =\sigma J^j\partial_j h+B^{ij}(\Hess h)_{ij}.
+\]
+The connection term in the Hessian cancels the one in the momentum
+formula. For the height term use
+$\partial_i(\sigma g^{ij}\partial_j h)=\sigma\Delta h$
+with the test $h\varphi$. This gives
+$\Div(h\D h)=|dh|^2+h\Delta h$ in distributions.
+Together these identities give \eqref{eq:flooridentity} by
+\eqref{eq:newton-split}.
+
+\paragraph{Independence of the slope frame.}
+To relate these identities to the entries in the square completion,
+choose an orthonormal frame at each point with $w=a e_3$,
+$a=|dh|/S$. At $a=0$ every choice is allowed. Write $K$ for the matrix
+of $k$ in this frame and $P$ for that of $\Hess h/S$. In coordinates
+let $D_i{}^j=\nabla_i(\nabla h)^j$. Self-adjointness gives
+\[
+ D_i{}^i=S\tr P,\qquad D_i{}^jD_j{}^i=S^2|P|^2,\qquad
+ B^{ij}(\Hess h)_{ij}=\sigma S\bigl[\angles{K,P}-\tr K\,\tr P\bigr].
+\]
+The axial factors in the curvature and momentum terms are
+$S^2 a^2\Ric(e_3,e_3)$ and $SaJ(e_3)$. The two contractions from
+the derivative of the width are
+\[
+ |dS/S|^2=a^2(P_{13}^2+P_{23}^2+P_{33}^2),\qquad
+ (dS/S)(w)=a^2 P_{33}.
+\]
+Finally $|b|_Q^2=Sa^2[(C_0)_{13}^2+(C_0)_{23}^2+
+(1-a^2)(C_0)_{33}^2]$. It equals the continuous invariant contraction
+$S(|b|^2-b(w)^2)$, including at $a=0$. Thus the integral in
+\eqref{eq:weakleak} requires no differentiable selection of transverse
+vectors. The derivatives in the proof are taken in the fixed coordinate
+charts before evaluating these pointwise contractions.
 
 \clearpage
 \begin{thebibliography}{99}
