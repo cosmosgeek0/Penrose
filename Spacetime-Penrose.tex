@@ -69,7 +69,7 @@ A fixed-filling approach to the\\[2pt] spacetime Penrose inequality\par}
 \vspace{3mm}
 \noindent{\large\color{dim}Invariant mass, minimum enclosing area and original-data rigidity\par}
 \vspace{5mm}
-\noindent{\color{teal}Proof candidate\quad$\cdot$\quad Revision 14\quad$\cdot$\quad 12 December 2026}\\[5pt]
+\noindent{\color{teal}Proof candidate\quad$\cdot$\quad Revision 15\quad$\cdot$\quad 12 December 2026}\\[5pt]
 {\small\color{dim}\texttt{admin@cosmosgeek.org}\qquad\texttt{b321014@iiit-bh.ac.in}}
 \vspace{0mm}
 
@@ -1163,7 +1163,7 @@ The smooth radial truncation, contractions of $k$, and scalar
 switch likewise have frame-independent expressions in $G,k$ and
 the coordinate derivatives.
 
-\subsection{Weak regularity and removal of the cap}\label{sec:uncap}
+\subsection{Weak second derivatives and scalar regularity}\label{sec:uncap}
 \begin{lemma}[Local second derivatives of the height]\label{lem:hessian}
 At fixed $n,K$, the height of the weak pair has all mixed weak second
 derivatives in $L^2_{\rm loc}$. On nested bounded-geometry coordinate
@@ -1347,8 +1347,119 @@ therefore gives, for some $\alpha_0>0$,
       \int_{Q_r}|DY|^2\dd y\le C r^{1+2\alpha_0}.
 \]
 
-Write $h_j=\partial_jh$. By Lemma~\ref{lem:hessian}, $h_j\in H^1_{\rm loc}$.
-Differentiate \eqref{eq:chart-graph} in distributions to obtain
+\subsection{Height regularity from finite flux differences}\label{sec:secant}
+
+We first obtain continuity of $Dh$ using a family of linear equations
+for finite differences. Their ellipticity bounds hold for every
+displacement. The right side will be estimated only on cubes larger
+than the displacement.
+
+\begin{lemma}[H\"older regularity of the height differential]\label{lem:gradient-holder}
+The same weak pair satisfies $Dh\in C^{\alpha_1}_{\rm loc}$
+for some $\alpha_1>0$ on each interior chart region. The estimates
+use only the first-order flux bounds, the scalar energy decay and
+the translation estimate proved in Lemma~\ref{lem:hessian}.
+\end{lemma}
+\begin{proof}
+Use the notation $u,G,A,b$ of \eqref{eq:flat-graph}. Restrict centers
+$x$ and radii $r\le r_0\le1$ so that $Q_{2r}(x)$ lies in the region
+where both cutoffs equal one. Then $G=Dh$ there. Write
+$\beta=\min(\alpha_0,1/2)$. We have
+\begin{equation}\label{eq:secant-data}
+ \norm{DY}_{L^2(Q_{2r})}+\norm{G}_{L^2(Q_{2r})}
+          +\norm b_{L^2(Q_{2r})}\le C r^{1/2+\beta}.
+\end{equation}
+In fact the scalar term was proved above. The source has size at
+most $C(1+|u|+|DY|)$ by the trace and scalar-row estimates. For
+$U=u$ or $G$ the translation modulus $\norm{\delta_sU}_2\le C|s|$
+gives $\int_{Q_r}|U|^2\le C'r^2$ directly. To see this, write
+$I(r)=\int_{Q_r}|U|^2$. Average the inequality
+$|U(y)|^2\le 2|U(y+s)|^2+2|\delta_sU(y)|^2$ over the shifts
+$|s|_\infty\le R/2$ after integrating on $Q_{\theta R}$.
+For $\theta\le1/2$ this gives
+$I(\theta R)\le16\theta^3 I(R)+2C^2R^2$. Choose $\theta<1/32$
+and iterate after division by $(\theta R)^2$.
+For $u$ the translation modulus follows from its first derivative.
+For $G$ it is the estimate before passage to the limit in
+Lemma~\ref{lem:hessian}.
+
+\paragraph{A symmetric secant.}
+Fix a coordinate unit vector $e$ and $s=\ell e$ with $0<\ell\le r$.
+At each $y\in Q_r$ put
+\begin{align*}
+ P&=G(y+s)-G(y),\\
+ Q&=\mathcal W(y+s,Y(y+s),G(y+s))
+     -\mathcal W(y+s,Y(y+s),G(y)).
+\end{align*}
+Here $P$ is a covector and $Q$ acts on covectors. We have
+$Q(P)\ge m|P|^2$ and $|Q|\le L|P|$ for fixed $m,L>0$.
+Take a background bilinear form $B_0$ with
+\[
+ B_0(v,v)\ge\mu|v|^2,\qquad
+ |B_0(v,w)|\le(m/2)|v||w|.
+\]
+For the dual of the maximum norm one can take
+$B_0(v,w)=(m/6)\sum_{i=1}^3v_iw_i$ with $\mu=m/18$.
+Put $Z=Q-B_0(P,\cdot)$ and define
+\begin{equation}\label{eq:secant}
+ T_s=B_0+\frac{Z\otimes Z}{Z(P)}
+           \quad(P\ne0),\qquad T_s=B_0\quad(P=0).
+\end{equation}
+Since $Z(P)\ge(m/2)|P|^2$, the form is measurable and symmetric,
+satisfies $T_s(P,\cdot)=Q$, and has lower bound $\mu$ and upper bound
+$m/2+2(L+m/2)^2/m$. The zero case follows from $|Q|\le L|P|$.
+In particular the matrix bounds do not deteriorate at small nonzero
+increments.
+
+\paragraph{The source at scale $r$.}
+Set $u_s=\delta_s u/\ell$. The error $E_s=\delta_s A-Q$ satisfies
+\[
+ |E_s(y)|\le C\bigl(|\delta_s Y(y)|+\ell|G(y)|\bigr).
+\]
+Translation along segments in $Q_{2r}$ yields
+$\norm{\delta_s Y}_{L^2(Q_r)}\le\ell\norm{DY}_{L^2(Q_{2r})}$.
+For $\varphi$ supported on $Q_r$, the translated test
+$\delta_{-s}\varphi$ is supported on $Q_{2r}$ and has norm at most
+$\ell\norm{D\varphi}_2$. Substitution in \eqref{eq:flat-graph} gives
+\begin{align*}
+ \ell\int_{Q_r}T_s(Du_s,D\varphi)\dd y
+   &=-\int_{Q_{2r}}b\,\delta_{-s}\varphi\dd y
+     -\int_{Q_r} E_s(D\varphi)\dd y .
+\end{align*}
+By \eqref{eq:secant-data}, $u_s$ satisfies \eqref{eq:local-dual}
+with exponent $\beta$ and constants independent of $\ell$ whenever
+$\ell\le r$. Neither $b$ nor the slope coefficients have been
+differentiated.
+
+\paragraph{Passing through the scales.}
+The translation estimate for $G$ gives a common initial bound on
+$\norm{Du_s}_2$. The comparison \eqref{eq:scale-transfer} applies
+to $T_s$ with the same constants for every shift by
+Proposition~\ref{prop:hom-decay}. For any fixed $r>0$ only finitely
+many scales occur between $r_0$ and $r$. Hence for some
+$\alpha_1>0$ and a constant independent of $r$ we have
+\[
+ \norm{Du_s}_{L^2(Q_r)}\le C r^{1/2+\alpha_1}
+ \quad\text{for all sufficiently small $\ell$ at this fixed $r$.}
+\]
+The admissible threshold for $\ell$ may depend on $r$.
+Now $u_s\to\partial_e u$ strongly in $L^2$, first for smooth functions
+by integration along segments, then by the translation estimate on
+the difference from a smooth approximation. Both the cube mean and
+the squared deviation are continuous in $L^2$. Thus
+\eqref{eq:cube-poincare} passes the mean oscillation estimate to
+$\partial_e u$ at each fixed radius. The dyadic argument of
+Lemma~\ref{lem:decay} gives a H\"older representative. Applying
+this to the three coordinate vectors proves the assertion.
+\end{proof}
+
+\paragraph{From first derivatives to smoothness.}
+The continuous weak derivatives identify a $C^{1,\alpha_1}$ height
+locally, by mollification and fixing the additive constant by the mean.
+Divergence-form Schauder estimates applied to \eqref{eq:chart-scalar}
+give $Y\in C^{1,\delta}_{\rm loc}$. Write $h_j=\partial_j h$.
+Lemma~\ref{lem:hessian} permits distributional differentiation of
+\eqref{eq:chart-graph}, which gives
 \[
  -\Div(\mathcal W_\xi Dh_j)
  =\Div\bigl(\mathcal W_{y_j}+\mathcal W_Y\partial_jY+
@@ -1356,21 +1467,9 @@ Differentiate \eqref{eq:chart-graph} in distributions to obtain
 \]
 The explicit derivative $\mathcal W_{y_j}$ holds $Y,Dh$ fixed.
 The chain rule follows by local smooth approximation of $(Y,Dh)$
-in $H^1$, using the uniform bounds on the two argument derivatives
-and the linear growth of the explicit coordinate derivative.
-The source $R_0$ itself is left undifferentiated inside the divergence.
-The matrix $\mathcal W_\xi$ is symmetric and uniformly elliptic by
-\eqref{eq:metric-flux} and the radial and transverse derivative bounds.
-The vector on the right has size at most $C(1+|Dh|+|DY|+|h|)$.
-The $L^6$ bounds on $Dh,h$ control the squared integral of their
-terms on $Q_r$ by $Cr^2$. Together with the scalar energy estimate,
-this proves \eqref{eq:local-dual} with
-$\beta=\min(\alpha_0,1/2)$. A second application of the lemma gives
-$Dh\in C^{\alpha_1}_{\rm loc}$ for some $\alpha_1>0$.
-
-Divergence-form Schauder estimates now give $Y\in C^{1,\delta}_{\rm loc}$
-from \eqref{eq:chart-scalar}. The displayed equation for $h_j$
-then gives $h\in C^{2,\delta}_{\rm loc}$ after decreasing $\delta>0$
+in $H^1$. Both the coefficient and the vector inside the divergence
+are now H\"older continuous. Applying the same Schauder estimate
+gives $h\in C^{2,\delta}_{\rm loc}$ after decreasing $\delta>0$
 if necessary. Repeating in the same order gives smoothness \cite{gt}.
 At a zero of the nonnegative scalar the left side of
 \eqref{eq:linear} would be nonpositive, since $Y=0$, $dY=0$ and the
