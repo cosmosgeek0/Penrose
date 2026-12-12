@@ -69,7 +69,7 @@ A fixed-filling approach to the\\[2pt] spacetime Penrose inequality\par}
 \vspace{3mm}
 \noindent{\large\color{dim}Invariant mass, minimum enclosing area and original-data rigidity\par}
 \vspace{5mm}
-\noindent{\color{teal}Proof candidate\quad$\cdot$\quad Revision 18\quad$\cdot$\quad 12 December 2026}\\[5pt]
+\noindent{\color{teal}Proof candidate\quad$\cdot$\quad Revision 20\quad$\cdot$\quad 12 December 2026}\\[5pt]
 {\small\color{dim}\texttt{admin@cosmosgeek.org}\qquad\texttt{b321014@iiit-bh.ac.in}}
 \vspace{0mm}
 
@@ -1519,24 +1519,38 @@ the gradient bound in $L^2$, the other two by continuity. Thus
 of $Y-1$, whose gradient is $DY$. Adding one back gives
 $Y\in C^{1,\delta}_{\rm loc}$ for some $\delta>0$ on each inner cube.
 
-Next put $h_j=\partial_j h$. Lemma~\ref{lem:hessian} gives
-$h_j\in H^1_{\rm loc}$. Distributional differentiation of
-\eqref{eq:chart-graph} yields
+For the second application keep the localized pair $(u,G)$
+in \eqref{eq:flat-graph}. On a common smaller cube $u=h$ and
+$G=Dh$ almost everywhere, and the translation estimate for $G$
+still holds on the whole coordinate space. To see why these are
+the correct representatives, take the intersection of the scalar,
+height and three coordinate derivative sets of full measure. In
+that intersection the coordinate source is the value at
+$(y,Y,Dh,h,DY)$ of the function
+\[
+ (y,s,\xi,z,\ell_1)\longmapsto
+ \sigma(y)\big[z-\tr_{A(s,P_K(\xi))} k+
+                  B_Y(s,P_K(\xi))\cdot\ell_1\big],
+\]
+where the radial cutoff and contractions use the coordinate metric.
+This is a smooth function on bounded chart products and has H\"older
+values on the solution. The same argument applies to the flux.
+For tests on yet smaller cubes we may multiply the two continuous
+representatives by a common compact cutoff equal to one near the
+test supports and all their small translates. Both terms in the
+equation then agree with the original integrals. This use of the
+cutoff only extends the coefficients for translation.
+
+Proposition~\ref{prop:graph-second} gives the second derivatives of
+$h$ and the equation for $h_j=\partial_jh$,
 \begin{equation}\label{eq:deriv-height}
  -\Div(\mathcal W_\xi Dh_j)
  =\Div\bigl(\mathcal W_{y_j}+\mathcal W_Y\partial_jY+
                          e_j\,\sigma(R_0-h)\bigr).
 \end{equation}
-Here $\mathcal W_{y_j}$ holds $Y,Dh$ fixed. For the chain rule one
-can first cut the symbol off outside a neighborhood of the bounded
-local range of $(Y,Dh)$, then approximate that pair in $H^1$ by
-mollification. The sign of the final vector follows from moving
-$\partial_j[\sigma(h-R_0)]$ to the right. The derivative
-$\mathcal W_\xi$ is symmetric by the potential formula and has the
-same lower bound as the finite monotonicity inequality. This time
-$P$ is the entire vector on the right and $b=0$. In particular the
-term involving $dY$ in $R_0$ is now H\"older. The proposition gives
-$h\in C^{2,\delta}_{\rm loc}$ after decreasing $\delta$ if necessary.
+Here $\mathcal W_{y_j}$ holds $Y,Dh$ fixed. The sign of the last
+vector follows from moving $\partial_j[\sigma(h-R_0)]$ to the
+right. Its H\"older bound uses the first derivative of $Y$.
 
 For the iteration, a solution of \eqref{eq:sch-pde} with locally
 Lipschitz $T,P$ and bounded $b$ has local $H^2$ regularity. Indeed,
@@ -1573,10 +1587,20 @@ in $H^1,L^2,L^6$, respectively. The local estimates above therefore
 give common moduli of continuity for $Y,h,dh$. A violation of
 $Y\to1$ or $h,dh\to0$ would yield infinitely many disjoint balls of
 fixed positive radius with a fixed positive contribution to one of
-the finite integrals of $|Y-1|^6$, $h^2$ or $|dh|^2$. At a point with $|dh|<K$, expansion of
-the divergence in \eqref{eq:capped} cancels $W_Y(Y,dh)\cdot dY$
-against the forcing correction, since $P_K(dh)=dh$ and
-$B_Y(Y,dh)=W_Y(Y,dh)$ there. Formula \eqref{eq:convex} then gives
+the finite integrals of $|Y-1|^6$, $h^2$ or $|dh|^2$. 
+\paragraph{Pointwise equation below the cap.}
+Now the continuous divergence and source agree pointwise since
+their difference integrates to zero against all compact tests.
+Where $|dh|<K$, we have $P_K(dh)=dh$ and $B_Y=W_Y$. Choose a
+$g$-orthonormal frame parallel at the point. In this frame the
+first derivatives of the metric vanish, and differentiating the
+flux in its two arguments gives
+\[
+ \Div_g W(Y,dh)=W_Y(Y,dh)\cdot dY+
+                      \frac{1}{S_h} A:\Hess_g h .
+\]
+The matrix factor is \eqref{eq:convex}. In \eqref{eq:capped} the
+first term cancels the same term in $R_0$, leaving exactly
 \eqref{eq:height}. At height extrema $dh=0$, so
 $\norm h_\infty\le\norm{\tr k}_\infty$.
 
@@ -1816,8 +1840,25 @@ $b=-P-p(dt\otimes w+w\otimes dt)$, and $\mathrm Q=k-b$.
 Define $\mathrm P_B=B-(\tr B)g$ and
 $\mathrm B(B,B)=|B|^2-(\tr B)^2$. The stationary metric
 $-l^2(dz-df)^2+\gbar$ has slice metric $g$, shift $Uw$, lapse $U$
-and second form $b$. Comparing the contracted Gauss equation in the
-two time coordinates gives
+and second form $b=-U^{-1}\sym\D[(Uw)^\flat]$, where the derivative
+acts on the one-form dual to the shift. Denote the future slice
+normal by $n_0$ and the Einstein tensor by $\mathbf G$. Then
+$\partial_z=U(n_0+w)$. In the static time $z-f$ the normal is
+$\partial_z/l$ and the second form vanishes. The contracted Gauss
+and Codazzi equations in these two slicings give
+\[
+ \tfrac12 R_{\gbar}
+  = U^{-1}\mathbf G(n_0,\partial_z)=\mu_b+J_b(w),
+\]
+where the subscript replaces $k$ by $b$ in the constraint densities.
+Indeed the mixed normal-tangential Einstein components vanish on
+the static slice and $-\gb(n_0,\partial_z/l)=U/l$, using $\gb$ here
+for the stationary metric. Polarizing $\mathrm B$ gives
+$\mu_b-\mu=\tfrac12\mathrm B(\mathrm Q,\mathrm Q)
++\angles{b,\mathrm P_{\mathrm Q}}$ and
+$J_b-J=-\Div\mathrm P_{\mathrm Q}$. Contracting the shift derivative
+with the symmetric $\mathrm P_{\mathrm Q}$ combines the last two
+terms into one divergence. Thus
 \[
  \tfrac12 R_{\gbar}=\mu+J(w)+\tfrac12\mathrm B(\mathrm Q,\mathrm Q)
        -U^{-1}\Div(U\mathrm P_{\mathrm Q}w).
@@ -1825,7 +1866,14 @@ two time coordinates gives
 Apply the dimension-three conformal scalar formula and use
 $2d\log Y=Q_0dt+P(w,\cdot)$ and
 $\mathrm P_{\mathrm Q}w+2A_d\D t=V/(HY)-Fw$.
-The remaining quadratic expression is
+To check the product rule, use $HY=e^t U$ and
+\[
+ \Delta_{\gbar}t=D^{-1/2}\Div_g(\sqrt D\,A_d\D t),\qquad
+ \frac{\Div_g(HYw)}{HY}=\tr P+(1+2p)w(t).
+\]
+The divergence of $Fw$ produces $w(F)$ and
+$F[\tr C_0-\tau+(1+2p)w(t)]$. After separating $-F\tau$,
+the remaining quadratic expression is
 \[
  \tfrac12\mathrm B(\mathrm Q,\mathrm Q)+
  \mathrm P_{\mathrm Q}(w,\D t)+2s_p|dt|_{A_d}^2+
@@ -2564,7 +2612,6 @@ round sphere. Setting $r=2m/(1-N^2)$ and undoing the conformal change gives
                  N^2=1-2m/r .
 \end{equation}
 
-\clearpage
 \subsection{The original differentiable structure}
 The open base is simply connected. There is a global function $B_0$
 with $dB_0=-\alpha/W$. The change $T=z+B_0$ gives the Schwarzschild
@@ -2948,12 +2995,29 @@ recovers the asserted representative of $u$. A mean on a fixed
 inner cube controls its additive constant.
 \end{proof}
 
-\clearpage
 \subsection*{Finite differences for the second height derivative}
-There is also a direct way to apply the proposition to the graph equation.
-It gives the derivative in \eqref{eq:deriv-height} before differentiating
-the nonlinear flux in the weak equation. Write
-$Z(y)=(y,Y(y),Dh(y))$, $b=\sigma(h-R_0)$, $e=e_j$, and
+\begin{proposition}\label{prop:graph-second}
+On a coordinate cube suppose $h$ and $Y$ have H\"older continuous
+first derivatives and
+$\int[\mathcal W(y,Y,Dh)(D\varphi)+b\varphi]\dd y=0$,
+where $b$ is H\"older. On a convex neighborhood of the range of
+$(y,Y,Dh)$ suppose $D\mathcal W$ is bounded and Lipschitz, with
+$\mathcal W_\xi$ symmetric and uniformly elliptic. Suppose also
+$\norm{Dh(\cdot+se)-Dh}_2\le C|s|$ on inner cubes for coordinate
+vectors $e$. Then $h$ has H\"older continuous second derivatives on
+smaller cubes.
+\end{proposition}
+\begin{proof}
+For the graph equation take $b=\sigma(h-R_0)$. These hypotheses
+hold after the first application of Proposition~\ref{prop:sch}.
+Indeed the coordinate flux \eqref{eq:metric-flux} is smooth on the
+product of a compact inner cube and bounded closed balls in the two
+remaining arguments. Enlarge the balls to contain the actual ranges.
+The radial and transverse bounds in Section~\ref{sec:solve} and the
+metric comparison give uniform ellipticity on this product. The
+translation bound is the estimate in Lemma~\ref{lem:hessian}.
+Write
+$Z(y)=(y,Y(y),Dh(y))$, $e=e_j$, and
 $q_s f(y)=(f(y+se)-f(y))/s$. For $0<s$ small put
 \[
  Z_\theta(y)=(1-\theta)Z(y)+\theta Z(y+se),\qquad
@@ -2979,14 +3043,29 @@ This identity uses only continuity of $b$. One may multiply by a
 cutoff equal to one on all translated test supports before applying
 Fubini.
 
-The averaged matrix has the same symmetry and lower bound as the
-slope derivative on the larger cube. The states $Z_\theta$ have a
-common H\"older bound and range in a fixed compact subset of the
-symbol domain. Moreover $q_sY$ is a segment average of $\partial_jY$.
-Thus $T_s,P_s$ have common H\"older bounds independent of $s$.
-The translation estimate in Lemma~\ref{lem:hessian} bounds the
-$H^1$ norms of $u_s$ uniformly. Proposition~\ref{prop:sch} gives a
-common modulus $C r^\beta$ for $Du_s$ on smaller cubes.
+Fix a common exponent $\alpha\le1$. Take $C\ge1$ bounding the
+H\"older seminorms of $Z,b,DY$ and the supremum of $|DY|$. Let $L$
+bound $D\mathcal W$ and its Lipschitz constant. The common exponent
+and constants are on a larger cube containing every segment used
+below. For $d=|x-y|$ we have
+\[
+ |Z_\theta(x)-Z_\theta(y)|\le Cd^\alpha,\qquad
+ |q_sY(x)|\le C,\qquad |q_sY(x)-q_sY(y)|\le Cd^\alpha .
+\]
+The last two inequalities follow by averaging $\partial_j Y$ on
+translated segments. The principal coefficient has H\"older
+seminorm at most $LC$ and retains its symmetry and positive lower
+bound by averaging. In the remaining flux, compare
+$D\mathcal W(Z_\theta)(e,q_sY,0)$ at the two points, changing first
+the state and then the vector. Including the source gives
+\[
+ |P_s(x)-P_s(y)|\le [LC(1+C)+LC+C]d^\alpha .
+\]
+The translation estimate and the bound on $Dh$ control $\norm{u_s}_{H^1}$
+uniformly. Thus Proposition~\ref{prop:sch} gives a common modulus
+$C' r^\beta$ for $Du_s$ on smaller cubes. In particular the scale
+ratio and the starting radius in the iteration for $J$ are chosen
+before $s$.
 
 To pass to the limit choose $s_n\downarrow0$. The continuous
 representatives agree with the classical quotients, which converge
@@ -3003,9 +3082,13 @@ segment remainder bound passes to
 \[
  |h_j(y)-h_j(x)-L(x)(y-x)|\le C|y-x|^{1+\beta}.
 \]
-Consequently $Dh_j=L$. Passing to the weak equation on compact
-subcubes also gives \eqref{eq:deriv-height}. This derivation does
-not require a derivative of $R_0$.
+Consequently $Dh_j=L$. On compact subcubes the common modulus
+and pointwise convergence give uniform convergence of the gradients
+by a finite covering. For the original graph equation the coefficients
+also converge uniformly there, by continuity of $D\mathcal W$ and
+the segment formula for $q_sY$. Passing to the weak equation gives
+\eqref{eq:deriv-height} without differentiating $R_0$.
+\end{proof}
 
 \clearpage
 \begin{thebibliography}{99}
