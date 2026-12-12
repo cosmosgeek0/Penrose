@@ -1,3 +1,6 @@
+import Mathlib.MeasureTheory.Covering.DensityTheorem
+import Mathlib.MeasureTheory.Integral.Average
+import Mathlib.MeasureTheory.Measure.Lebesgue.EqHaar
 import Mathlib.Analysis.Normed.Module.HahnBanach
 
 
@@ -229,6 +232,14 @@ original-data rigidity*.
   with the same Gram form as the measurable frame. The compression
   has a logarithmic slope and a C¹ nonincreasing radial cutoff.
   Higher regularity and a pointwise solution remain to be derived.
+
+* `Penrose.Decay.holderFromHomogeneous` transfers an energy decay
+  estimate for homogeneous replacements and a power bound on the
+  local forcing to the inhomogeneous equation. The proof constructs
+  replacements in the closed test space and builds the representative
+  from actual ball means and Lebesgue differentiation. The homogeneous
+  estimate and the local Poincaré bound are assumptions, and this
+  criterion has not yet been instantiated on the chart equations.
 
 Application to the prize requires the comparison exterior, the derivation
 of the stationary data at equality, the geometric realization of these
@@ -17672,3 +17683,334 @@ theorem boundedSecondChartPair [CompleteSpace W] [PreconnectedSpace M]
 
 end
 end Penrose.Flat
+
+namespace Penrose.Decay
+open Set Filter Penrose.FixedPoint
+open scoped Topology
+noncomputable section
+
+variable {H : Type} [NormedAddCommGroup H] [InnerProductSpace ℝ H] [CompleteSpace H]
+
+/-- Subtract the solution with zero boundary values. S is the closed
+space of gradients of the zero-boundary tests, and the RHS estimate
+is in their energy dual norm. -/
+theorem replacement (S : Submodule ℝ H) (hs : IsClosed (S : Set H))
+    (A : H →L[ℝ] H) (u : H) {m F : ℝ} (hm : 0 < m) (hf : 0 ≤ F)
+    (ha : ∀ w : S, m * ‖w‖^2 ≤ inner ℝ (A w.val) w.val)
+    (hl : ∀ w : S, inner ℝ (A u) w.val ≤ F * ‖w‖) :
+    ∃ v : H, u-v ∈ S ∧ ‖u-v‖ ≤ F/m ∧ ∀ w : S, inner ℝ (A v) w.val = 0 := by
+  let _ : CompleteSpace S := hs.isComplete.completeSpace_coe
+  let J := S.subtypeL
+  let B := J.adjoint.comp (A.comp J)
+  have he (w : S) : m * ‖w‖^2 ≤ inner ℝ (B w) w := by
+    simp only [B,ContinuousLinearMap.comp_apply,ContinuousLinearMap.adjoint_inner_left]
+    exact ha w
+  obtain ⟨L,hL⟩ := coerciveEquiv B hm he
+  let x := L.symm (J.adjoint (A u))
+  have hx : B x = J.adjoint (A u) := by rw [← hL, show x = _ from rfl,L.apply_symm_apply]
+  have hj (w : S) : inner ℝ (A x.val) w.val = inner ℝ (A u) w.val := by
+    have h := congrArg (fun b : S => inner ℝ b w) hx
+    simp only [B, ContinuousLinearMap.comp_apply, ContinuousLinearMap.adjoint_inner_left] at h
+    exact h
+  refine ⟨u - x.val,by rw [sub_sub_cancel]; exact x.property,?_,?_⟩
+  · rw [sub_sub_cancel,Submodule.norm_coe]
+    have hb := (ha x).trans ((hj x).le.trans (hl x))
+    rcases (norm_nonneg x).eq_or_lt with h|h
+    · rw [← h]
+      exact div_nonneg hf hm.le
+    rw [le_div_iff₀ hm,mul_comm]
+    apply le_of_mul_le_mul_right _ h
+    rwa [mul_assoc, ← sq]
+  · intro w
+    rw [map_sub,inner_sub_left,hj,sub_self]
+
+/-- Transfer a homogeneous interior energy estimate to the full
+equation without assuming any smallness of its lower order fields. -/
+theorem comparison (S : Submodule ℝ H) (hs : IsClosed (S : Set H))
+    (A P Q : H →L[ℝ] H) (u : H) {m F C : ℝ} (hm : 0 < m) (hf : 0 ≤ F) (hc : 0 ≤ C)
+    (ha : ∀ w : S, m * ‖w‖^2 ≤ inner ℝ (A w.val) w.val)
+    (hl : ∀ w : S, inner ℝ (A u) w.val ≤ F * ‖w‖)
+    (hP : ∀ w, ‖P w‖ ≤ ‖w‖) (hQ : ∀ w, ‖Q w‖ ≤ ‖w‖)
+    (hom : ∀ v, u-v ∈ S → (∀ w : S, inner ℝ (A v) w.val = 0) → ‖P v‖ ≤ C * ‖Q v‖) :
+    ‖P u‖ ≤ C * ‖Q u‖ + (C+1)*(F/m) := by
+  obtain ⟨v,hmem,he,hv⟩ := replacement S hs A u hm hf ha hl
+  have hu : ‖P u‖ ≤ ‖P v‖ + F/m := by
+    have h := (hP (u-v)).trans he
+    rw [map_sub] at h
+    linarith only [h,norm_sub_norm_le (P u) (P v)]
+  have hw : ‖Q v‖ ≤ ‖Q u‖ + F/m := by
+    have h := (hQ (u-v)).trans he
+    rw [map_sub,norm_sub_rev] at h
+    linarith only [h,norm_sub_norm_le (Q v) (Q u)]
+  linarith only [hu,hom v hmem hv,mul_le_mul_of_nonneg_left hw hc]
+
+private theorem contraction {a p C : ℝ} (ha : p < a) :
+    ∃ t : ℝ, 0 < t ∧ t < 1 ∧ C*t^a ≤ t^p/2 := by
+  have hp := sub_pos.mpr ha
+  have h : Tendsto (fun t : ℝ => C * t^(a-p)) (𝓝[>] (0:ℝ)) (𝓝 0) := by
+    have h₁ := Real.continuousAt_rpow_const 0 (a-p) (Or.inr hp.le)
+    simpa only [Real.zero_rpow hp.ne',mul_zero] using
+      (tendsto_nhdsWithin_of_tendsto_nhds (s := Ioi 0) h₁.tendsto).const_mul C
+  obtain ⟨t,ht,ht',hh⟩ := (eventually_mem_nhdsWithin.and
+    ((tendsto_nhdsWithin_of_tendsto_nhds (s := Ioi 0)
+        (continuous_id.tendsto (0:ℝ))).eventually (gt_mem_nhds zero_lt_one) |>.and
+      (h.eventually (gt_mem_nhds (by norm_num : (0:ℝ) < 1/2))))).exists
+  change 0 < t at ht
+  change C * t^(a-p) < 1/2 at hh
+  rw [Real.rpow_sub ht,← mul_div_assoc,div_lt_iff₀ (Real.rpow_pos_of_pos ht _)] at hh
+  exact ⟨t,ht,ht',by linarith only [hh]⟩
+
+set_option maxHeartbeats 1000000 in
+/-- A common power-decay constant for an entire family of centers.
+E denotes the L² norm of the gradient, before squaring. -/
+theorem scaleIteration {a b p C D N : ℝ} (hp : 0 < p) (ha : p < a) (hb : p ≤ b)
+    (_hc : 0 ≤ C) (hd : 0 ≤ D) (hn : 0 ≤ N) :
+    ∃ B : ℝ, 0 ≤ B ∧ ∀ E : ℝ → ℝ, (∀ r ∈ Ioc (0:ℝ) 1, 0 ≤ E r) →
+      MonotoneOn E (Ioc 0 1) → E 1 ≤ N →
+      (∀ r ∈ Ioc (0:ℝ) 1, ∀ t ∈ Ioo (0:ℝ) 1,
+        E (t*r) ≤ C*t^a * E r + D*r^b) →
+      ∀ r ∈ Ioc (0:ℝ) 1, E r ≤ B*r^p := by
+  obtain ⟨t,ht,ht',hsmall⟩ := contraction (C := C) ha
+  let A := N + 2*D/t^p
+  have htp := Real.rpow_pos_of_pos ht p
+  have hA : 0 ≤ A := by unfold A; positivity
+  have hD : 2*D ≤ A*t^p := by
+    unfold A
+    rw [add_mul,div_mul_cancel₀ _ htp.ne']
+    exact le_add_of_nonneg_left (mul_nonneg hn htp.le)
+  refine ⟨A/t^p,div_nonneg hA htp.le,?_⟩
+  intro E he hm h₁ hstep
+  have hmem (i : ℕ) : t^i ∈ Ioc (0:ℝ) 1 :=
+    ⟨pow_pos ht i,pow_le_one₀ ht.le ht'.le⟩
+  have hi (i : ℕ) : E (t^i) ≤ A*(t^i)^p := by
+    induction i with
+    | zero =>
+      simp only [pow_zero,Real.one_rpow,mul_one]
+      exact h₁.trans (le_add_of_nonneg_right (by positivity))
+    | succ i ih =>
+      rw [pow_succ']
+      have hpow := Real.rpow_le_rpow_of_exponent_ge (hmem i).1 (hmem i).2 hb
+      refine (hstep _ (hmem i) t ⟨ht,ht'⟩).trans ?_
+      rw [Real.mul_rpow ht.le (hmem i).1.le]
+      have hfm := mul_le_mul hsmall ih (he _ (hmem i)) (by positivity)
+      have hsm := mul_le_mul_of_nonneg_left hpow hd
+      linarith only [hfm,hsm,mul_le_mul_of_nonneg_right hD
+        (Real.rpow_nonneg (hmem i).1.le p)]
+  intro r hr
+  obtain ⟨i,hg,hl⟩ := exists_nat_pow_near_of_lt_one hr.1 hr.2 ht ht'
+  have hh := Real.rpow_le_rpow (hmem (i+1)).1.le hg.le hp.le
+  rw [pow_succ', Real.mul_rpow ht.le (hmem i).1.le] at hh
+  calc
+    E r ≤ E (t^i) := hm hr (hmem i) hl
+    _ ≤ A*(t^i)^p := hi i
+    _ = A / t^p * (t^p * (t^i)^p) := by rw [← mul_assoc,div_mul_cancel₀ _ htp.ne']
+    _ ≤ A / t^p * r^p := mul_le_mul_of_nonneg_left hh (div_nonneg hA htp.le)
+
+set_option maxHeartbeats 1000000 in
+/-- Scale-transfer theorem. At each radius use the closed test
+subspace of gradients supported on that ball. The decay premise
+applies only to solutions of the homogeneous equation. -/
+theorem transfer {a b p m C D N : ℝ} (hp : 0 < p) (ha : p < a) (hb : p ≤ b)
+    (hm : 0 < m) (hc : 0 ≤ C) (hd : 0 ≤ D) (hn : 0 ≤ N) :
+    ∃ B : ℝ, 0 ≤ B ∧ ∀ (A : H →L[ℝ] H) (u : H)
+      (P : ℝ → H →L[ℝ] H) (S : ℝ → Submodule ℝ H),
+      (∀ r ∈ Ioc (0:ℝ) 1, IsClosed (S r : Set H)) →
+      (∀ r ∈ Ioc (0:ℝ) 1, ∀ z, ‖P r z‖ ≤ ‖z‖) →
+      MonotoneOn (fun r => ‖P r u‖) (Ioc 0 1) → ‖P 1 u‖ ≤ N →
+      (∀ r ∈ Ioc (0:ℝ) 1, ∀ w : S r, m * ‖w‖^2 ≤ inner ℝ (A w.val) w.val) →
+      (∀ r ∈ Ioc (0:ℝ) 1, ∀ w : S r, inner ℝ (A u) w.val ≤ D*r^b * ‖w‖) →
+      (∀ r ∈ Ioc (0:ℝ) 1, ∀ t ∈ Ioo (0:ℝ) 1, ∀ v, u-v ∈ S r →
+        (∀ w : S r, inner ℝ (A v) w.val = 0) → ‖P (t*r) v‖ ≤ C*t^a * ‖P r v‖) →
+      ∀ r ∈ Ioc (0:ℝ) 1, ‖P r u‖ ≤ B*r^p := by
+  obtain ⟨B,hB,h⟩ := scaleIteration hp ha hb hc
+    (show 0 ≤ (C+1)*(D/m) by positivity) hn
+  refine ⟨B,hB,?_⟩
+  intro A u P S hs hP hmono hU hell hload hscale
+  refine h (fun r => ‖P r u‖) (fun _ _ => norm_nonneg _) hmono hU ?_
+  intro r hr t ht
+  have htr : t*r ∈ Ioc (0:ℝ) 1 :=
+    ⟨mul_pos ht.1 hr.1, (mul_le_of_le_one_left hr.1.le ht.2.le).trans hr.2⟩
+  have h₀ := mul_nonneg hd (Real.rpow_nonneg hr.1.le b)
+  have h₁ := mul_nonneg hc (Real.rpow_nonneg ht.1.le a)
+  have hi := comparison (S r) (hs r hr) A (P (t*r)) (P r) u hm h₀ h₁
+    (hell r hr) (hload r hr) (hP (t*r) htr) (hP r hr) (hscale r hr t ht)
+  have hx : C*t^a ≤ C := mul_le_of_le_one_right hc (Real.rpow_le_one ht.1.le ht.2.le (hp.trans ha).le)
+  refine hi.trans (add_le_add le_rfl ?_)
+  rw [mul_assoc (C+1), div_mul_eq_mul_div]
+  exact mul_le_mul_of_nonneg_right (add_le_add hx le_rfl) (div_nonneg h₀ hm.le)
+
+open MeasureTheory Metric
+
+def ballMean (f : Chart3 → ℝ) (x : Chart3) (r : ℝ) : ℝ :=
+  ⨍ y in closedBall x r, f y ∂volume
+
+theorem ballVol (x : Chart3) {r : ℝ} (hr : 0 < r) :
+    volume.real (closedBall x r) = (2*r)^3 := by
+  rw [measureReal_def, Real.volume_pi_closedBall _ hr.le, Fintype.card_fin,
+    ENNReal.toReal_ofReal (by positivity)]
+
+/-- Compare a half-scale ball, even one with a displaced center,
+to the mean on the larger ball. -/
+theorem innerMean (f : Chart3 → ℝ) (hf : LocallyIntegrable f volume)
+    (x y : Chart3) {r E : ℝ} (hr : 0 < r) (hd : dist y x ≤ r)
+    (h : (∫ z in closedBall x (2*r), |f z - ballMean f x (2*r)|) ≤
+      volume.real (closedBall x (2*r)) * E) :
+    dist (ballMean f y r) (ballMean f x (2*r)) ≤ 8*E := by
+  let b := ballMean f x (2*r)
+  let U := closedBall x (2*r)
+  let V := closedBall y r
+  have hsub : V ⊆ U := closedBall_subset_closedBall' (by linarith)
+  have hk : IsCompact U := isCompact_closedBall _ _
+  have hi : IntegrableOn (fun z => f z - b) U volume :=
+    (hf.integrableOn_isCompact hk).sub (integrableOn_const hk.measure_lt_top.ne)
+  have hj := setIntegral_mono_set hi.norm (Eventually.of_forall fun _ => norm_nonneg _)
+    (Eventually.of_forall fun _ h => hsub h)
+  have h₁ : ‖∫ t in V, f t - b‖ ≤ volume.real U * E := by
+    refine (norm_integral_le_integral_norm _).trans (hj.trans ?_)
+    simpa only [Real.norm_eq_abs,b,U] using h
+  have hv := isCompact_closedBall y r
+  have hval : ∫ t in V, f t - b = volume.real V * (ballMean f y r - b) := by
+    have hpos : 0 < volume.real V := by unfold V; rw [ballVol y hr]; positivity
+    rw [integral_sub (hf.integrableOn_isCompact hv) (integrableOn_const hv.measure_lt_top.ne),
+      setIntegral_const, smul_eq_mul, ballMean,setAverage_eq,smul_eq_mul,mul_sub]
+    rw [← mul_assoc, mul_inv_cancel₀ hpos.ne',one_mul]
+  rw [hval,Real.norm_eq_abs,abs_mul,abs_of_nonneg (show 0 ≤ volume.real V from ENNReal.toReal_nonneg)] at h₁
+  change volume.real (closedBall y r) * |ballMean f y r - b| ≤
+    volume.real (closedBall x (2*r)) * E at h₁
+  rw [ballVol y hr, ballVol x (by positivity)] at h₁
+  rw [Real.dist_eq]
+  apply le_of_mul_le_mul_left _ (by positivity : 0 < (2*r)^3)
+  exact h₁.trans_eq (by ring)
+
+theorem dyadicLimit (f : Chart3 → ℝ) (hf : LocallyIntegrable f volume) :
+    ∀ᵐ x ∂volume, Tendsto (fun i : ℕ => ballMean f x ((1/2 : ℝ)^i)) atTop (𝓝 (f x)) := by
+  have ht : Tendsto (fun i : ℕ => (1/2 : ℝ)^i) atTop (𝓝[>] 0) :=
+    tendsto_nhdsWithin_iff.mpr ⟨tendsto_pow_atTop_nhds_zero_of_lt_one (by norm_num) (by norm_num),
+      Eventually.of_forall fun i => show 0 < (1/2:ℝ)^i from by positivity⟩
+  filter_upwards [IsUnifLocDoublingMeasure.ae_tendsto_average.{0,0,0} volume hf 1] with x hx
+  exact hx (fun _ => x) _ ht (Eventually.of_forall fun i =>
+    mem_closedBall.mpr (by rw [dist_self]; positivity))
+
+set_option maxHeartbeats 800000 in
+/-- A three-dimensional mean oscillation estimate produces a single
+Hölder representative at every center, including the null exceptional
+set of Lebesgue differentiation. Radii are normalized to at most two. -/
+theorem representative (f : Chart3 → ℝ) (hf : LocallyIntegrable f volume)
+    (U : Set Chart3) (p D : ℝ) (hp : 0 < p) (hD : 0 ≤ D)
+    (ho : ∀ x ∈ U, ∀ r ∈ Ioc (0:ℝ) 2,
+      (∫ z in closedBall x r, |f z - ballMean f x r|) ≤
+        volume.real (closedBall x r) * (D*r^p)) :
+    ∃ (u : Chart3 → ℝ) (B : ℝ), 0 ≤ B ∧
+      (∀ᵐ x ∂volume, x ∈ U → u x = f x) ∧
+      ∀ x ∈ U, ∀ y ∈ U, dist x y ≤ 1 → |u x - u y| ≤ B*(dist x y)^p := by
+  classical
+  let q := (1/2:ℝ)^p
+  have hq : q < 1 := Real.rpow_lt_one (by norm_num) (by norm_num) hp
+  let r := fun n : ℕ => (1/2:ℝ)^n
+  let A := fun x n => ballMean f x (r n)
+  have hr (n : ℕ) : 0 < r n := by unfold r; positivity
+  have hr' (n : ℕ) : r n ≤ 1 := pow_le_one₀ (by norm_num) (by norm_num)
+  have hi (n : ℕ) : (r n)^p = q^n := by
+    rw [show q = (1/2:ℝ)^p from rfl, ← Real.rpow_mul_natCast (by norm_num : (0:ℝ) ≤ 1/2),
+      mul_comm, Real.rpow_natCast_mul (by norm_num : (0:ℝ) ≤ 1/2)]
+  have hs (x : Chart3) (hx : x ∈ U) (n : ℕ) :
+      dist (A x n) (A x (n+1)) ≤ 8*D*q^n := by
+    have ht : 2*r (n+1) = r n := by unfold r; rw [pow_succ]; ring
+    have hh := innerMean f hf x x (hr (n+1)) (by rw [dist_self]; exact (hr _).le)
+      (ho x hx _ ⟨by rw [ht]; exact hr _,by rw [ht]; linarith [hr' n]⟩)
+    unfold A
+    rw [ht,hi,dist_comm] at hh
+    exact hh.trans_eq (by ring)
+  have hc (x : Chart3) : ∃ t : ℝ, x ∈ U → Tendsto (A x) atTop (𝓝 t) := by
+    by_cases hx : x ∈ U
+    · obtain ⟨a,ha⟩ := cauchySeq_tendsto_of_complete (cauchySeq_of_le_geometric q (8*D) hq (hs x hx))
+      exact ⟨a,fun _ => ha⟩
+    exact ⟨0,fun hy => False.elim (hx hy)⟩
+  choose u hu using hc
+  let T := 8*D / (1-q)
+  let L := 2*T + 16*D*(2:ℝ)^p
+  have ht : 0 < 1-q := sub_pos.mpr hq
+  have hl : 0 ≤ L := by unfold L T; positivity
+  refine ⟨u,L*(2:ℝ)^p,by positivity,?_,?_⟩
+  · filter_upwards [dyadicLimit f hf] with x hx h
+    exact tendsto_nhds_unique (hu x h) hx
+  have herr (x : Chart3) (hx : x ∈ U) (n : ℕ) : dist (A x n) (u x) ≤ T*(r n)^p := by
+    have h := dist_le_of_le_geometric_of_tendsto q (8*D) hq (hs x hx) (hu x hx) n
+    rw [hi]
+    exact h.trans_eq (by unfold T; ring)
+  intro x hx y hy hxy
+  by_cases h : x = y
+  · subst y
+    rw [sub_self,abs_zero]
+    positivity
+  obtain ⟨n,hn,hN⟩ := exists_nat_pow_near_of_lt_one (dist_pos.mpr h) hxy
+    (by norm_num : (0:ℝ) < 1/2) (by norm_num)
+  have hb := ho x hx (2*r n) ⟨by linarith [hr n],by linarith [hr' n]⟩
+  have h₁ := innerMean f hf x x (hr n) (by rw [dist_self]; exact (hr _).le) hb
+  have h₂ := innerMean f hf x y (hr n) (by rw [dist_comm]; exact hN) hb
+  have hd : r n ≤ 2*dist x y := by
+    rw [pow_succ] at hn
+    unfold r
+    linarith
+  have h₃ : dist (u x) (u y) ≤ L*(r n)^p := by
+    let m := ballMean f x (2*r n)
+    rw [Real.mul_rpow (by norm_num : (0:ℝ) ≤ 2) (hr n).le] at h₁ h₂
+    have he := herr x hx n
+    have he' := herr y hy n
+    rw [dist_comm] at he
+    rw [dist_comm] at h₂
+    unfold L
+    dsimp only [A,m] at *
+    linarith only [he,he',h₁,h₂,dist_triangle (u x) (ballMean f x (r n)) (u y),
+      dist_triangle (ballMean f x (r n)) (ballMean f x (2*r n)) (u y),
+      dist_triangle (ballMean f x (2*r n)) (ballMean f y (r n)) (u y)]
+  rw [← Real.dist_eq,mul_assoc,← Real.mul_rpow (by norm_num) dist_nonneg]
+  exact h₃.trans (mul_le_mul_of_nonneg_left (Real.rpow_le_rpow (hr n).le hd hp.le) hl)
+
+/-- One comparison criterion for the scalar and each differentiated
+height equation. P x r restricts a gradient to the ball of radius
+2r. S x r consists of gradients of zero-boundary tests on that ball.
+The two analytic inputs are the energy decay of homogeneous
+replacements and the local Poincaré estimate. -/
+theorem holderFromHomogeneous (f : Chart3 → ℝ) (hf : LocallyIntegrable f volume)
+    (U : Set Chart3) (A : H →L[ℝ] H) (u : H) (P : Chart3 → ℝ → H →L[ℝ] H)
+    (S : Chart3 → ℝ → Submodule ℝ H)
+    {α β γ m C D N K : ℝ} (hp : 0 < α) (hβ : α ≤ β) (hγ : α < γ)
+    (hm : 0 < m) (hc : 0 ≤ C) (hd : 0 ≤ D) (hn : 0 ≤ N) (hk : 0 ≤ K)
+    (hs : ∀ x ∈ U, ∀ r ∈ Ioc (0:ℝ) 1, IsClosed (S x r : Set H))
+    (hP : ∀ x ∈ U, ∀ r ∈ Ioc (0:ℝ) 1, ∀ z, ‖P x r z‖ ≤ ‖z‖)
+    (hmono : ∀ x ∈ U, MonotoneOn (fun r => ‖P x r u‖) (Ioc 0 1))
+    (hu : ∀ x ∈ U, ‖P x 1 u‖ ≤ N)
+    (hell : ∀ x ∈ U, ∀ r ∈ Ioc (0:ℝ) 1, ∀ w : S x r, m * ‖w‖^2 ≤ inner ℝ (A w.val) w.val)
+    (hload : ∀ x ∈ U, ∀ r ∈ Ioc (0:ℝ) 1, ∀ w : S x r,
+      inner ℝ (A u) w.val ≤ D*r^(1/2+β) * ‖w‖)
+    (hscale : ∀ x ∈ U, ∀ r ∈ Ioc (0:ℝ) 1, ∀ t ∈ Ioo (0:ℝ) 1, ∀ v, u-v ∈ S x r →
+      (∀ w : S x r, inner ℝ (A v) w.val = 0) →
+        ‖P x (t*r) v‖ ≤ C*t^(1/2+γ) * ‖P x r v‖)
+    (hmean : ∀ x ∈ U, ∀ r ∈ Ioc (0:ℝ) 1,
+      (∫ z in closedBall x (2*r), |f z - ballMean f x (2*r)|) ≤
+        volume.real (closedBall x (2*r)) * (K * ‖P x r u‖ / r^(1/2 : ℝ))) :
+    ∃ B : ℝ, 0 ≤ B ∧ (∀ x ∈ U, ∀ r ∈ Ioc (0:ℝ) 1, ‖P x r u‖ ≤ B*r^(1/2+α)) ∧
+    ∃ (g : Chart3 → ℝ) (L : ℝ), 0 ≤ L ∧ (∀ᵐ x ∂volume, x ∈ U → g x = f x) ∧
+      ∀ x ∈ U, ∀ y ∈ U, dist x y ≤ 1 → |g x - g y| ≤ L*(dist x y)^α := by
+  obtain ⟨B,hB,h⟩ := transfer (H := H) (p := 1/2+α) (a := 1/2+γ) (b := 1/2+β)
+    (by linarith) (by linarith) (by linarith) hm hc hd hn
+  have he (x) (hx : x ∈ U) := h A u (P x) (S x) (hs x hx) (hP x hx)
+    (hmono x hx) (hu x hx) (hell x hx) (hload x hx) (hscale x hx)
+  refine ⟨B,hB,he,representative f hf U α (K*B) hp (mul_nonneg hk hB) ?_⟩
+  intro x hx s hₛ
+  let r := s/2
+  have hr : r ∈ Ioc (0:ℝ) 1 := ⟨by unfold r; linarith [hₛ.1],by unfold r; linarith [hₛ.2]⟩
+  have ht := hmean x hx r hr
+  rw [show 2*r = s by unfold r; ring] at ht
+  refine ht.trans (mul_le_mul_of_nonneg_left ?_ ENNReal.toReal_nonneg)
+  have hpos := Real.rpow_pos_of_pos hr.1 (1/2:ℝ)
+  calc
+    _ ≤ K * (B * r^(1/2+α)) / r^(1/2 : ℝ) :=
+      div_le_div_of_nonneg_right (mul_le_mul_of_nonneg_left (he x hx r hr) hk) hpos.le
+    _ = K*B*r^α := by rw [Real.rpow_add hr.1]; field_simp
+    _ ≤ _ := mul_le_mul_of_nonneg_left
+      (Real.rpow_le_rpow hr.1.le (by unfold r; linarith [hₛ.1]) hp.le) (mul_nonneg hk hB)
+
+end
+end Penrose.Decay

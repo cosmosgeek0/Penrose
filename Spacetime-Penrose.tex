@@ -69,7 +69,7 @@ A fixed-filling approach to the\\[2pt] spacetime Penrose inequality\par}
 \vspace{3mm}
 \noindent{\large\color{dim}Invariant mass, minimum enclosing area and original-data rigidity\par}
 \vspace{5mm}
-\noindent{\color{teal}Proof candidate\quad$\cdot$\quad Revision 12\quad$\cdot$\quad 12 December 2026}\\[5pt]
+\noindent{\color{teal}Proof candidate\quad$\cdot$\quad Revision 13\quad$\cdot$\quad 12 December 2026}\\[5pt]
 {\small\color{dim}\texttt{admin@cosmosgeek.org}\qquad\texttt{b321014@iiit-bh.ac.in}}
 \vspace{0mm}
 
@@ -1273,39 +1273,119 @@ This proves \eqref{eq:hessian}. A bounded-overlap cover gives the
 global $H^2$ bound.
 \end{proof}
 
-At a fixed point of the preceding map the scalar equation has uniformly
-elliptic measurable coefficients at fixed $n,K$. Its lower-order flux
-and source are bounded. The local De Giorgi estimate gives
-$Y\in C^\alpha$, and Caccioppoli's inequality after subtracting a local
-average gives $\int_{B_r}|dY|^2\le Cr^{1+2\alpha}$. Constants in this
-subsection may depend on $n,K$ until the two-point estimate.
+\paragraph{Energy decay for an equation with a source.}
+We give the argument in dimension three for both equations. Work
+on an interior coordinate cube. For a scalar $u\in H^1$, let
+$E_x(r)=\norm{Du}_{L^2(Q_r(x))}$, with $Q_r(x)$ the cube of radius
+$r$ in the maximum norm. The radii below are scaled so that $Q_2(x)$
+stays in the chart for every center under consideration.
 
-To see why the graph also regularizes, absorb the volume density into
-the coordinate flux and right side. Write $h_j=\partial_jh$. Differentiating
-\eqref{eq:capped} weakly gives, in these coordinates,
+\begin{lemma}[Comparison with a homogeneous solution]\label{lem:decay}
+Let $A$ be bounded, measurable, symmetric and uniformly elliptic,
+with lower constant $m>0$. Suppose that for $0<r\le2$,
+\begin{equation}\label{eq:local-dual}
+ \left|\int_{Q_r(x)} \angles{A Du,D\varphi}\dd y\right|
+ \le D r^{1/2+\beta}\norm{D\varphi}_{L^2(Q_r(x))}
+ \qquad(\varphi\in H^1_0(Q_r(x)))
+\end{equation}
+with $\beta>0$. There is a $\gamma>0$ depending only on ellipticity
+such that, for $0<\alpha<\min(\gamma,\beta)$,
 \[
- -\Div(W_\xi \D h_j)
- =\Div\bigl(W_{x_j}+W_Y\partial_jY+e_j(R_0-h)\bigr),
+ E_x(r)\le C_\alpha r^{1/2+\alpha}.
 \]
-where the last term includes the volume density and $W_{x_j}$ is the
-explicit coordinate derivative. The vector inside the divergence has
-squared $L^2(B_r)$ norm at most $Cr^{1+2\alpha'}$ for
-$\alpha'=\min(\alpha,1/2)$, using $dh\in L^6_{\rm loc}$.
-Compare $h_j$ with the solution of the homogeneous divergence equation
-with the same trace on a ball. Testing the difference and using interior
-oscillation decay and Caccioppoli for the homogeneous solution gives,
-for $0<t_0<r/2$ and some $\gamma>0$,
+The constant is uniform for centers with a common bound on $E_x(2)$.
+On that interior set $u$ has a locally $C^\alpha$ representative.
+\end{lemma}
+
+\begin{proof}
+Write $Q_r=Q_r(x)$. Let $w\in H^1_0(Q_r)$ solve
+$\int\angles{A Dw,D\varphi}=\int\angles{A Du,D\varphi}$.
+The gradient image of $H^1_0$ in $L^2$ is closed by Poincar\'e's
+inequality. On this image the compressed operator is bounded and
+coercive, giving existence and uniqueness. Testing with $w$ gives
+$\norm{Dw}_2\le(D/m)r^{1/2+\beta}$. Then $v=u-w$ is a homogeneous
+solution in $Q_r$. Only replacements differing from $u$ by a
+zero-boundary test arise here.
+
+Apply the interior De Giorgi estimate \cite[Theorem 3.7]{grig} to
+$v$ minus its mean on $Q_r$. Rescaling the estimate gives
 \[
- \int_{B_{t_0}}|d h_j|^2
- \le C(t_0/r)^{1+2\gamma}\int_{B_r}|d h_j|^2+Cr^{1+2\alpha'}.
+ [v]_{C^\gamma(Q_{r/2})}
+ \le C r^{-3/2-\gamma}\norm{v-(v)_{Q_r}}_{L^2(Q_r)}
+ \le C r^{-1/2-\gamma}\norm{Dv}_{L^2(Q_r)} .
 \]
-Geometric iteration with exponent below $\min(\alpha',\gamma)$ gives
-H\"older continuity of $dh$ by the Campanato criterion. Divergence
-Schauder estimates applied first to $Y$, then to the differentiated
-graph, give $C^{1,\gamma'}$ and $C^{2,\gamma'}$ respectively. Iteration
-gives smoothness \cite{gt}. A zero of the nonnegative scalar would be
-a minimum where the left side of \eqref{eq:linear} is nonpositive and
-the forcing is strictly positive. Hence $Y>0$.
+For $0<\theta\le1/4$, the Caccioppoli inequality on $Q_{2\theta r}$
+with the constant $v(x)$ subtracted consequently yields
+\[
+ \norm{Dv}_{L^2(Q_{\theta r})}
+ \le C(\theta r)^{1/2}\osc_{Q_{2\theta r}}v
+ \le C\theta^{1/2+\gamma}\norm{Dv}_{L^2(Q_r)} .
+\]
+Enlarge $C$ for $1/4<\theta<1$ by inclusion. The triangle inequality
+on the two cubes now gives
+\begin{equation}\label{eq:scale-transfer}
+ E_x(\theta r)\le C\theta^{1/2+\gamma}E_x(r)
+          +(C+1)(D/m)r^{1/2+\beta}.
+\end{equation}
+Choose $\theta$ so that $C\theta^{\gamma-\alpha}\le1/2$.
+Dividing by $(\theta r)^{1/2+\alpha}$ gives a contraction by
+$1/2$ plus a bounded error. Iteration at radii $2\theta^j$ and
+inclusion for the intermediate radii give the asserted decay.
+
+For completeness put $m_r(x)=(u)_{Q_r(x)}$. Poincar\'e and the
+energy estimate bound the mean of $|u-m_r(x)|$ on $Q_r(x)$ by
+$C r^\alpha$. Thus successive dyadic means differ by at most
+$8C r^\alpha$, and they converge uniformly in the center to a
+representative by Lebesgue differentiation. When $|x-y|_\infty\le r$,
+both $Q_r(x)$ and $Q_r(y)$ are contained in $Q_{2r}(x)$ and each
+has one eighth its volume. Comparing both means to $m_{2r}(x)$
+and summing the two geometric tails proves the claimed H\"older
+bound by choosing $r$ dyadic and comparable to $|x-y|_\infty$.
+\end{proof}
+
+\paragraph{Application to $Y$ and $Dh$.}
+In \eqref{eq:chart-scalar} the scalar matrix is uniformly elliptic
+at fixed $n,K$. Its lower-order flux and scalar source are bounded
+by \eqref{eq:sup}. Their respective pairings with $D\varphi$ and
+$\varphi$ are bounded by $C r^{3/2}\norm{D\varphi}_2$ and
+$C r^{5/2}\norm{D\varphi}_2$. The second estimate uses Poincar\'e
+for the zero-boundary test. Lemma~\ref{lem:decay} with $\beta=1$
+therefore gives, for some $\alpha_0>0$,
+\[
+             Y\in C^{\alpha_0}_{\rm loc},\qquad
+      \int_{Q_r}|DY|^2\dd y\le C r^{1+2\alpha_0}.
+\]
+
+Write $h_j=\partial_jh$. By Lemma~\ref{lem:hessian}, $h_j\in H^1_{\rm loc}$.
+Differentiate \eqref{eq:chart-graph} in distributions to obtain
+\[
+ -\Div(\mathcal W_\xi Dh_j)
+ =\Div\bigl(\mathcal W_{y_j}+\mathcal W_Y\partial_jY+
+                         e_j\,\sigma(R_0-h)\bigr).
+\]
+The explicit derivative $\mathcal W_{y_j}$ holds $Y,Dh$ fixed.
+The chain rule follows by local smooth approximation of $(Y,Dh)$
+in $H^1$, using the uniform bounds on the two argument derivatives
+and the linear growth of the explicit coordinate derivative.
+The source $R_0$ itself is left undifferentiated inside the divergence.
+The matrix $\mathcal W_\xi$ is symmetric and uniformly elliptic by
+\eqref{eq:metric-flux} and the radial and transverse derivative bounds.
+The vector on the right has size at most $C(1+|Dh|+|DY|+|h|)$.
+The $L^6$ bounds on $Dh,h$ control the squared integral of their
+terms on $Q_r$ by $Cr^2$. Together with the scalar energy estimate,
+this proves \eqref{eq:local-dual} with
+$\beta=\min(\alpha_0,1/2)$. A second application of the lemma gives
+$Dh\in C^{\alpha_1}_{\rm loc}$ for some $\alpha_1>0$.
+
+Divergence-form Schauder estimates now give $Y\in C^{1,\delta}_{\rm loc}$
+from \eqref{eq:chart-scalar}. The displayed equation for $h_j$
+then gives $h\in C^{2,\delta}_{\rm loc}$ after decreasing $\delta>0$
+if necessary. Repeating in the same order gives smoothness \cite{gt}.
+At a zero of the nonnegative scalar the left side of
+\eqref{eq:linear} would be nonpositive, since $Y=0$, $dY=0$ and the
+Hessian is nonnegative. The switch equals one there and the forcing
+is strictly positive. Hence $Y>0$. All local constants here may
+depend on $n,K$ until the two-point estimate.
 
 Uniform local estimates on the end and the global integrability bounds
 give $Y\to1$ and $h,dh\to0$. At a point with $|dh|<K$, expansion of
@@ -2420,6 +2500,11 @@ and \href{https://raw.githubusercontent.com/openai/math/main/preprints/Equality-
 V. Agostiniani and L. Mazzieri.
 \emph{On the geometry of the level sets of bounded static potentials}.
 \href{https://arxiv.org/abs/1504.04563}{arXiv:1504.04563}.
+
+\bibitem{grig}
+A. Grigoryan. \emph{Elliptic partial differential equations}.
+Universit\"at Bielefeld, 2023--24, Theorem 3.7, estimate (3.42).
+\href{https://www.math.uni-bielefeld.de/~grigor/edelect.pdf\#page=109}{Interior H\"older estimate}.
 
 \bibitem{gt}
 D. Gilbarg and N. S. Trudinger.
