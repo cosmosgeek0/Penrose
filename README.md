@@ -2,7 +2,7 @@
 
 ## A fixed-filling approach to the spacetime Penrose inequality
 
-**[Read revision 20 (PDF, 42 pages)](Spacetime-Penrose.pdf)** · [LaTeX](Spacetime-Penrose.tex) · [Companion Lean development](PenroseEstimates.lean)
+**[Read revision 22 (PDF, 44 pages)](Spacetime-Penrose.pdf)** · [LaTeX](Spacetime-Penrose.tex) · [Companion Lean development](PenroseEstimates.lean)
 
 This working manuscript presents a proposed argument for the sharp invariant-mass bound and Schwarzschild rigidity. It uses one filling throughout the approximation, develops a coupled fixed-point construction and treats equality using minimizing enclosures. The appendix gives a finite proof of the fixed-point theorem used in the construction. The full proof remains open to review.
 
@@ -14,25 +14,27 @@ A compact deformation leaves the horizon area and ADM charges fixed. At a critic
 
 ## What Lean checks
 
-The integrated development contains 736 theorem and lemma declarations. [`Penrose.Sobolev.geometricSobolev`](PenroseEstimates.lean#L10994) derives the core Sobolev bound from the chart and end data. [`Penrose.Sobolev.coupledOnEuclideanEnd`](PenroseEstimates.lean#L11109) uses the bound and a constructed positive weight to obtain the two coupled weak equations under explicit coefficient, continuity, measurability and exterior estimates. The argument includes an [exterior Hardy estimate](PenroseEstimates.lean#L9712), a [sixth-power estimate on the end](PenroseEstimates.lean#L10309) and the [positive weight construction](PenroseEstimates.lean#L10542).
+The integrated development contains 799 theorem and lemma declarations. [`Penrose.Sobolev.geometricSobolev`](PenroseEstimates.lean#L11019) derives the core Sobolev bound from the chart and end data. [`Penrose.Sobolev.coupledOnEuclideanEnd`](PenroseEstimates.lean#L11134) uses the bound and a constructed positive weight to obtain the two coupled weak equations under explicit coefficient, continuity, measurability and exterior estimates. The argument includes an [exterior Hardy estimate](PenroseEstimates.lean#L9737), a [sixth-power estimate on the end](PenroseEstimates.lean#L10334) and the [positive weight construction](PenroseEstimates.lean#L10567).
 
-[The radial flux theorem](PenroseEstimates.lean#L12521) specializes the coupled system to a compressed radial profile. It constructs the weak solution under the stated coefficient and geometric bounds. The height equation contains a gradient cutoff.
+[The radial flux theorem](PenroseEstimates.lean#L12546) specializes the coupled system to a compressed radial profile. It constructs the weak solution under the stated coefficient and geometric bounds. The height equation contains a gradient cutoff.
 
-[`FilledFields.boundedCappedPair`](PenroseEstimates.lean#L14034) gives a pair of weak solutions and bounds the scalar above and below. [`FilledFields.uniformScalar`](PenroseEstimates.lean#L14115) gives a common upper bound at fixed data and fixed slope cap. This leaves open uniform control as the cap changes.
+[`FilledFields.boundedCappedPair`](PenroseEstimates.lean#L14059) gives a pair of weak solutions and bounds the scalar above and below. [`FilledFields.uniformScalar`](PenroseEstimates.lean#L14140) gives a common upper bound at fixed data and fixed slope cap. This scalar estimate depends on the cap.
 
-[The two-point slope estimate](PenroseEstimates.lean#L14704) chooses the slope bound before the cap and approximation parameter. Its assumptions include distance variation, decay and a smooth frame at each relevant pair of points. Establishing these inputs for the weak solution is a separate step.
+[The two-point slope estimate](PenroseEstimates.lean#L14729) chooses the slope bound before the cap and approximation parameter. Its assumptions include distance variation, decay and a smooth frame at each relevant pair of points. Establishing these inputs for the weak solution is a separate step.
 
-[The lower bound](PenroseEstimates.lean#L14929) excludes the lower plateau assuming the local critical-point data and compact sublevel set. [The plane area estimate](PenroseEstimates.lean#L14963) compares rank-one determinant factors. Applying them still requires the corresponding geometric data.
+[The lower bound](PenroseEstimates.lean#L14954) excludes the lower plateau assuming the local critical-point data and compact sublevel set. [The plane area estimate](PenroseEstimates.lean#L14988) compares rank-one determinant factors. Applying them still requires the corresponding geometric data.
 
-[The chart formulation](PenroseEstimates.lean#L15852) identifies the two distributional equations in local coordinates for a single weak solution pair. The argument uses the chart and frame hypotheses. [The local second-derivative theorem](PenroseEstimates.lean#L17765) gives square-integrable mixed second derivatives of the height on compact chart subdomains under additional assumptions. Higher regularity and a smooth solution remain separate steps.
+[The chart formulation](PenroseEstimates.lean#L15877) identifies the two distributional equations in local coordinates for a single weak solution pair. The argument uses the chart and frame hypotheses. [The local second-derivative theorem](PenroseEstimates.lean#L17790) gives square-integrable mixed second derivatives of the height on compact chart subdomains under additional assumptions. Higher regularity and a smooth solution remain separate steps.
 
-[The local Hölder criterion](PenroseEstimates.lean#L18090) constructs a representative using averages on balls. [The homogeneous energy estimate](PenroseEstimates.lean#L21056) supplies the decay input. Under the chart, coefficient and cap assumptions, [the regular weak pair theorem](PenroseEstimates.lean#L21074) now gives one pair with a locally Hölder scalar, quantitative gradient decay and locally square-integrable second derivatives of the height. Smoothness and the removal of the cap still require further arguments.
+[The local Hölder criterion](PenroseEstimates.lean#L18115) constructs a representative using averages on balls. [The homogeneous energy estimate](PenroseEstimates.lean#L21081) supplies the decay input. Under the chart, coefficient and cap assumptions, [the regular weak pair theorem](PenroseEstimates.lean#L21099) now gives one pair with a locally Hölder scalar, quantitative gradient decay and locally square-integrable second derivatives of the height. This step alone does not remove the cap.
 
-With an additional bounded trace hypothesis, [the translated height equation argument](PenroseEstimates.lean#L22834) gives local Hölder representatives for the components of the weak height differential of that same pair.
+With an additional bounded trace hypothesis, [the translated height equation argument](PenroseEstimates.lean#L22859) gives local Hölder representatives for the components of the weak height differential of that same pair.
 
-[Recovery from cube averages](PenroseEstimates.lean#L23165) produces a local C¹ height. The [divergence estimate](PenroseEstimates.lean#L24172) and [coupled regularity theorem](PenroseEstimates.lean#L24584) give local C¹ representatives of both fields under the stated chart and coefficient hypotheses. The height equation still uses a slope cap.
+[Recovery from cube averages](PenroseEstimates.lean#L23190) produces a local C¹ height. The [divergence estimate](PenroseEstimates.lean#L24197) and [coupled regularity theorem](PenroseEstimates.lean#L24609) give local C¹ representatives of both fields under the stated chart and coefficient hypotheses. At this step the height equation still uses a slope cap.
 
-The [graph regularity estimate](PenroseEstimates.lean#L25565) supplies a second derivative. Under the additional regularity hypotheses on the coordinate coefficients, [the second-order height theorem](PenroseEstimates.lean#L25924) gives a local C² height for the same weak pair.
+The [graph regularity estimate](PenroseEstimates.lean#L25590) supplies a second derivative. Under the additional regularity hypotheses on the coordinate coefficients, [the second-order height theorem](PenroseEstimates.lean#L25949) gives a local C² height for the same weak pair.
+
+[Pointwise representatives](PenroseEstimates.lean#L27119) connect these estimates to the height equation. The [uncapped pair theorem](PenroseEstimates.lean#L28075) bounds the slope strictly below the cap and obtains the geometric height equation under the controlled end chart, strip geometry, coefficient and parameter hypotheses. This removes the need to assume decay of the height separately.
 
 The supplied chart and end assumptions must still be established for the intended geometry. Further obligations include higher regularity, boundary barriers, comparison of enclosing areas, preservation of the sharp mass coefficient and the equality case. Compilation with warnings treated as errors and kernel replay succeeded for the integrated source. Those checks cover the formal statements under their listed assumptions.
 

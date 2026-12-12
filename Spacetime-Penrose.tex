@@ -69,7 +69,7 @@ A fixed-filling approach to the\\[2pt] spacetime Penrose inequality\par}
 \vspace{3mm}
 \noindent{\large\color{dim}Invariant mass, minimum enclosing area and original-data rigidity\par}
 \vspace{5mm}
-\noindent{\color{teal}Proof candidate\quad$\cdot$\quad Revision 20\quad$\cdot$\quad 12 December 2026}\\[5pt]
+\noindent{\color{teal}Proof candidate\quad$\cdot$\quad Revision 22\quad$\cdot$\quad 12 December 2026}\\[5pt]
 {\small\color{dim}\texttt{admin@cosmosgeek.org}\qquad\texttt{b321014@iiit-bh.ac.in}}
 \vspace{0mm}
 
@@ -1579,30 +1579,121 @@ Hessian is nonnegative. The switch equals one there and the forcing
 is strictly positive. Hence $Y>0$. All local constants here may
 depend on $n,K$ until the two-point estimate.
 
-At fixed $n,K$, use translates of nested cubes of fixed size far out
-in the rest end. Here $G$ and $\sigma$ and their derivatives have
-uniform bounds and $k=\rho=0$. The $H^1$ norms of $h,Y$ on these
-cubes are uniformly bounded by the global norms of $h,dY,Y-1$
-in $H^1,L^2,L^6$, respectively. The local estimates above therefore
-give common moduli of continuity for $Y,h,dh$. A violation of
-$Y\to1$ or $h,dh\to0$ would yield infinitely many disjoint balls of
-fixed positive radius with a fixed positive contribution to one of
-the finite integrals of $|Y-1|^6$, $h^2$ or $|dh|^2$. 
-\paragraph{Pointwise equation below the cap.}
-Now the continuous divergence and source agree pointwise since
-their difference integrates to zero against all compact tests.
-Where $|dh|<K$, we have $P_K(dh)=dh$ and $B_Y=W_Y$. Choose a
-$g$-orthonormal frame parallel at the point. In this frame the
-first derivatives of the metric vanish, and differentiating the
-flux in its two arguments gives
+
+\subsection{The pointwise height equation and the slope bound}\label{sec:point}
+
+The local representatives of each unknown give a single function on
+the manifold. Indeed the chart density is strictly positive, so a
+volume-null exceptional set in a chart has zero coordinate measure
+there, and conversely. Two continuous representatives agree on the
+overlap by full support of the volume measure. A countable subcover
+identifies the resulting global function with the original energy
+class almost everywhere. This permits a point chosen by a maximum
+argument to be evaluated in any of the charts.
+
+\begin{lemma}\label{lem:point}
+At each point with $|dh|_g<K$ the classical equation
+\eqref{eq:height} holds. No restriction on $Y$ relative to the
+freezing threshold is necessary.
+\end{lemma}
+\begin{proof}
+Write $a=dh$, $r=|a|_g$, $s=1/S_h$, $\beta=(2+p)/D_r$ and
+$M(l,q)=g^{-1}(l,q)$. For a coordinate covector $q$, the flux
+on this open slope range is $\mathcal W(q)=\sigma s M(a,q)$.
+The derivative in $r$ is $s_r=-s\beta r$ for the scalar speed $s$.
+Indeed $\epsilon_r=p\epsilon r/D_r$ and
+$D_r+p\epsilon^2=(2+p)(\epsilon^2+r^2)$. Its derivative in $Y$ is
 \[
- \Div_g W(Y,dh)=W_Y(Y,dh)\cdot dY+
-                      \frac{1}{S_h} A:\Hess_g h .
+ s_Y=\frac{2p\epsilon^2}{\widehat Y D_r S_h}.
 \]
-The matrix factor is \eqref{eq:convex}. In \eqref{eq:capped} the
-first term cancels the same term in $R_0$, leaving exactly
-\eqref{eq:height}. At height extrema $dh=0$, so
-$\norm h_\infty\le\norm{\tr k}_\infty$.
+The formula above the threshold follows from the computation of
+$B_Y$. At $Y=Y_0$ the implicit time satisfies $e^t\le Y_0$,
+so $p=0$. The right derivative thus joins the frozen left derivative
+continuously, and the formula is zero throughout the lower range.
+
+For the coordinate calculation let $e_i$ be the coordinate vectors,
+$e^i$ their duals, and define $(\Gamma_i l)_j=\Gamma^k_{ij}l_k$,
+$H_i=\partial_i a-\Gamma_i a$. Metric compatibility gives
+\[
+ \partial_i\log\sigma=\tr\Gamma_i,\qquad
+ \partial_i M(a,q)=M(H_i,q)-M(a,\Gamma_i q)
+\]
+for constant $q$. Also $\partial_i r^2=2M(a,H_i)$. For each $i$,
+without summing, the product rule gives
+\begin{align*}
+ \sigma^{-1}\partial_i(\mathcal W(e^i))
+ &=s\big[M(H_i,e^i)-\beta M(a,H_i)M(a,e^i)\big]
+        +s_Y(\partial_i Y) M(a,e^i)\\
+ &\quad+s\big[(\tr\Gamma_i)M(a,e^i)-M(a,\Gamma_i e^i)\big].
+\end{align*}
+At $r=0$ this still holds. The factor $M(a,e^i)$ vanishes there,
+so in its product with the speed only the continuity of the latter
+is needed. The last bracket sums to zero, since torsion freeness
+gives $\sum_i\Gamma_i e^i=\sum_i(\tr\Gamma_i)e^i$. Thus
+\[
+ \sigma^{-1}\Div\mathcal W=s\, A:\Hess_g h + s_Y M(a,dY).
+\]
+Here the divergence on the left is the ordinary coordinate divergence
+of the density-weighted flux. Equation~\eqref{eq:chart-graph} equates
+it to $h-R_0$ after division by $\sigma$. The equality is pointwise
+because both sides are continuous. Since $P_K(a)=a$ and
+$B_Y=s_Y a^\sharp$, the two terms involving $dY$ cancel. This proves
+\eqref{eq:height}.
+\end{proof}
+
+\paragraph{Decay of the height before the slope comparison.}
+For the comparison below, only $h\to0$ is needed. Here is a
+direct proof from the weak equations. It requires neither an
+asymptotic derivative estimate for the solution nor a positive
+lower bound for the scalar. Fix $n,K$ and use the single end
+chart. Let $F=h-R_0$. Then
+\[
+ \norm F_2\le\norm h_2+2\norm k_2+(P_*/Y_0)\norm{dY}_2<\infty
+\]
+since the Hilbert--Schmidt norm of $A$ is at most $\sqrt3$
+and the row coefficient is bounded by $P_*/Y_0$.
+In this paragraph $\sigma$ is the volume density, bounded above
+and away from zero on the tail. Write
+\[
+ T_y(l,q)=\sigma\,a_Y(|dh|_g)\,g^{-1}(l,q).
+\]
+This is a measurable symmetric uniformly elliptic form, since the
+radial average $a_Y$ lies in $[m_0,L'_0]$ and the metric is uniformly
+equivalent to the Euclidean one. By \eqref{eq:chart-graph},
+\[
+ \left|\int_{Q_r}T_y(Dh,D\varphi)\dd y\right|
+ \le 3r\norm{\sigma F}_{L^2(Q_r)}\norm{D\varphi}_{L^2(Q_r)}
+ \le C r\norm{D\varphi}_{L^2(Q_r)}.
+\]
+The last constant is independent of the center, since
+$\int_{Q_r}(\sigma F)^2\dd y\le(\sup\sigma)\norm F_2^2$.
+The initial gradient energy is bounded in the same way by metric
+comparison. Solve the homogeneous replacement problem as in
+Lemma~\ref{lem:decay} on each cube $Q_r$, $0<r\le2$, whose double
+lies far out. With $E(r)=\norm{Dh}_{L^2(Q_r)}$, the comparison gives
+\[
+ E(tr)\le C t^{1/2+\gamma} E(r)+Cr,\qquad 0<t<1 .
+\]
+Choose $0<\alpha<\min(\gamma,1/2)$. Iteration gives
+$E(r)\le C r^{1/2+\alpha}$ uniformly in the center. Indeed, fix $\theta\in(0,1)$ so that
+$C\theta^{\gamma-\alpha}\le1/2$. After division by
+$(\theta r)^{1/2+\alpha}$, the new term is bounded by
+$C\theta^{-1/2-\alpha}r^{1/2-\alpha}$, uniformly for $r\le2$.
+Iteration on $r=2\theta^j$ and inclusion cover all smaller radii.
+Poincar\'e
+and dyadic means then give $|h(x)-h(y)|\le C|x-y|^\alpha$
+for nearby points far out. The estimate applies to the actual
+representative by continuity. If $|h|\ge\varepsilon$ arbitrarily
+far out, disjoint cubes of a fixed positive radius would each
+contribute a fixed positive amount to $\norm h_2^2$.
+Thus $\{|h|\ge\varepsilon\}$ is compact for every $\varepsilon>0$.
+
+\paragraph{Height extrema.}
+At a height extremum $dh=0$, so $\Delta_g h=\epsilon(h-\tau)$.
+Any nonzero supremum of $|h|$ is attained by decay, and testing
+at the maximizing point for either sign gives
+$\norm h_\infty\le\norm{\tr k}_\infty$. This estimate precedes
+any choice of the slope cutoff for the comparison.
 
 \paragraph{Two-point comparison.}
 Fix $C\ge1$ bounding $\norm h_\infty$, the absolute transverse
@@ -1627,8 +1718,14 @@ $a=\psi'(r)=M_0(1-3t_*/2)\in[M_0/2,M_0]$.
 Use axial unit vectors directed from $y$ to $x$ at both points and
 two transverse parallel unit vectors. Moving each endpoint separately
 in all three directions gives axial derivatives $a$ and vanishing
-transverse derivatives at both points. This justifies using the
-uncapped equations there. Put
+transverse derivatives at both points. In particular the actual
+slopes equal $a<K$, so Lemma~\ref{lem:point} applies.
+For a unit geodesic $\gamma$ with initial vector $v$,
+$(h\circ\gamma)''(0)=\Hess_g h(v,v)$, since the acceleration
+in coordinates cancels the connection term. The two transverse
+coefficients of $A$ are one. With axial unit vector $v_1$ and
+$dh=a v_1^\flat$, the third coefficient is $1-\beta a^2$.
+In the notation below this is $\lambda_i$ at endpoint $i$. Put
 \[
  e_i=(\eta/l_i)^2,\quad Q=\max(e_x,e_y),\quad
  S_i=\sqrt{a^2+e_i},\quad
@@ -1678,10 +1775,26 @@ Squaring the second and using the first forces
        M_0^3\le 4C^3(4+P^+)^2 Q\le4C^3(4+B n\log n)^2 n^{-8}.
 \end{equation}
 The right side tends to zero. Thus the comparison holds throughout
-the strip for all sufficiently large $n$. Along a unit speed geodesic
-through any point it gives both directional bounds by taking limits.
-Consequently $|dh|\le M_0<K$ everywhere. In particular the slope cap
-was fixed before $n$ was sent to infinity.
+the strip for all sufficiently large $n$. At a point with $dh\ne0$ take the geodesic whose
+initial velocity is $(dh)^\sharp/|dh|$. The right derivative of
+the barrier at zero is $M_0$, so $|dh|\le M_0<K$. At a zero of
+the differential the bound is automatic. Thus the same solution
+satisfies both original equations everywhere. In particular the
+slope cap was fixed before $n$ was sent to infinity.
+
+\paragraph{The other end limits.}
+At fixed $n,K$ the bounded-geometry cubes far out have uniform
+metric and density estimates and $k=\rho=0$. The $H^1$ norms of
+$h,Y$ on these cubes are bounded by the global norms of $h,dY,Y-1$
+in $H^1,L^2,L^6$, respectively, and a constant for the value one.
+The scalar decay estimate of Lemma~\ref{lem:decay} and the translated
+height estimate of Lemma~\ref{lem:gradient-holder} give uniform
+local moduli for $Y$ and $dh$. Their constants use these energy
+bounds, the coefficient bounds on fixed-size cubes, the scalar
+supremum and the fixed cutoffs. If $Y-1$ or $dh$ failed to tend
+to zero, disjoint balls of fixed positive radius would contradict
+the integrability of $|Y-1|^6$ or $|dh|^2$. In \eqref{eq:time} this
+gives $D\to1$ and $t\to0$.
 
 \section{Conformal floor and boundary separation}\label{sec:floor}
 
@@ -2612,6 +2725,7 @@ round sphere. Setting $r=2m/(1-N^2)$ and undoing the conformal change gives
                  N^2=1-2m/r .
 \end{equation}
 
+\clearpage
 \subsection{The original differentiable structure}
 The open base is simply connected. There is a global function $B_0$
 with $dB_0=-\alpha/W$. The change $T=z+B_0$ gives the Schwarzschild
